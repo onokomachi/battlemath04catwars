@@ -6,6 +6,8 @@
  *   reason は `catwars@<町の key>`（サーバが 町 → 共通 の順に使う）。
  *   eventId は 1出撃に1つ。通らなかった（通信が切れた・たりない）ときは 同じ eventId のまま やりなおす＝二重に引かれない。
  *   通ったら 次の出撃は 新しい eventId。
+ * - **出題の範囲**（2026-12-09）：スタミナを使う前に 開いている単元を 読む（portal/scope.ts）。1つも無ければ 出撃させない
+ *   （「せんせいが たんげんを ひらくまで まってね」）。読めなかったときは 制限しない。通ったときの結果に `units`（開いている単元。制限なしは null）。
  * - ことわられた：
  *     たりない            → やさしい案内（「単元アプリで れんしゅうすると たまるよ」）
  *     モードが閉じている   → kit の modeLockMessage（先生が閉じた・じゅぎょうの じかん）／番号ごとの停止は「せんせいと おはなししてね」
@@ -15,6 +17,7 @@
 import { isModeOpen, isSchoolHoursLocked, modeLockMessage, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { CATWARS_MODE_KEY, CATWARS_SPEND_REASON } from './config';
 import { sortieStamina, shortageMessage } from './stamina';
+import { NO_UNITS_MESSAGE } from './scope';
 
 export const STUDENT_LOCK_MESSAGE = 'せんせいと おはなししてね';
 export const OFFLINE_MESSAGE = 'がっきゅうポータルに つながらないので、いまは 出撃できないよ。ネットに つながったら もういちど おしてね';
@@ -30,12 +33,14 @@ export interface GateDeps {
   spend: (studentId: string, eventId: string, amount: number, reason: string) => Promise<SpendResult>;
   fetchModes: (studentId: string) => Promise<ModesResult>;
   newEventId: () => string;
+  /** 出題の範囲（開いている単元の key。制限なし・読めないときは null）。無ければ 制限しない */
+  unitScope?: () => Promise<string[] | null>;
 }
 
 export type GateResult =
-  | { ok: true; spent: false }
-  | { ok: true; spent: true; eventId: string; townKey: string | null; stamina: number }
-  | { ok: false; kind: 'stamina' | 'mode' | 'offline'; message: string; modes?: SanmonModes };
+  | { ok: true; spent: false; units: string[] | null }
+  | { ok: true; spent: true; eventId: string; townKey: string | null; stamina: number; units: string[] | null }
+  | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'scope'; message: string; modes?: SanmonModes };
 
 /** 番号ごとの停止（PRISM で先生が番号を押す。サーバの sanmon_modes が _student_lock を付ける）。理由は出さない */
 export const studentLocked = (modes: SanmonModes | null | undefined): boolean =>
@@ -77,8 +82,15 @@ export function createSortieGate(deps: GateDeps) {
 
   async function run(input: SortieInput): Promise<GateResult> {
     const sid = deps.configured() ? deps.studentId() : null;
+    // 出題の範囲（スタミナを使う前に。開いている単元が 1つも無ければ 出撃させない）
+    const units = deps.unitScope ? await deps.unitScope() : null;
+    if (units && units.length === 0) {
+      // おためし・体験版でも 学級でも 同じ（名乗っている子は 閉じているモードの文を 先に出す）
+      const lock = sid ? lockMessage(input.modes) : null;
+      return lock ? { ok: false, kind: 'mode', message: lock, modes: input.modes ?? undefined } : { ok: false, kind: 'scope', message: NO_UNITS_MESSAGE };
+    }
     // おためし：スタミナは使わない
-    if (!sid) return { ok: true, spent: false };
+    if (!sid) return { ok: true, spent: false, units };
     // 先に分かっている「閉じている」は サーバに聞かずに出す
     const pre = lockMessage(input.modes);
     if (pre) return { ok: false, kind: 'mode', message: pre, modes: input.modes ?? undefined };
@@ -89,7 +101,7 @@ export function createSortieGate(deps: GateDeps) {
     const r = await deps.spend(sid, eventId, st.cost, reason);
     if (r.ok) {
       pending = null;
-      return { ok: true, spent: true, eventId, townKey: st.townKey, stamina: r.stamina };
+      return { ok: true, spent: true, eventId, townKey: st.townKey, stamina: r.stamina, units };
     }
     if (r.stamina == null) {
       // サーバに ことわられた（モードが閉じた）か、とどかなかった。モードを読みなおして見分ける

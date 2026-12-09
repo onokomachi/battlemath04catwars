@@ -22,8 +22,10 @@ import {
   VERSUS_ROUNDS, CARDS_PER_ROUND, HALF_TICKS, MAX_PLACED, MAX_PER_FAMILY, DROP_MS, PING_MS, SOLVE_CAP_MS, PLACE_MS, DRAW_EPS, VERSUS_LEVEL,
   VERSUS_FAMILIES, normalizeRoomCode, isRoomCode, roundSeed, dealCards, cardsHash, cardReward, energyOfMask, placeableCells, versusMap,
   sanitizePlacement, troopCost, buildHalf, runHalf, summarizeHalf, damageDealt, roundScore, outcomeOf, normalizeFormation,
-  ScheduledProvider, type CardKey, type Placement, type Side,
+  ScheduledProvider, cardRewardAfterSwaps, swapsOf, withSwap, MASK_ALL, SWAP_MAX, SWAP_REWARD_STEP, CORE_ANCHOR,
+  type CardKey, type Placement, type Side,
 } from '../catwars/versus/rules';
+import { inDeployReach, DEPLOY_REACH } from '../catwars/sim/simulate';
 import { VersusMatch, type Msg } from '../catwars/versus/match';
 import { BotPlayer, MemoryNet, BOT_LEVELS, botMask, smartPlacement, randomPlacement, createPractice, type BotLevel } from '../catwars/versus/bot';
 import { __setVersusRpc, versusNamed, createRoom, joinRoom, markReady, leaveRoom, roomState, parseRoom, parseState, errorKind } from '../catwars/portal/versusSync';
@@ -107,6 +109,14 @@ console.log('[1] きまり（へやの記号・たね・カード・おきかた
     const bad = m.terrain.filter((t) => ['WATER', 'ROCK', 'LAVA'].includes(t.type) && set.has(`${t.x},${t.y}`));
     check(cells.length > 40 && !set.has('1,7') && !set.has('2,8') && bad.length === 0 && cells.every((c) => c.x >= m.playerDeployZone.xMin && c.x <= m.playerDeployZone.xMax),
       `${m.id}：おける ますめ ${cells.length}（コア・水・岩・溶岩には おけない・自分の ゾーンの中）`);
+  }
+  for (const m of PVP_MAPS) {
+    const cells = placeableCells(m);
+    const z = m.playerDeployZone;
+    let inZone = 0;
+    for (let x = z.xMin; x <= z.xMax; x++) for (let y = z.yMin; y <= z.yMax; y++) inZone++;
+    check(cells.every((c) => inDeployReach(z, [CORE_ANCHOR], c.x, c.y)) && cells.length < inZone && cells.some((c) => c.x === 5) && !cells.some((c) => c.x === z.xMax && (c.y === 0 || c.y === 15)),
+      `${m.id}：おける ますは コアの まわり 半径 ${DEPLOY_REACH}（ゾーン ${inZone}マス → ${cells.length}マス。sim の 出せる場所と 同じ関数）`);
   }
   const map = versusMap(1, 0);
   const cells = placeableCells(map);
@@ -233,6 +243,39 @@ console.log('[3] ラウンドの進み方（とく → おく → みる → く
   check(B.phase === 'place' && B.remoteDonePlacing(), 'あいては「おきおわったよ」だけ 分かる（中身は おたがい 見えるのは 「みる」から）');
   B.submit(); d.net.pump();
   check(A.halfSetup(0, 0) !== undefined && A.round >= 1 && A.results.length >= 1 && sameJson(A.results[0], B.results[0]), '2人とも「できた」で「みる」へ すすみ、同じ けっかに なる（この試験の あいては コンピュータなので 計算を すぐ おわらせて つぎの ラウンドまで すすむ）');
+}
+{
+  // 「べつの もんだい」：対戦では 敵を 出せないので その カードの ⚡ が 20%ずつ へる（3回まで）。2つの端末が 同じ ⚡ を 計算する
+  check(SWAP_MAX === 3 && SWAP_REWARD_STEP === 0.2 && MASK_ALL === 511, 'きまり：1回ごとに 20%・3回まで・しるしは 9ビット');
+  const hand = dealCards(makePool(), 99)[0];
+  const base0 = cardReward(hand[0].difficulty, rewardWeight);
+  check(cardRewardAfterSwaps(hand[0].difficulty, 0, rewardWeight) === base0 && cardRewardAfterSwaps(hand[0].difficulty, 1, rewardWeight) === Math.round(base0 * 0.8)
+    && cardRewardAfterSwaps(hand[0].difficulty, 3, rewardWeight) === Math.round(base0 * 0.4) && cardRewardAfterSwaps(hand[0].difficulty, 9, rewardWeight) === Math.round(base0 * 0.4), '入れかえるたびに ⚡ が 20%へる（3回で 40%に とまる）');
+  let m = 0b001; m = withSwap(m, 0); m = withSwap(m, 0); m = withSwap(m, 2);
+  check(swapsOf(m, 0) === 2 && swapsOf(m, 1) === 0 && swapsOf(m, 2) === 1 && (m & 7) === 1 && swapsOf(withSwap(withSwap(withSwap(withSwap(0, 1), 1), 1), 1), 1) === 3, 'しるしに 入れかえた回数を 入れる（といたビットは そのまま・3回で 頭うち）');
+  check(energyOfMask(hand, 0b001 | (2 << 3), rewardWeight) === cardRewardAfterSwaps(hand[0].difficulty, 2, rewardWeight), '⚡ は その カードの 入れかえた回数の ぶんだけ へる');
+  check(energyOfMask(hand, 0b110, rewardWeight) === energyOfMask(hand, 0b110 | (3 << 3), rewardWeight), 'といていない カードに 入れかえた回数が あっても ⚡ は 0（といたものだけ）');
+  const d = duel(31, PROFILES.normal, PROFILES.normal, { think: { solve: 1e9, place: 1e9 } });
+  for (let i = 0; i < 6; i++) d.step();
+  const A = d.a.match, B = d.b.match;
+  A.markSwapped(0); A.markSwapped(0); A.markSolved(0); A.markSolved(1); A.markSolved(2);
+  const full = energyOfMask(A.handNow(), 7, rewardWeight);
+  const mine = A.localEnergy();
+  check(mine < full && mine === full - (base0 - cardRewardAfterSwaps(hand[0].difficulty, 2, rewardWeight)) || A.handNow()[0].difficulty !== hand[0].difficulty, `じぶんの ⚡：2回 入れかえた ぶん へる（${mine} ＜ ${full}）`);
+  A.markSwapped(1); const afterSolved = A.maskNow();
+  check(swapsOf(afterSolved, 1) === 0, 'といたカードは 入れかえられない（あとから しるしを ふやせない）');
+  A.finishSolving(); d.net.pump(); d.step();
+  check(B.energyOf('host') === A.localEnergy(), `あいての 端末も 同じ ⚡ を 計算する（${B.energyOf('host')} と ${A.localEnergy()}）`);
+  const sv = d.net.log.filter((x) => (x.m as Msg).t === 'sv').map((x) => (x.m as Msg & { m: number }).m);
+  check(sv.length >= 1 && sv.every((v) => v >= 0 && v <= MASK_ALL), '送る しるしは 9ビットの なか');
+  check(Math.max(...d.net.log.map((x) => JSON.stringify(x.m).length)) < 900, '通信は 小さいまま');
+  B.finishSolving(); d.net.pump();
+  check(A.phase === 'place' && B.phase === 'place', '入れかえても ラウンドは ふつうに すすむ');
+  // 入れかえを 送らない（敵の数・勝ち負け）／とかない子が 入れかえを 押しつづけても ⚡ は 0
+  const d2 = duel(32, PROFILES.none, PROFILES.none, { think: { solve: 1e9, place: 1e9 } });
+  for (let i = 0; i < 6; i++) d2.step();
+  for (let k = 0; k < 20; k++) { d2.a.match.markSwapped(0); d2.a.match.markSwapped(1); d2.a.match.markSwapped(2); }
+  check(d2.a.match.localEnergy() === 0, '1問も とかずに「べつの もんだい」を おしつづけても ⚡ は 0（ネコを おけない）');
 }
 {
   // 時間ぎれ：とく・おく は 上限が くると 自動で 進む

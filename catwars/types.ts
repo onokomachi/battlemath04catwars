@@ -88,6 +88,8 @@ export interface BattleEntity {
   bornTick?: number;
   /** さいしょの1発を うったか（スキル「せんせいの いちげき」） */
   firstHitDone?: boolean;
+  /** 「べつの もんだい」のペナルティで出た兵：たおしても ⚡ が入らない（2026-12-09） */
+  noBounty?: boolean;
 }
 
 // LAVA = 溶岩。乗っているあいだ継続ダメージ（敵味方・中立すべてに適用）。通行は可能。

@@ -1,3 +1,4 @@
+import { useFirstVisitGuide } from '../guide/useGuide';
 import React, { useMemo, useState } from 'react';
 import { BuildingType, DeployedBuilding, GRID_W, GRID_H, BattleMap } from '../types';
 import { BUILDING_STATS } from '../constants';
@@ -58,6 +59,7 @@ interface Props {
  * ・置ける範囲（自陣ゾーン）はステージごとに違う
  */
 export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proceedSlot, proceedBusy, enemyBase, onLayoutEdited }) => {
+  useFirstVisitGuide('base');
   const map: BattleMap = BATTLE_MAP_BY_ID[chapter.mapId];
   const base = useBaseStore();
   const credits = Math.floor(usePlayerStore(s => s.resources.gold));
@@ -274,7 +276,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
 
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col overflow-hidden">
-      <TitleBar title="陣地づくり" onBack={onBack} subtitle={<>第{chapter.no}章「{chapter.title}」／{map.name}</>}
+      <TitleBar title="陣地づくり" onBack={onBack} help="base" subtitle={<>第{chapter.no}章「{chapter.title}」／{map.name}</>}
         right={<StatPill icon="credit" value={credits} label="クレジット" data-testid="credits" />} />
 
       {msg && (
@@ -287,6 +289,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
       {/* ゾーン・きょうの力 */}
       <div className="px-4 py-2 flex items-center gap-x-2 gap-y-1 flex-wrap flex-shrink-0">
         <Chip tone="action">この章の陣地 {zs.w}×{zs.h}マス（{zs.w >= 9 ? 'ひろい！' : zs.w <= 5 ? 'せまい…' : 'ふつうの広さ'}）</Chip>
+        <span data-testid="reach-note"><Chip tone="cat">ネコを 出せるのは コアと キャンプの まわり</Chip></span>
         <span data-testid="active-limit"><Chip tone="reward">きょう 動かせる施設：{runnable}／{ownedPlaceable}　あと {toNext}問 まちがえずに とくと +1</Chip></span>
         <span className="flex items-center gap-3 text-cw-12 font-bold" style={{ color: 'var(--cw-fg-2)' }}>
           <span className="flex items-center gap-1"><Icon name="cats" size={20} />{loadout.unlockedTroopTypes.length}系統</span>
@@ -297,7 +300,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
       </div>
 
       {/* 盤面 */}
-      <div ref={boardRef} className="flex-1 min-h-0 overflow-auto px-2 py-1 flex items-center justify-center">
+      <div ref={boardRef} className="flex-1 min-h-0 overflow-auto px-2 py-1 flex items-center justify-center" data-guide="base-field">
         <div className="cw-board" style={{ position: 'relative', width: GRID_W * CELL, height: GRID_H * CELL, flexShrink: 0 }}>
           {Array.from({ length: GRID_H }, (_, y) =>
             Array.from({ length: GRID_W }, (_, x) => {
@@ -360,7 +363,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
       {/* 施設のカード・出撃 */}
       <div className="flex-shrink-0 px-3 pt-2 min-[900px]:flex min-[900px]:gap-2 min-[900px]:items-stretch"
         style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong)', paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1" data-guide="base-shop">
           <ScrollFade className="flex gap-2 pb-2">
             <FacilityCard type={BuildingType.TOWN_HALL} />
             {[...PLACEABLE, ...SUPPORT].map(type => <FacilityCard key={type} type={type} />)}

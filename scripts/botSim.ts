@@ -6,6 +6,7 @@
  * ここに1つだけ置いて両方から使う。
  */
 import { SimRunner, CommandProvider } from '../catwars/sim/runner';
+import { deployAnchors, inDeployReach, isBlockedCell } from '../catwars/sim/simulate';
 import { buildSimConfig, ResolvedBuffs } from '../catwars/sim/setup';
 import { SimCommand, TICK_MS, TICKS_PER_SEC } from '../catwars/sim/types';
 import {
@@ -38,6 +39,11 @@ export interface Skill {
    * 操作の速さは 算数の力ではないので、3段の差は小さくしてある（2026-11-15 CW-4b：2.0／3.0／4.5 → 2.5／3.5／4.0）。
    */
   actionIntervalSec: number;
+  /**
+   * 「べつの もんだい」を おしつづける（2026-12-09）。問題を 解かない子が ⚡ を 稼ぐ道は 無いことを たしかめるための 想定：
+   * ネコを出す ⚡ が たりないとき、解くかわりに 押す（1回目は敵1体・2回目から2体のペナルティ）。
+   */
+  swapSpam?: boolean;
 }
 
 /**
@@ -50,7 +56,7 @@ export const SKILL_LEVELS: Skill[] = [
   { label: 'ふつう',   accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5 },
   { label: 'にがて',   accuracy: 0.58, maxProblems: 30, tankRatio: 0.10, actionIntervalSec: 4.0 },
 ];
-export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxProblems: 0, tankRatio: 0.25, actionIntervalSec: 3.5 };
+export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxProblems: 0, tankRatio: 0.25, actionIntervalSec: 3.5, swapSpam: true };
 
 export const NORMAL_SKILL: Skill = SKILL_LEVELS[1];
 export const WEAK_SKILL: Skill = SKILL_LEVELS[2];
@@ -157,6 +163,8 @@ export class BotPlayer implements CommandProvider {
   private queued: SimCommand[] = [];
   private streak = 0;
   private nextActionTick = 0;
+  /** 「べつの もんだい」を おした回数（swapSpam のとき） */
+  swaps = 0;
   /** 解いた問題の数・うち まちがえずに解けた数 */
   problems = 0;
   corrects = 0;
@@ -200,6 +208,7 @@ export class BotPlayer implements CommandProvider {
 
     // このティックに 解いて入るぶん（命令は次のティックで効くので、見こみを足して考える）
     let pending = 0;
+    let acted = false;
     for (const id of order) {
       const line = cfg.unitStats.P1[id];
       if (!line) continue;
@@ -225,15 +234,37 @@ export class BotPlayer implements CommandProvider {
         }
       }
       if (p.energy + pending < cost) continue;
+      // 出せる場所は コア・キャンプの まわり（2026-12-09）。その中で いちばん前（右）の 2列から えらぶ
+      const spot = this.frontSpot();
+      if (!spot) continue;
       pending -= cost;
       this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
-      this.queued.push({
-        type: 'DEPLOY', player: 'P1', troopId: id,
-        x: Math.max(zone.xMin, zone.xMax - 1 - this.rng.int(2)),
-        y: zone.yMin + this.rng.int(Math.max(1, zone.yMax - zone.yMin + 1)),
-      });
+      this.queued.push({ type: 'DEPLOY', player: 'P1', troopId: id, x: spot.x, y: spot.y });
+      acted = true;
       break;
     }
+    // ⚡ が たりなくて 解けない子は「べつの もんだい」を おしつづける（効かないことの 確かめ）
+    if (!acted && this.skill.swapSpam) {
+      this.swaps++;
+      this.queued.push({ type: 'PENALTY_SPAWN', player: 'P1', count: this.swaps === 1 ? 1 : 2 });
+      this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
+    }
+  }
+
+  /** ネコを出せる場所のうち いちばん前（右）の 2列から 1つ（人が 前線に 出したがる形） */
+  private frontSpot(): { x: number; y: number } | null {
+    const st = this.runner.state;
+    const zone = this.runner.statics.deployZones.P1;
+    if (!zone) return null;
+    const anchors = deployAnchors(st, 'P1');
+    const cells: { x: number; y: number }[] = [];
+    for (let x = zone.xMin; x <= zone.xMax; x++) for (let y = zone.yMin; y <= zone.yMax; y++) {
+      if (inDeployReach(zone, anchors, x, y) && !isBlockedCell(st, this.runner.statics, x, y)) cells.push({ x, y });
+    }
+    if (cells.length === 0) return null;
+    const maxX = Math.max(...cells.map(c => c.x));
+    const front = cells.filter(c => c.x >= maxX - 1);
+    return front[this.rng.int(front.length)];
   }
 
   commandsForTick(): SimCommand[] {

@@ -10,7 +10,7 @@
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { getStudent, subscribeStudent, type StudentIdentity } from 'learning-app-kit/sync';
+import { getStudent, subscribeStudent, fetchClosedApps, fetchTrialApps, type StudentIdentity } from 'learning-app-kit/sync';
 import {
   fetchSanmonStatus, fetchSanmonModes, spendStamina, sanmonShards, isModeOpen, isSchoolHoursLocked, reportLockHit,
   type SanmonStatus, type SanmonModes,
@@ -22,6 +22,8 @@ import { saveSync } from './saveSync';
 import { useStudyStore } from '../store/useStudyStore';
 import { setServerShards } from '../learn/shards';
 import { applyDemoShards, seedDemoOnce } from './demo';
+import { loadUnitScope, type ScopeDeps } from './scope';
+import { isDemo } from './demoMode';
 
 /** サーバとのやりとり（開発のときだけ 差しかえられる：__cwPortalMock） */
 export interface PortalService {
@@ -32,6 +34,8 @@ export interface PortalService {
   spend: GateDeps['spend'];
   /** 平日モードで閉じた出撃を押した（先生の PRISM に「押した回数」。サーバは3分に1回だけ残す） */
   reportLockHit: (studentId: string) => Promise<void>;
+  /** 出題の範囲を読むための つなぎ（portal/scope.ts） */
+  scopeDeps: () => ScopeDeps;
 }
 
 const realService: PortalService = {
@@ -41,6 +45,13 @@ const realService: PortalService = {
   fetchModes: (id) => fetchSanmonModes(PORTAL, id),
   spend: (id, ev, amount, reason) => spendStamina(PORTAL, id, ev, amount, reason),
   reportLockHit: (id) => reportLockHit(PORTAL, id, CATWARS_MODE_KEY),
+  scopeDeps: () => ({
+    configured: () => isPortalConfigured,
+    isDemo: () => isDemo(),
+    studentId: () => getStudent()?.studentId ?? null,
+    fetchClosed: (id) => fetchClosedApps(PORTAL, id),
+    fetchTrial: async () => (await fetchTrialApps(PORTAL))?.map((a) => a.appId) ?? null,
+  }),
 };
 let service: PortalService = realService;
 
@@ -50,6 +61,8 @@ interface PortalState {
   modes: SanmonModes | null;
   /** スタミナを読めたか */
   loaded: boolean;
+  /** 出題の範囲：開いている単元の key（制限なし・まだ読めていない・読めないときは null）。portal/scope.ts */
+  scope: string[] | null;
 }
 
 export const usePortalStore = create<PortalState>()(() => ({
@@ -57,7 +70,29 @@ export const usePortalStore = create<PortalState>()(() => ({
   status: null,
   modes: null,
   loaded: false,
+  scope: null,
 }));
+
+// ── 出題の範囲（2026-12-09）：出撃の はじめに 1回だけ 読む ───────────────────────────
+/** いま読んでいる（読んだ）範囲。10分たったら 読みなおす（長く 開きっぱなしの タブ用） */
+let scopeJob: { at: number; p: Promise<string[] | null> } | null = null;
+const SCOPE_TTL_MS = 10 * 60_000;
+
+/** 出撃の はじめ（ホームの 出撃・遠征・なかまの基地・対戦を おしたとき）に 呼ぶ：範囲を 読みなおす。読めたら store の scope に 入る */
+export function beginScope(): Promise<string[] | null> {
+  const p = loadUnitScope(service.scopeDeps());
+  const job = { at: Date.now(), p };
+  scopeJob = job;
+  void p.then((r) => { if (scopeJob === job) usePortalStore.setState({ scope: r }); });
+  return p;
+}
+/** 関門が 使う範囲：読んでいれば それ（10分いない）、なければ 読む */
+export function ensureScope(): Promise<string[] | null> {
+  if (scopeJob && Date.now() - scopeJob.at < SCOPE_TTL_MS) return scopeJob.p;
+  return beginScope();
+}
+/** 試験用：読んだ範囲を わすれる */
+export function _resetScopeForTest(): void { scopeJob = null; usePortalStore.setState({ scope: null }); }
 
 /** スタミナ・モード・かけら を読みなおす */
 export async function refreshPortal(): Promise<void> {
@@ -92,6 +127,7 @@ const gate = createSortieGate({
   spend: (...a) => service.spend(...a),
   fetchModes: (id) => service.fetchModes(id),
   newEventId,
+  unitScope: () => ensureScope(),
 });
 
 /** 出撃の関門を通す。通ったら スタミナを読みなおす。ことわられて モードが分かったら 覚えておく */
@@ -179,6 +215,7 @@ export const usePortal = usePortalStore;
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   (window as unknown as { __cwPortalMock?: (o: {
     student?: StudentIdentity; status?: SanmonStatus; modes?: SanmonModes; spend?: 'ok' | 'short' | 'offline' | 'closed';
+    closedApps?: string[]; trial?: boolean; trialApps?: string[];
   }) => Promise<void> }).__cwPortalMock = async (o) => {
     const student = o.student ?? { studentId: 'dev-student', joinCode: 'DEV', number: 1 };
     let status: SanmonStatus = o.status ?? { stamina: 0, towns: {}, earnedToday: 0, apps: {} };
@@ -199,6 +236,14 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
         return { ok: true, stamina: status.stamina };
       },
       reportLockHit: async () => { console.info('[mock] reportLockHit catwars'); },
+      // 出題の範囲（開発の確かめ用）：closed に アプリの id を 渡すと その単元が 閉じる。trial に 渡すと 体験版の 一覧
+      scopeDeps: () => ({
+        configured: () => true,
+        isDemo: () => false,
+        studentId: () => (o.trial ? null : student.studentId),
+        fetchClosed: async () => (o.closedApps ? new Set(o.closedApps) : new Set<string>()),
+        fetchTrial: async () => o.trialApps ?? null,
+      }),
     };
     await refreshPortal();
   };

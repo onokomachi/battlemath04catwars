@@ -23,6 +23,10 @@ import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
 import type { BattleEntity } from '../catwars/types';
 import { BuildingType } from '../catwars/types';
 import { DetRNG } from '../catwars/sim/rng';
+import { canDeployAt, canBuildAt, DEPLOY_REACH, PENALTY_MAX_SPAWN } from '../catwars/sim/simulate';
+import { PVP_MAPS, mirrorBase } from '../catwars/data/battleMaps';
+import { PVP_DIFFICULTY } from '../catwars/data/campaign';
+import { GRID_W, GRID_H } from '../catwars/types';
 import { LockstepSession, BUCKET_TICKS, recommendedInputDelayTicks } from '../catwars/net/lockstep';
 import { LocalBus } from '../catwars/net/transport';
 import * as fs from 'node:fs';
@@ -660,7 +664,9 @@ console.log('\n[9] レベルの倍率・施設のレベル・自爆ロボのダ�
       spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } },
     });
     const zone = r.statics.deployZones.P1!;
-    const x = zone.xMax, y = zone.yMin + 1;
+    // 出せる場所は コア（0,7）の まわり（2026-12-09）。ゾーンの はしでは なく コアの そば
+    void zone;
+    const x = 2, y = 8;
     r.advance(TICK_MS, new TickScript(new Map([[1, [
       { type: 'DEPLOY', player: 'P1', troopId: 'flying', x, y },
       { type: 'DEPLOY', player: 'P1', troopId: 'barbarian', x, y: y + 2 },
@@ -820,6 +826,119 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
     };
     const a = runOnce(), b = runOnce();
     check('スキル24個を全部開いても 同じ seed＋同じコマンド列 → 同じ結果', a.join() === b.join(), `checksum ${a[a.length - 1]}`);
+  }
+}
+
+console.log('\n[11] ネコを出せる場所（コア・キャンプの まわりだけ）・「べつの もんだい」のペナルティ');
+{
+  const ch = CAMPAIGN[0];
+  const map = BATTLE_MAP_BY_ID[ch.mapId];           // 自陣ゾーン x 0〜9・y 0〜15
+  const noEnemy = { ...ch.difficulty, firstSpawnDelayMs: 99999999, enemyHpMult: 1, enemyDamageMult: 1, startEnergy: 5000, energyPerSec: 0 };
+  const mk = (playerBuildings: { type: BuildingType; x: number; y: number }[], seed = 77) => {
+    const cfg = buildSimConfig({
+      mode: 'PVE', seed, chapter: ch, difficulty: noEnemy, battleMap: map,
+      p1: { levels: {}, buffs: { values: {} } },
+    });
+    return new SimRunner(cfg, {
+      defenderBuildings: [{ type: BuildingType.TOWN_HALL, x: 26, y: 1 }, { type: BuildingType.ARMY_CAMP, x: 21, y: 3 }],
+      playerBuildings,
+      spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } },
+    });
+  };
+  const reachCells = (r: SimRunner) => {
+    const z = r.statics.deployZones.P1!;
+    let n = 0;
+    for (let x = z.xMin; x <= z.xMax; x++) for (let y = z.yMin; y <= z.yMax; y++) if (canDeployAt(r.state, r.statics, 'P1', x, y)) n++;
+    return n;
+  };
+  const core = { type: BuildingType.TOWN_HALL, x: 0, y: 7 };
+  const r1 = mk([core]);
+  check(`出せる場所：コアの まわり（半径 ${DEPLOY_REACH}）は 出せる`, canDeployAt(r1.state, r1.statics, 'P1', 2, 8) && canDeployAt(r1.state, r1.statics, 'P1', 4, 6));
+  check('出せる場所：ゾーンの なかでも コアから とおい（右はし・上はし・下はし）は 出せない',
+    !canDeployAt(r1.state, r1.statics, 'P1', 9, 8) && !canDeployAt(r1.state, r1.statics, 'P1', 0, 0) && !canDeployAt(r1.state, r1.statics, 'P1', 0, 15) && !canDeployAt(r1.state, r1.statics, 'P1', 8, 3));
+  // DEPLOY のコマンドも 同じ判定（遠い ますは 出ない・近い ますは 出る）
+  r1.advance(TICK_MS, new TickScript(new Map([[1, [
+    { type: 'DEPLOY', player: 'P1', troopId: 'barbarian', x: 9, y: 8 },
+    { type: 'DEPLOY', player: 'P1', troopId: 'archer', x: 3, y: 8 },
+  ]]])));
+  const mine = r1.state.entities.filter(e => e.team === 'ATTACKER');
+  check('DEPLOY：コアから とおい ますは 出ない・近い ますは 出る', mine.length === 1 && mine[0].subType === 'archer', mine.map(e => e.subType).join(','));
+  // キャンプを 前に おくと そのまわりにも 出せる（ゾーンが 外わく：ゾーンの外は 出せない）
+  const r2 = mk([core, { type: BuildingType.ARMY_CAMP, x: 7, y: 3 }]);
+  check('キャンプの まわりにも 出せる（ゾーンの なか）', canDeployAt(r2.state, r2.statics, 'P1', 9, 3) && canDeployAt(r2.state, r2.statics, 'P1', 7, 6));
+  check('自陣ゾーンは 外わく：キャンプの まわりでも ゾーンの外は 出せない', !canDeployAt(r2.state, r2.statics, 'P1', 10, 3) && !canDeployAt(r2.state, r2.statics, 'P1', 11, 4));
+  check('キャンプが あると 出せる ますが ふえる', reachCells(r2) > reachCells(r1), `${reachCells(r1)} → ${reachCells(r2)}`);
+  // こわれた キャンプは 目印に ならない
+  r2.state.entities.filter(e => e.subType === BuildingType.ARMY_CAMP && e.team === 'ATTACKER_BUILDING').forEach(e => { e.hp = 0; });
+  check('こわれた キャンプの まわりは 出せなくなる', !canDeployAt(r2.state, r2.statics, 'P1', 9, 3) && reachCells(r2) === reachCells(r1));
+  // 目印の建物が 1つも 無い盤（試験の部品）は ゾーンだけ
+  const r3 = mk([]);
+  check('コアも キャンプも 無い盤は ゾーンだけで きめる（昔の試験の部品）', canDeployAt(r3.state, r3.statics, 'P1', 9, 0) && !canDeployAt(r3.state, r3.statics, 'P1', 10, 0));
+  // 戦闘中の建設（壁・砲台・キャンプ）は 今までどおり（ゾーンの中なら どこでも）
+  check('建設は 今までどおり：ゾーンの なかなら コアから とおくても たてられる', canBuildAt(r1.state, r1.statics, 'P1', 9, 0) && !canBuildAt(r1.state, r1.statics, 'P1', 12, 0));
+  // 対称：P2（右がわ）も 左右反転して 同じ数
+  {
+    const pm = PVP_MAPS[0];
+    const cfg = buildSimConfig({ mode: 'PVP', seed: 5, chapter: { enemyName: 'あいて' }, difficulty: { ...PVP_DIFFICULTY, startEnergy: 0, energyPerSec: 0 }, battleMap: pm, p1: { levels: {}, buffs: { values: {} } }, p2: { levels: {}, buffs: { values: {} } } });
+    const rr = new SimRunner(cfg, {
+      playerBuildings: [{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }],
+      defenderBuildings: mirrorBase([{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }], () => 2),
+      spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } },
+    });
+    let n1 = 0, n2 = 0, sym = true;
+    for (let x = 0; x < GRID_W; x++) for (let y = 0; y < GRID_H; y++) {
+      const a = canDeployAt(rr.state, rr.statics, 'P1', x, y);
+      const b = canDeployAt(rr.state, rr.statics, 'P2', GRID_W - 1 - x, y);   // 右がわの 子から見た 同じ ます（左右反転）
+      if (a) n1++; if (b) n2++; if (a !== b) sym = false;
+    }
+    check('対戦：P1 と P2 で 出せる ますの 数・形が 左右対称（2人の端末で 同じ結果）', n1 > 0 && n1 === n2 && sym, `${n1} と ${n2}`);
+  }
+
+  // 「べつの もんだい」のペナルティ（PENALTY_SPAWN）
+  const pen = (seed: number, cmds: SimCommand[]) => {
+    const r = mk([core], seed);
+    r.advance(TICK_MS, new TickScript(new Map([[1, cmds]])));
+    return r;
+  };
+  const enemies = (r: SimRunner) => r.state.entities.filter(e => e.team === 'DEFENDER' && e.type === 'TROOP');
+  const a = pen(9, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 1 }]);
+  check('ペナルティ：1回めは 敵が 1たい（ノラ兵）・敵の基地の そばに 出る', enemies(a).length === 1 && enemies(a)[0].kind === 'grunt' && enemies(a)[0].x > 15, `x=${enemies(a)[0]?.x.toFixed(1)}`);
+  const b2 = pen(9, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]);
+  check('ペナルティ：2回めからは 2たい', enemies(b2).length === 2);
+  check('ペナルティ：1回の数は 3たいまで', enemies(pen(9, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 99 }])).length === PENALTY_MAX_SPAWN && enemies(pen(9, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 0 }])).length === 0);
+  check('ペナルティ：P2 からの コマンドは 何も 起きない', enemies(pen(9, [{ type: 'PENALTY_SPAWN', player: 'P2', count: 2 }])).length === 0);
+  check('ペナルティ：同じ seed＋同じ コマンドなら 同じ結果（決定的）', stateChecksum(pen(9, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]).state) === stateChecksum(b2.state)
+    && stateChecksum(pen(10, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]).state) !== stateChecksum(b2.state));
+  // 出た兵を たおしても ⚡ に ならない
+  {
+    const r = mk([core], 9);
+    r.advance(TICK_MS, new TickScript(new Map([[1, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]]])));
+    const e0 = r.state.players.P1.energy;
+    enemies(r).forEach(e => { e.hp = 0; });
+    r.advance(TICK_MS * 3, new TickScript(new Map()));
+    const normal = mk([core], 9);
+    normal.state.entities.push({ id: 'zz', type: 'TROOP', subType: 'barbarian', x: 20, y: 5, hp: 0, maxHp: 46, damage: 9, team: 'DEFENDER', kind: 'grunt', attackRange: 1.2, attackSpeed: 1200, lastAttack: -999999, moveSpeed: 2, targetPreference: 'ANY', path: [] });
+    const n0 = normal.state.players.P1.energy;
+    normal.advance(TICK_MS * 3, new TickScript(new Map()));
+    check('ペナルティで 出た兵を たおしても ⚡ は 入らない（ふつうの敵は 入る）', Math.round(r.state.players.P1.energy) === Math.round(e0) && normal.state.players.P1.energy > n0, `${e0} → ${r.state.players.P1.energy} ／ ふつう ${n0} → ${normal.state.players.P1.energy}`);
+  }
+  // 対戦（PVP）では 何も 起きない
+  {
+    const pm = PVP_MAPS[0];
+    const cfg = buildSimConfig({ mode: 'PVP', seed: 5, chapter: { enemyName: 'あいて' }, difficulty: { ...PVP_DIFFICULTY, startEnergy: 0, energyPerSec: 0 }, battleMap: pm, p1: { levels: {}, buffs: { values: {} } }, p2: { levels: {}, buffs: { values: {} } } });
+    const rr = new SimRunner(cfg, { playerBuildings: [{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }], defenderBuildings: mirrorBase([{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }], () => 2), spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } } });
+    rr.advance(TICK_MS, new TickScript(new Map([[1, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]]])));
+    check('対戦（PVP）では ペナルティの敵は 出ない', enemies(rr).length === 0);
+  }
+  // 解かない子が ペナルティを 押しつづけても ⚡ は ふえない（ネコの 数は はじめの ⚡ だけ）
+  {
+    const cfg = buildSimConfig({ mode: 'PVE', seed: 3, chapter: ch, difficulty: ch.difficulty, battleMap: map, p1: { levels: {}, buffs: { values: {} } } });
+    const r = new SimRunner(cfg, { defenderBuildings: map.enemyBase, playerBuildings: [core], spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } } });
+    const e0 = r.state.players.P1.energy;
+    const script = new Map<number, SimCommand[]>();
+    for (let t = 10; t < 1200; t += 70) script.set(t, [{ type: 'PENALTY_SPAWN', player: 'P1', count: 2 }]);
+    r.advance(TICK_MS * 1200, new TickScript(script));
+    check('「べつの もんだい」を 押しつづけても ⚡ は ふえない（敵を たおしても 入らない・自動の収入も ない）', r.state.players.P1.energy <= e0, `${e0} → ${r.state.players.P1.energy}`);
   }
 }
 

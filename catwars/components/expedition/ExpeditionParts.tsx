@@ -5,6 +5,7 @@
  * 名乗っていない（おためし・体験版）ときは 学級の合計に入らない と出す。デモは 見本の数（サーバを読まない）。
  */
 import React, { useEffect } from 'react';
+import { useFirstVisitGuide } from '../../guide/useGuide';
 import { ENEMY_TRAIT_NOTE, ENEMY_UNIT_STATS } from '../../data/campaign';
 import { ENEMY_UNIT_SPRITE } from '../../data/enemySprites';
 import {
@@ -92,6 +93,7 @@ export const ExpeditionRewardNote: React.FC = () => {
 export const ExpeditionScreen: React.FC<{
   expedition: Expedition; avgLevel: number; locked?: string | null; onBack: () => void; onStart: () => void;
 }> = ({ expedition: e, avgLevel, locked, onBack, onStart }) => {
+  useFirstVisitGuide('expedition');
   useClassRefresh();
   const counts = useCounts();
   const data = useClassExpedition((s) => s.data);
@@ -102,11 +104,11 @@ export const ExpeditionScreen: React.FC<{
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="expedition-screen">
       <ScreenBackdrop name="expedition" />
-      <TitleBar title="週がわりの 遠征" onBack={onBack} subtitle={<>{e.weekStart} の 週（月曜 0:00 に かわる）</>} />
+      <TitleBar title="週がわりの 遠征" onBack={onBack} help="expedition" subtitle={<>{e.weekStart} の 週（月曜 0:00 に かわる）</>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-2xl w-full mx-auto space-y-3">
           {/* 主役：今週の ルール */}
-          <Panel strong className="cw-tone-rare" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-rare)' }}>
+          <Panel strong className="cw-tone-rare" data-guide="expedition-rule" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-rare)' }}>
             <div className="flex items-center gap-4">
               <span className="cw-card-icon flex-shrink-0" style={{ width: 80, height: 80, borderRadius: 'var(--cw-r-lg)' }}>
                 <Icon name={iconOr(RULE_ICON, e.rule.id)} size={56} />
@@ -156,7 +158,7 @@ export const ExpeditionScreen: React.FC<{
               <SectionTitle tone="reward">今週の きみの いちばん</SectionTitle>
               <StarRow n={mine ?? null} size={24} />
             </div>
-            {data && (counts === 'class' || counts === 'demo') && <ClassGoalBar w={data.thisWeek} sample={data.sample} />}
+            {data && (counts === 'class' || counts === 'demo') && <div data-guide="expedition-goal"><ClassGoalBar w={data.thisWeek} sample={data.sample} /></div>}
             {last && counts === 'class' && (
               <p className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>先週：学級の ほし ★{last.total} / {last.goal}{last.achieved ? '（たっせい）' : ''}</p>
             )}

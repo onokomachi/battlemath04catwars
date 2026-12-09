@@ -7,6 +7,8 @@
  * **子どもの安全**：あいては「あいて」とだけ 出す（番号・名前は 画面にも 通信にも サーバにも 無い）。勝ち負けの数・順位は どこにも 残さない・出さない。
  * まけても 責めない文。ごほうびは「まちがえずに とけた 問題」の分だけ（grantStudyReward。勝ち負けでは ふえない）。
  */
+import { useFirstVisitGuide } from '../../guide/useGuide';
+import type { GuideId } from '../../guide/guides';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GRID_H, GRID_W, type BattleEntity, type BattleMap } from '../../types';
 import { BuildingType } from '../../types';
@@ -26,13 +28,14 @@ import { TICK_MS } from '../../sim/types';
 import { playerOf } from '../../sim/simulate';
 import {
   VERSUS_ROUNDS, CARDS_PER_ROUND, HALF_TICKS, MAX_PER_FAMILY, MAX_PLACED, VERSUS_LEVEL, VERSUS_FAMILIES,
-  CORE_POS, dealCards, cardReward, placeableCells, troopCost, versusMap, normalizeFormation, isRoomCode, normalizeRoomCode,
+  CORE_POS, dealCards, cardRewardAfterSwaps, swapsOf, placeableCells, troopCost, versusMap, normalizeFormation, isRoomCode, normalizeRoomCode,
   ScheduledProvider, summarizeHalf, otherSide, type CardKey, type Placement, type Side,
 } from '../../versus/rules';
 import { VersusMatch, type Phase } from '../../versus/match';
 import { BOT_LEVELS, createPractice, smartPlacement, type BotLevel } from '../../versus/bot';
 import { rewardWeight } from '../../learn/gradePack';
-import { startSortie, usePortal } from '../../portal/usePortal';
+import { startSortie, usePortal, ensureScope } from '../../portal/usePortal';
+import { narrowToScope, NO_UNITS_MESSAGE } from '../../portal/scope';
 import { SortieStamina } from '../../portal/PortalCard';
 import {
   Button, Card, Chip, Disclosure, FacilityImg, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, SectionTitle, Segmented, StatPill, TitleBar,
@@ -181,6 +184,7 @@ interface Props {
 export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unlocked, locked, onBack }) => {
   const named = versusNamed();
   usePortal((s) => s.student);
+  useFirstVisitGuide('versus');
   const usable = useMemo(() => VERSUS_FAMILIES.filter((f) => unlocked.includes(f)), [unlocked]);
   const [form, setForm] = useState<string[]>(() => normalizeFormation(savedFormation.filter((f) => usable.includes(f))));
   const [step, setStep] = useState<Step>('menu');
@@ -255,13 +259,15 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     setBusy(true); setMsg(null);
     try {
       const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
-      const p = await prepare(units, seed);
+      // 出題の範囲：先生が閉じた単元・体験版に出していない単元は 出さない（出撃の はじめに 読んだ範囲）
+      const scope = await ensureScope();
+      if (scope && scope.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
+      const p = await prepare(narrowToScope(units, scope), seed);
       if (!p) { setMsg('その はんいの もんだいが たりないよ'); setStep('menu'); return; }
       // 名乗っている子は 出撃と同じ（スタミナ 1回ぶん。サーバが 数を きめる）。おためし・体験版・デモは つかわない
-      if (named) {
-        const r = await startSortie(form);
-        if (r.ok === false) { setMsg(r.message); setStep('menu'); return; }
-      }
+      // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
+      const r = await startSortie(form);
+      if (r.ok === false) { setMsg(r.message); setStep('menu'); return; }
       const pr = createPractice({
         seed, cards: p.cards, level, formation: form, botFormation: normalizeFormation(usable), now: () => Date.now(),
       });
@@ -339,7 +345,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     const m = session.match;
     const link = session.link?.status();
     return (
-      <VsShell title="たいせんの へや" onBack={toMenu} testid="versus-lobby">
+      <VsShell title="たいせんの へや" onBack={toMenu} testid="versus-lobby" help="versus">
         {session.room?.role === 'host' && (
           <Panel strong className="cw-tone-opp text-center" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-opp)' }}>
             <div className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>この きごうを となりの 子に つたえてね（同じ学級の 子だけ はいれるよ）</div>
@@ -371,7 +377,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
 
   // メニュー
   return (
-    <VsShell title="となりの 子と たいせん" onBack={back} testid="versus-menu">
+    <VsShell title="となりの 子と たいせん" onBack={back} testid="versus-menu" help="versus">
       <Panel>
         <SectionTitle tone="opp">あそびかた（3ラウンド）</SectionTitle>
         <div className="flex items-center gap-1.5 flex-wrap mt-3">
@@ -446,10 +452,10 @@ const HOW: { key: string; label: string; tone: 'growth' | 'action' | 'opp'; icon
 ];
 
 /** 対戦の 画面の 枠：背景・上の帯・中身（1まいの 縦の 列） */
-const VsShell: React.FC<{ title: React.ReactNode; onBack: () => void; testid: string; children: React.ReactNode }> = ({ title, onBack, testid, children }) => (
+const VsShell: React.FC<{ title: React.ReactNode; onBack: () => void; testid: string; children: React.ReactNode; help?: GuideId }> = ({ title, onBack, testid, children, help }) => (
   <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid={testid}>
     <ScreenBackdrop name="versus" />
-    <TitleBar title={title} onBack={onBack} data-testid="versus-topbar" />
+    <TitleBar title={title} onBack={onBack} help={help} data-testid="versus-topbar" />
     <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3">
       <div className="max-w-xl w-full mx-auto space-y-3 pb-4 cw-enter">{children}</div>
     </div>
@@ -602,6 +608,12 @@ const SolvePanel: React.FC<{
   const r = match.round;
   const keyOf = (i: number) => `${r}:${i}`;
   const itemOf = (c: CardKey): PackRound | undefined => pack.rounds.find((x) => x.unitKey === c.unitKey && x.skillId === c.skillId);
+  /** 「べつの もんだい」で 入れかえた 問題（この端末だけ。あいてには 伝わらない＝⚡ が へることだけ 伝わる） */
+  const [swapped, setSwapped] = useState<Record<string, PackRound>>({});
+  const itemFor = (i: number): PackRound | undefined => swapped[keyOf(i)] ?? itemOf(hand[i]);
+  const swapsAt = (i: number) => swapsOf(match.maskNow(), i);
+  /** そのカードで いま もらえる ⚡（入れかえるたびに 20%へる） */
+  const rewardAt = (i: number) => cardRewardAfterSwaps(hand[i].difficulty, swapsAt(i), rewardWeight);
   const done = hand.filter((_, i) => state[keyOf(i)]).length;
   const finished = match.localDoneSolving();
 
@@ -614,7 +626,19 @@ const SolvePanel: React.FC<{
     if (state[keyOf(i)] || finished) return;
     sfx.tap?.(); setResult(null); setSolved(false); setSerial((n) => n + 1); setOpen(i);
   };
-  const item = open === null ? null : itemOf(hand[open]);
+  const item = open === null ? null : itemFor(open) ?? null;
+  /** 「べつの もんだい」：答えを出す前なら 何度でも。まちがいに 数えない・記録しない。かわりに そのカードの ⚡ が 20%へる（3回まで） */
+  const swapCard = () => {
+    if (open === null || result !== null || finished) return;
+    const c = hand[open];
+    const cur = itemFor(open);
+    const cands = pack.rounds.filter((x) => x.unitKey === c.unitKey && x.skillId !== cur?.skillId);
+    const pick = cands.length ? cands[Math.floor(Math.random() * cands.length)] : cur;
+    match.markSwapped(open);
+    if (pick) setSwapped((o) => ({ ...o, [keyOf(open)]: pick }));
+    sfx.tap?.();
+    setSerial((n) => n + 1);
+  };
 
   return (
     <div className="max-w-2xl w-full mx-auto p-4 space-y-3 cw-enter" data-testid="solve-panel">
@@ -629,14 +653,14 @@ const SolvePanel: React.FC<{
       <div className="grid gap-2">
         {hand.map((c, i) => {
           const st = state[keyOf(i)];
-          const it = itemOf(c);
+          const it = itemFor(i);
           const tone = st === 'ok' ? 'growth' : st === 'ng' ? 'reward' : DIFF_TONE(c.difficulty);
           return (
             <Card key={i} tone={tone} data-testid={`card-${i}`} data-state={st ?? 'new'} onClick={() => openCard(i)} locked={!!st || finished}
               icon={st === 'ok' ? <Icon name="check" size={34} /> : <Icon name={c.difficulty <= 2 ? 'bulb' : c.difficulty === 3 ? 'target' : 'crown'} size={34} />}
               title={<span className="flex items-center gap-2 flex-wrap"><Chip tone={DIFF_TONE(c.difficulty)}>{cardLabel(c.difficulty)}</Chip>{it?.label ?? c.skillId}</span>}
               sub={<>{UNIT_NAME_BY_KEY[c.unitKey] ?? ''}{st === 'ng' ? '　ざんねん（⚡は なし）' : ''}</>}
-              right={<span className="flex items-center gap-1 font-cw-num font-bold text-cw-16" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={22} />+{cardReward(c.difficulty, rewardWeight)}</span>} />
+              right={<span className="flex items-center gap-1 font-cw-num font-bold text-cw-16" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={22} />+{rewardAt(i)}</span>} />
           );
         })}
       </div>
@@ -656,8 +680,14 @@ const SolvePanel: React.FC<{
           <div className="flex items-center gap-3 px-4 py-2 flex-wrap relative z-10" style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 -1px 0 var(--cw-line)' }}>
             <span className="flex items-center gap-1.5 text-cw-14 font-extrabold" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={24} />エナジーチャージ</span>
             <Chip tone="action">{item.label}</Chip>
-            <Chip tone="reward" className="font-cw-num">+{cardReward(hand[open].difficulty, rewardWeight)}</Chip>
-            <Button variant="secondary" size="sm" className="ml-auto" onClick={() => { setOpen(null); }} data-testid="solve-close">
+            <Chip tone="reward" className="font-cw-num" data-testid="solve-reward">+{rewardAt(open)}</Chip>
+            {result === null && (
+              <Button variant="secondary" size="sm" className="ml-auto" onClick={swapCard} data-testid="swap">
+                <Icon name="chevron" size={18} />べつの もんだい
+                <Chip tone="reward" className="!min-h-0 !py-0.5">⚡が 20% へる</Chip>
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" className={result === null ? '' : 'ml-auto'} onClick={() => { setOpen(null); }} data-testid="solve-close">
               {result === null ? 'やめて もどる' : 'もどる'}
             </Button>
           </div>
@@ -665,7 +695,7 @@ const SolvePanel: React.FC<{
             <div className="w-full max-w-2xl">
               {result === 'perfect' && (
                 <Panel strong pad={false} className="cw-tone-growth mb-2 py-2 px-3 flex items-center justify-center gap-2 text-cw-16 font-extrabold" style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
-                  <Icon name="check" size={26} />せいかい！ <span className="font-cw-num">+{cardReward(hand[open].difficulty, rewardWeight)}</span><Icon name="energy" size={22} />
+                  <Icon name="check" size={26} />せいかい！ <span className="font-cw-num">+{rewardAt(open)}</span><Icon name="energy" size={22} />
                 </Panel>
               )}
               {result === 'missed' && (

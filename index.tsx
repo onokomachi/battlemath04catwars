@@ -10,6 +10,7 @@ import { PORTAL } from './catwars/portal/config';
 import { PortalGate } from './catwars/portal/PortalGate';
 import { Button, Panel } from './catwars/components/ui';
 import { trialOnClassDevice, trialBlocked, isDemo } from './catwars/portal/saveProfile';
+import { GuideTour } from './catwars/guide/GuideTour';
 
 // SOL から #c=<学級コード>&n=<番号> 付きで来たら、その子として名乗る（await しない。つないでいないビルドでは何もしない）
 void adoptStudentFromUrl(PORTAL);
@@ -38,6 +39,8 @@ ReactDOM.createRoot(rootElement).render(
         </div>
       )}
     </ErrorBoundary>
+    {/* 案内役（サクにゃん）の 短い会話と 光る枠（その画面に はじめて来たとき・「？」ボタン。catwars/guide/） */}
+    <GuideTour />
     {/* 学級コードの入力（はじめの1回）。つないでいないビルドでは何も出さない。
         右下の入口（chip）は出さない：戦闘の下のバーに重なるため。あとから名乗る入口は ホームの「がっきゅうコード」（portal/PortalCard.tsx）。
         名乗ったあとの SOLO/DUO（右下の「● SOLO」と MODE SELECT）も出さない（portal/PortalGate.tsx） */}

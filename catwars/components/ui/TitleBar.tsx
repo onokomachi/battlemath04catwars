@@ -1,6 +1,8 @@
 import React from 'react';
 import { Icon } from './icons';
 import { sfx } from '../../utils/audioEngine';
+import { GuideHelp } from '../../guide/GuideTour';
+import type { GuideId } from '../../guide/guides';
 
 interface TitleBarProps {
   title: React.ReactNode;
@@ -13,12 +15,14 @@ interface TitleBarProps {
   backTestId?: string;
   /** 右がわ（💠などの 数・ボタン） */
   right?: React.ReactNode;
+  /** 案内役（サクにゃん）の「？」ボタン。おすと この画面の あんないを 何度でも 見られる（guide/guides.ts） */
+  help?: GuideId;
   className?: string;
   'data-testid'?: string;
 }
 
 /** 画面の上の帯：もどる（44px いじょうの的）＋ 題 ＋ 右に 数。全部の画面で これを使う */
-export const TitleBar: React.FC<TitleBarProps> = ({ title, subtitle, onBack, backLabel = 'もどる', backTestId = 'title-back', right, className = '', ...rest }) => (
+export const TitleBar: React.FC<TitleBarProps> = ({ title, subtitle, onBack, backLabel = 'もどる', backTestId = 'title-back', right, help, className = '', ...rest }) => (
   <header className={`flex items-center gap-3 px-4 py-2 flex-shrink-0 min-h-[64px] relative z-10 ${className}`}
     style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 -1px 0 var(--cw-line), inset 0 1px 0 var(--cw-top-light)' }} {...rest}>
     {onBack && (
@@ -31,6 +35,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({ title, subtitle, onBack, bac
       <h2 className="text-cw-20 font-extrabold leading-tight truncate" style={{ color: 'var(--cw-fg)' }}>{title}</h2>
       {subtitle && <p className="text-cw-12 truncate" style={{ color: 'var(--cw-fg-3)' }}>{subtitle}</p>}
     </div>
-    {right && <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">{right}</div>}
+    {(right || help) && <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">{right}{help && <GuideHelp id={help} />}</div>}
   </header>
 );

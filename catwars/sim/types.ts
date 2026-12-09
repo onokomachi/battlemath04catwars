@@ -40,6 +40,12 @@ export type SimCommand =
   | { type: 'GRANT_ENERGY'; player: PlayerId; amount: number }
   /** 復習の問題を まちがえずに解いた：相手のボスのシールドを1枚わる */
   | { type: 'BREAK_SHIELD'; player: PlayerId }
+  /**
+   * 「べつの もんだい」のペナルティ（2026-12-09）：敵の基地のそばに 敵の兵（ノラ兵）が すこし 出る。
+   * PvE だけ（対戦では 何も起きない）。出た兵は たおしても ⚡ が入らない（ペナルティで ⚡ を かせげないように）。
+   * count は 1〜PENALTY_MAX_SPAWN に おさめる。出る場所・ゆらぎは sim の乱数（決定的）。
+   */
+  | { type: 'PENALTY_SPAWN'; player: PlayerId; count: number }
   | { type: 'SURRENDER'; player: PlayerId };
 
 /** 1tick ぶんの、全プレイヤーのコマンド束 */

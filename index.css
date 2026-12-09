@@ -172,6 +172,18 @@ button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-p
 @keyframes cw-fade { from { opacity: 0; } to { opacity: 1; } }
 
 
+/* 案内役（サクにゃん）の 光る枠：まわりを うす暗く（枠の外だけ）・枠は 行動の色。点滅しない。うつるときだけ 動く（「動きを減らす」では 止める） */
+.cw-guide-ring {
+  position: fixed; pointer-events: none; border-radius: var(--cw-r-md);
+  box-shadow: 0 0 0 2px var(--cw-action), 0 0 0 9999px rgba(6, 10, 28, 0.66), var(--cw-lit-action);
+  transition: left 0.2s var(--cw-ease), top 0.2s var(--cw-ease), width 0.2s var(--cw-ease), height 0.2s var(--cw-ease);
+}
+.cw-guide-dim { background: rgba(6, 10, 28, 0.66); }
+@media (prefers-reduced-motion: reduce) { .cw-guide-ring { transition: none; } }
+/* 戦場の 「出せる ところ」（コアと キャンプの まわり）。うすい 行動の色 */
+.cw-reach { background: var(--tone-bg); }
+.cw-reach.is-armed { box-shadow: inset 0 0 0 1px var(--tone); background: rgba(56, 189, 248, 0.26); }
+
 /* Ensure inline SVGs scale properly within their containers */
 .svg-container svg {
   width: 100%;
