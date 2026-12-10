@@ -325,7 +325,7 @@ export const CAMPAIGN: CampaignChapter[] = [
     difficulty: {
       enemyHpMult: 1.0, enemyDamageMult: 0.95,
       defenseDamageMult: 0.9, defenseHpMult: 1.0,
-      firstSpawnDelayMs: 6500, enemySpawnRatePerSec: 7.66,
+      firstSpawnDelayMs: 6500, enemySpawnRatePerSec: 7.85,
       unitPool: ['grunt', 'shooter', 'runner'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
@@ -345,7 +345,7 @@ export const CAMPAIGN: CampaignChapter[] = [
     difficulty: {
       enemyHpMult: 1.05, enemyDamageMult: 1.0,
       defenseDamageMult: 1.0, defenseHpMult: 1.05,
-      firstSpawnDelayMs: 6000, enemySpawnRatePerSec: 6.3,
+      firstSpawnDelayMs: 6000, enemySpawnRatePerSec: 6.68,
       unitPool: ['grunt', 'shooter', 'runner'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
@@ -365,7 +365,7 @@ export const CAMPAIGN: CampaignChapter[] = [
     difficulty: {
       enemyHpMult: 1.1, enemyDamageMult: 1.05,
       defenseDamageMult: 1.1, defenseHpMult: 1.1,
-      firstSpawnDelayMs: 5500, enemySpawnRatePerSec: 7.58,
+      firstSpawnDelayMs: 5500, enemySpawnRatePerSec: 6.8,
       unitPool: ['grunt', 'shooter', 'brute'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
@@ -513,7 +513,7 @@ export const TIER_INFO: Record<ChapterTier, {
  * サポートモードでは +3／+6（ASSIST_CARD_BONUS）。決め方は scripts/balanceTest.ts（ACCURACY=1 と げきむず の帯）。
  */
 export const TIER_CARD_LIMIT: Partial<Record<ChapterTier, Record<number, number>>> = {
-  extreme: { 1: 6, 2: 7, 3: 10, 4: 8, 5: 5, 6: 7, 7: 8, 8: 6 },
+  extreme: { 1: 6, 2: 7, 3: 7, 4: 8, 5: 5, 6: 7, 7: 8, 8: 6 },
 };
 /** サポートモードで まいすうに足す（Lv1／Lv2） */
 export const ASSIST_CARD_BONUS: Record<0 | 1 | 2, number> = { 0: 0, 1: 3, 2: 6 };
@@ -546,8 +546,8 @@ function tierBossAt(ch: CampaignChapter, tier: ChapterTier): number | undefined 
  * 変えたら `npm run test:balance:all`（3段＋脅威）。さがすときは scripts/tuneTiers.ts。
  */
 export const TIER_SPAWN_MULT: Record<Exclude<ChapterTier, 'normal'>, Record<number, number>> = {
-  hard:    { 1: 4.95, 2: 2.58, 3: 2.95, 4: 2.33, 5: 2.54, 6: 2.01, 7: 1.64, 8: 1.71 },
-  extreme: { 1: 3.11, 2: 2.9, 3: 2.66, 4: 1.57, 5: 2.1525, 6: 1.95, 7: 1.47, 8: 1.54 },
+  hard:    { 1: 4.95, 2: 2.94, 3: 2.71, 4: 2.62, 5: 2.4, 6: 2.24, 7: 1.94, 8: 1.81 },
+  extreme: { 1: 3.11, 2: 3.13, 3: 2.1, 4: 1.58, 5: 2.03, 6: 2.18, 7: 1.47, 8: 1.54 },
 };
 
 /**
