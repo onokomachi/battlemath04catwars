@@ -60,6 +60,7 @@ function makeServer(o = {}) {
     switch (fn) {
       case 'sanmon_status': return json({ stamina: S.common, earned_today: 0, apps: {}, towns: S.towns });
       case 'sanmon_modes': return json({ catwars: true });
+      case 'app_open_for': return json(true);   // kit 0.38〜：読めなければ 閉じる（boolean で こたえないと 画面ぜんたいを おおう）
       case 'my_closed_apps': return json(S.closed);
       case 'trial_apps': return json(S.trialApps.map((a) => ({ app_id: a, title: a, subject: '算数', grade: 4, url: `https://${a}.example` })));
       case 'portal_app_config': return json({ require_join: false, trial_listed: true, trial_features: {} });

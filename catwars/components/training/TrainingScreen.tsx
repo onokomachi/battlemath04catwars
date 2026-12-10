@@ -365,7 +365,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
   /* ---------- 単元を えらぶ／項目を えらぶ ---------- */
   const scopeDown = scopeReady && scopeUnavailable;
   const noUnits = scopeReady && !scopeUnavailable && units.length === 0;
-  const loadingUnits = !scopeReady || (!registry && !packError);
+  const loadingUnits = !scopeReady || (!scopeDown && !registry && !packError);
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="training-screen">
       <ScreenBackdrop name="home" />
