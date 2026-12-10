@@ -11,7 +11,7 @@ Vite 6 + React 19 + TypeScript + Tailwind 3 + Zustand 5。Next.js ではない�
 
 ```bash
 npm run dev
-npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役の試験・ビルド（終わる前に必ず）
+npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役・くんれんじょう・通信の間かくの試験・ビルド（終わる前に必ず）
 npm run test:balance   # 全章の勝率（数値を変えたら流す）
 npm run test:progress  # 進み方の計算（XP・値段を変えたら流す。数秒）
 npm run test:expedition:balance  # 週がわりの遠征の 全部の戦場×ルール×レベル（遠征・sim の数値を変えたら流す。約30分）
@@ -40,7 +40,8 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `catwars/versus/` … **同時対戦**（CW-6c。同じ学級の2人が その場で。**ラウンド制**＝とく → おく → みる〔左右を入れかえて2回〕×3。あいては「あいて」・勝ち負けは どこにも 残さない。名乗っていない子は コンピュータが あいて。`docs/REBUILD_SPEC.md` §5c・`docs/PORTAL.md`）。サーバは `portal/versusSync.ts`、合図は `net/broadcastLink.ts`
 - `catwars/guide/` … **案内役「サクにゃん」のチュートリアル**（9画面。はじめて来たとき自動・「？」で何度でも・見たかどうかは端末にだけ `SAVE_KEYS.guide`）。`docs/REBUILD_SPEC.md` §7a・絵は `public/assets/guide/`（先生の PNG が先・無ければ手書き SVG）
 - `catwars/training/`・`catwars/portal/training.ts`・`catwars/components/training/` … **くんれんじょう**（2026-12-10。単元アプリと同じ問題を CAT-WARS の中で解いて スタミナを ためる。SANMON の「スタミナ道場」と同じしくみ。`apps/_shims/progressStore` の `setDojoSink` で 記録を受ける）。`npm run test:training`・e2e `scripts/e2e/training.mjs`
-- `catwars/portal/scope.ts` … **出題の範囲**（先生が SOL で閉じた単元・体験版に出していない単元は出さない。出撃のはじめに1回だけ読む。§7b）
+- `catwars/portal/scope.ts` … **出題の範囲**（先生が SOL で閉じた単元・体験版に出していない単元は出さない。**読めないときは閉じる**。出撃のはじめに1回だけ読む。§7b）
+- `catwars/portal/netPolicy.ts` … **通信の間かくのきまり**（ばらつき・指数バックオフ・`NET` の表。通信は ぜんぶ ここの数を使う。`docs/PORTAL.md`「通信の間かくのきまり」・`npm run test:net`）
 - `docs/CATWARS_DESIGN.md` … 以前の設計の経緯（古い本体と一緒だったころのもの。経済・陣地の節は作り直しの対象）
 
 ## 必ず守ること
@@ -64,6 +65,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **モードの鍵は `catwars`（はじめ閉じている）。遊んでいる とちゅうで閉じたら すぐホームにもどす**（`CatWars.tsx` の `playingLock`。SANMON と同じ）。
 - **【戦闘の問題の】記録は app_id `catwars`・skill_id は 単元アプリのまま・カタログ `catwars`（kit）に無い項目は送らない・detail を付けない**（単元アプリの app_id で送ると スタミナが たまって「戦闘→スタミナ→戦闘」の輪になる。detail は 本番テストに まちがわれる）。1問ごとに 通信しない（`answerSync.ts`）。
 - **くんれんじょう（訓練場。ホームの「くんれんじょう」）の記録は 逆に 単元アプリの app_id で送る**（SANMON のスタミナ道場と同じ。`portal/training.ts`・kit の `createSyncedStorage`。町・共通スタミナが たまる）。**戦闘の問題の道（`catwars`・`answerSync.ts`）と まぜない**：訓練場の記録を `catwars` で送らない・戦闘の記録を 単元アプリの app_id で送らない。名乗っていない（おためし・体験版）は 端末だけ（通信 0件）・デモは 使えない。スタミナの数・1日の上限は サーバが決める。`docs/REBUILD_SPEC.md` §8・`docs/PORTAL.md`。
+- **開け閉めの読み取りは「読めないときは閉じる」・通信は `portal/netPolicy.ts` の間かく（ばらつき・指数バックオフ）を通す**（2026-12-10。kit 0.38〜の openCache）。名乗っている子は きょう読めた覚え、無ければ 出撃・くんれんじょうを止めて「つうしんが うまく いかないよ」（`UnitScope.unavailable`・`_unavailable`。自動でやりなおす）。「読めなければ 全部／開く」に戻さない。失敗をすぐ送り直さない・同じセーブ／記録を毎回送らない・固定の `setInterval` を足さない・対戦ロビーの読みなおしを 10秒より ふやさない（35人がいっせいにやり直して 全通信が 504 になった）。`docs/PORTAL.md`・`npm run test:net`。
 - **サーバに送るセーブ（`saveBundle.ts`）は めやす 6.5KB**（CW-6a で 遠征ぶん +0.5KB）。使わない記録をストアに ためない（`progress.mastery` を消した。`npm run test:portal` の [8] で大きさを見る）。
 - **週がわりの遠征のルールは 試合の前に 入力（難易度・敵の基地・ネコの性能表）を変えるだけ**（`expedition/rules.ts`）。sim の中で ルールを見ない。ルール・遠征の数を変えたら `npm run test:expedition:balance`（「とかない」0%・「ふつう」85%いじょう）。
   遠征の星は 名乗っている子の「まちがえずに 1問いじょう といた戦い」だけ サーバへ。**ほかの子の星・順位は 画面に出さない**（サーバも返さない）。週は サーバの時計（日本時間の月曜 0:00）。

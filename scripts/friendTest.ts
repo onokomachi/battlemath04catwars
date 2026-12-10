@@ -262,7 +262,11 @@ console.log('[5] サーバ');
   base.setLayout('ch4', [...useBaseStore.getState().getLayout('ch4'), { type: T.WALL, x: 8, y: 8 }]);
   noteLayoutEdited('ch4'); clock += SHARE_MIN_INTERVAL_MS + 1; putFails = true;
   check(!(await flushShare()), '通信できない：送れない（遊びは止めない）');
-  putFails = false; clock += SHARE_MIN_INTERVAL_MS + 1;
+  const nFail = calls.filter((c) => c.fn === 'catwars_base_put').length;
+  putFails = false; clock += 15_000;
+  // 2026-12-10：失敗のあとは 30秒 → … のばした間を まもる（同じ配置を すぐ 送りなおさない）。30秒 ±25% の途中（15秒）では 送らない
+  check(!(await flushShare()) && calls.filter((c) => c.fn === 'catwars_base_put').length === nFail, '失敗の あと 15秒では まだ 送りなおさない（のばした間：30秒 ±25%）');
+  clock += 60_000;
   check(await flushShare(), 'つながったら 送る');
   // 配置を かえたあと 別の子が 名乗ったら 前の子の配置は 送らない
   base.setLayout('ch4', [...useBaseStore.getState().getLayout('ch4'), { type: T.WALL, x: 8, y: 9 }]);

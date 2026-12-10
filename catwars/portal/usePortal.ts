@@ -59,6 +59,8 @@ const realService: PortalService = {
   }),
 };
 let service: PortalService = realService;
+/** 試験の差しかえ（null で もとにもどす）。scripts/netPolicyTest.ts */
+export function __setPortalServiceForTest(s: PortalService | null): void { service = s ?? realService; }
 
 interface PortalState {
   student: StudentIdentity | null;
@@ -332,7 +334,7 @@ export const usePortal = usePortalStore;
 //   window.__cwPortalMock({ student, status, modes, spend: 'ok' | 'short' | 'offline' | 'closed' })
 //   window.__cwPortalSetModes(modes) … 2分ごとの読みなおしで モードが変わった ことにする（とちゅうで閉じる の確かめ）
 //   記録とセーブ（answerSync／saveSync）は kit の名乗り（getStudent）を見るので、差しかえても 本番のサーバには 何も送らない
-if (import.meta.env.DEV && typeof window !== 'undefined') {
+if (import.meta.env?.DEV && typeof window !== 'undefined') {
   (window as unknown as { __cwPortalMock?: (o: {
     student?: StudentIdentity; status?: SanmonStatus; modes?: SanmonModes; spend?: 'ok' | 'short' | 'offline' | 'closed';
     closedApps?: string[]; trial?: boolean; trialApps?: string[];

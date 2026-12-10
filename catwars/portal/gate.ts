@@ -84,6 +84,12 @@ export function createSortieGate(deps: GateDeps) {
 
   async function run(input: SortieInput): Promise<GateResult> {
     const sid = deps.configured() ? deps.studentId() : null;
+    // 名乗っている子で モードが まだ 読めていない（アプリを 開いた直後）：読む（kit の覚えで 通信は 30秒に 1回まで）。
+    // 読めないときは kit が 閉じた モード（_unavailable）を 返す
+    if (sid && !input.modes) {
+      const m = await deps.fetchModes(sid);
+      if (m.ok) input = { ...input, modes: m.modes };
+    }
     // 出題の範囲（スタミナを使う前に。開いている単元が 1つも無ければ 出撃させない）
     const scope = deps.unitScope ? await deps.unitScope() : null;
     const units = scope ? scope.open : null;
