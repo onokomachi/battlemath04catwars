@@ -15,7 +15,7 @@
  * （しまう先は catwars_profile_demo）。はじめて入ったときの中身（💠・ネコのレベル）は portal/demo.ts。
  */
 import { clearStudent, getStudent, subscribeStudent, isTrial as isTrialTab } from 'learning-app-kit/sync';
-import { SAVE_KEY_LIST } from './saveKeys';
+import { SAVE_KEY_LIST, TRAINING_KEY_PREFIX } from './saveKeys';
 import { DEMO_KEY, demoFlag, isDemo } from './demoMode';
 
 export { DEMO_KEY, demoFlag, isDemo };
@@ -35,7 +35,7 @@ export const ACTIVE_KEY = 'catwars_active_profile';
 export const stashKey = (p: SaveProfile) => `catwars_profile_${p}`;
 /** 入れかえる中身：CAT-WARS の セーブの鍵 ぜんぶ（portal/saveKeys.ts）＋ サーバに送った時刻（CW-5b で使う） */
 export const SAVED_AT_KEY = 'catwars_portal_saved_at';
-export const isProfileKey = (k: string) => SAVE_KEY_LIST.includes(k) || k === SAVED_AT_KEY;
+export const isProfileKey = (k: string) => SAVE_KEY_LIST.includes(k) || k === SAVED_AT_KEY || k.startsWith(TRAINING_KEY_PREFIX);
 
 const ls = (): KV | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
 

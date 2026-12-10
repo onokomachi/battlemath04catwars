@@ -58,5 +58,5 @@ export function sortieStamina(formation: readonly string[], status: Pick<SanmonS
 /** スタミナが たりないときの やさしい案内（責めない） */
 export function shortageMessage(st: Pick<SortieStamina, 'townName' | 'town' | 'common' | 'cost'>): string {
   const where = st.townName ? `『${st.townName}』の 単元アプリ` : '単元アプリ';
-  return `スタミナが あと すこし たりないよ（町 ${st.town}・共通 ${st.common}。出撃には ${st.cost}）。${where}で れんしゅうすると たまるよ。たまったら また 出撃しよう！`;
+  return `スタミナが あと すこし たりないよ（町 ${st.town}・共通 ${st.common}。出撃には ${st.cost}）。ホームの「くんれんじょう」か、${where}で れんしゅうすると たまるよ。たまったら また 出撃しよう！`;
 }

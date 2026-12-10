@@ -43,3 +43,12 @@ export const STORE_IDS = (Object.keys(SAVE_KEYS) as (keyof typeof SAVE_KEYS)[])
   .filter((k): k is SaveStoreId => !(NON_STORE_KEYS as readonly string[]).includes(k));
 
 export const SAVE_KEY_LIST: readonly string[] = Object.values(SAVE_KEYS);
+
+/**
+ * くんれんじょう（訓練場）の 端末の記録の鍵の 前の部分（2026-12-10。portal/training.ts）。単元アプリごと・名乗りごとに 1つ
+ * （`cw_train_<名乗りの id か local>_<単元アプリ>`）。**単元アプリの app_id で 送る記録の 下書き**で、戦闘のセーブ（上の SAVE_KEYS）ではない。
+ * サーバに送る セーブ（saveBundle）には 入れない。学級／おためし の入れかえには 入る（`isProfileKey`＝portal/saveProfile.ts が 前の部分で 見分ける）。
+ */
+export const TRAINING_KEY_PREFIX = 'cw_train_';
+/** くんれんじょうで 解いたときに 実際に付いた 記録の名前の覚え（portal/training.ts）。前の部分は TRAINING_KEY_PREFIX と同じ */
+export const TRAINING_LEARNED_KEY = `${TRAINING_KEY_PREFIX}learned`;

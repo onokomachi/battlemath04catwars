@@ -32,6 +32,8 @@ import { sfx } from '../utils/audioEngine';
 import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope } from '../portal/usePortal';
 import { narrowToScope } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
+import { TrainingScreen } from './training/TrainingScreen';
+import { training } from '../portal/training';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
 import { isTrial } from 'learning-app-kit/sync';
 import { TrialLock, useTrialAllows } from 'learning-app-kit/react';
@@ -59,8 +61,9 @@ const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 // 陣地はステージごとに組む（ゾーンの広さが章によって変わるため）。
 // 週がわりの遠征（CW-6a）: ホームのカード → 遠征の説明（expedition）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（章えらびは無い）
 // 同時対戦（CW-6c）: ホームのカード → 対戦の画面（versus。へや／れんしゅう → 出題範囲 → とく・おく・みる ×3。戦闘の画面・陣地づくりは 通らない。関門は 画面の中で 通す）
+// くんれんじょう（2026-12-10）: ホームのカード（または 陣地づくりで スタミナが たりないとき）→ 単元をえらぶ → 項目をえらぶ → 単元アプリと同じ問題を とく（戦闘の問題とは 別の道。記録は 単元アプリの app_id）。もどると 来た画面（home か prep）
 // なかまの 基地に いく（CW-6b）: ホームのカード → 相手をえらぶ（friend）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（戦場・敵の基地は 相手に あわせて きまる）
-type View = 'home' | 'army' | 'collection' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
+type View = 'home' | 'army' | 'collection' | 'training' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
 
 interface Props {
   /** 上の階のメニューがあるときだけ（いまは CAT-WARS だけで動くので無い） */
@@ -110,6 +113,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   usePortalLifecycle();
   const portalStudent = usePortal((s) => s.student);
   const portalModes = usePortal((s) => s.modes);
+  const portalStatus = usePortal((s) => s.status);
   /** 出撃が閉じているときの文（名乗っている子だけ。おためしは閉じない） */
   const homeLock = portalStudent ? sortieLock(portalModes) : null;
   const [homeNotice, setHomeNotice] = useState<string | null>(null);
@@ -132,6 +136,10 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const [friendPerfect, setFriendPerfect] = useState(0);
   const [sortieBusy, setSortieBusy] = useState(false);
   const [sortieMsg, setSortieMsg] = useState<string | null>(null);
+  /** 出撃を ことわられた わけが スタミナの たりなさか（陣地づくりに「くんれんじょうへ」を 出す） */
+  const [sortieShort, setSortieShort] = useState(false);
+  /** くんれんじょうから もどる先（ホーム／陣地づくり） */
+  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep'>('home');
 
   // 遊んでいる とちゅう（出撃の準備・戦闘）で モードが閉じたら（平日モードの時間になった・先生が閉じた・番号ごとの停止）、
   // すぐ ホームに もどす（CW-5b。SANMON の App.tsx と同じ）。モードは usePortal が 2分ごと・タブに もどったときに 読みなおす。
@@ -139,7 +147,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const playLock = playingLock(portalModes);
   useEffect(() => {
     if (!playLock) return;
-    if (!['range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
+    if (!['range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle', 'training'].includes(view)) return;
     if (view === 'battle') afterBattle();
     setBattleTicket(null);
     setFriendPick(null);
@@ -153,9 +161,10 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     if (sortieBusy) return;
     setSortieBusy(true);
     setSortieMsg(null);
+    setSortieShort(false);
     try {
       const r = await startSortie(formation);
-      if (r.ok === false) { setSortieMsg(r.message); return; }
+      if (r.ok === false) { setSortieMsg(r.message); setSortieShort(r.kind === 'stamina'); return; }
       // 出題の範囲：先生が SOL で閉じた単元・体験版に出していない単元は 出さない（関門が 読んだ範囲）
       setQuizSubtopics((cur) => narrowToScope(cur, r.units));
       if (friendPick) {
@@ -234,6 +243,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
 
   // ── サブ画面 ───────────────────────────────
   if (view === 'army') return <ArmyRosterScreen onBack={() => setView('home')} />;
+  if (view === 'training') return <TrainingScreen onBack={() => setView(trainingFrom)} />;
   if (view === 'collection') return <CollectionScreen onBack={() => setView('home')} />;
 
   if (view === 'range') {
@@ -334,10 +344,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         chapter={chapter}
         enemyBase={fsu ? fsu.enemyBase : undefined}
         onLayoutEdited={noteLayoutEdited}
-        onBack={() => { setSortieMsg(null); void flushShare(); setView('formation'); }}
+        onBack={() => { setSortieMsg(null); setSortieShort(false); void flushShare(); setView('formation'); }}
         onProceed={() => { void flushShare(); void beginBattle(chapter.id); }}
         proceedBusy={sortieBusy}
-        proceedSlot={<SortieStamina formation={formation} message={sortieMsg} />}
+        proceedSlot={<SortieStamina formation={formation} message={sortieMsg} short={sortieShort}
+          onTraining={training.available() && trialOpen('sortie') ? () => { sfx.select(); setSortieMsg(null); setSortieShort(false); void flushShare(); setTrainingFrom('prep'); setView('training'); } : undefined} />}
       />
     );
   }
@@ -518,6 +529,27 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
               style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(6,10,28,.45))' }} />
           )}
         </Button>
+
+        {/* くんれんじょう（単元アプリと おなじ もんだいで スタミナを ためる。スタミナが たりないときの 入口でもある） */}
+        {(() => {
+          const tm = training.mode();
+          const reason = tm === 'demo' ? 'デモでは つかえないよ' : !trialOpen('sortie') ? TRIAL_LOCKED : homeLock ?? undefined;
+          return (
+            <Card icon="energy" tone="reward" title="くんれんじょう" className="mt-3" data-testid="hub-training"
+              sub={tm === 'class' ? '単元の もんだいを とくと スタミナが たまるよ（出撃に つかう）' : 'れんしゅう・ふくしゅう（おためしでは スタミナは たまらないよ）'}
+              lockReason={reason}
+              right={tm === 'class' && !reason && portalStatus ? <StatPill icon="energy" value={portalStatus.stamina} label="共通スタミナ" /> : undefined}
+              onClick={() => {
+                sfx.select();
+                if (tm === 'demo') return;
+                // 閉じていても 押せる形のまま。押すと わけを出す（出撃と同じ）
+                if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
+                if (!trialOpen('sortie')) return;
+                void beginScope();
+                setHomeNotice(null); setTrainingFrom('home'); setView('training');
+              }} />
+          );
+        })()}
 
         {/* ふだんの 6枚（同じ形・同じ大きさ。枠は 色分けしない） */}
         <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-3 mt-3">
