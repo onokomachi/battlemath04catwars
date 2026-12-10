@@ -147,7 +147,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const playLock = playingLock(portalModes);
   useEffect(() => {
     if (!playLock) return;
-    if (!['range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle', 'training'].includes(view)) return;
+    if (!['training', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
     if (view === 'battle') afterBattle();
     setBattleTicket(null);
     setFriendPick(null);

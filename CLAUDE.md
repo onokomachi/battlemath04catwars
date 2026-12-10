@@ -38,7 +38,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `catwars/expedition/` … **週がわりの遠征**（CW-6a。週の番号だけから 戦場・敵・ルールが決まる。`docs/REBUILD_SPEC.md` §5a・`docs/PORTAL.md`）。自分の星は `store/useExpeditionStore.ts`、サーバは `portal/expeditionSync.ts`
 - `catwars/friend/` … **なかまの 基地に いく**（CW-6b。同じ学級の なかまの 基地の 配置に CPU が守る形で 攻める。相手は番号も名前も出さず「なかまの 基地 A・B・C」。`docs/REBUILD_SPEC.md` §5b・`docs/PORTAL.md`）。自分の きょうの星は `store/useFriendStore.ts`、サーバは `portal/friendSync.ts`
 - `catwars/versus/` … **同時対戦**（CW-6c。同じ学級の2人が その場で。**ラウンド制**＝とく → おく → みる〔左右を入れかえて2回〕×3。あいては「あいて」・勝ち負けは どこにも 残さない。名乗っていない子は コンピュータが あいて。`docs/REBUILD_SPEC.md` §5c・`docs/PORTAL.md`）。サーバは `portal/versusSync.ts`、合図は `net/broadcastLink.ts`
-- `catwars/guide/` … **案内役「サクにゃん」のチュートリアル**（8画面。はじめて来たとき自動・「？」で何度でも・見たかどうかは端末にだけ `SAVE_KEYS.guide`）。`docs/REBUILD_SPEC.md` §7a・絵は `public/assets/guide/`（先生の PNG が先・無ければ手書き SVG）
+- `catwars/guide/` … **案内役「サクにゃん」のチュートリアル**（9画面。はじめて来たとき自動・「？」で何度でも・見たかどうかは端末にだけ `SAVE_KEYS.guide`）。`docs/REBUILD_SPEC.md` §7a・絵は `public/assets/guide/`（先生の PNG が先・無ければ手書き SVG）
 - `catwars/training/`・`catwars/portal/training.ts`・`catwars/components/training/` … **くんれんじょう**（2026-12-10。単元アプリと同じ問題を CAT-WARS の中で解いて スタミナを ためる。SANMON の「スタミナ道場」と同じしくみ。`apps/_shims/progressStore` の `setDojoSink` で 記録を受ける）。`npm run test:training`・e2e `scripts/e2e/training.mjs`
 - `catwars/portal/scope.ts` … **出題の範囲**（先生が SOL で閉じた単元・体験版に出していない単元は出さない。出撃のはじめに1回だけ読む。§7b）
 - `docs/CATWARS_DESIGN.md` … 以前の設計の経緯（古い本体と一緒だったころのもの。経済・陣地の節は作り直しの対象）

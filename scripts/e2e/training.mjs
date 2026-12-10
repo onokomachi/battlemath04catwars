@@ -89,7 +89,7 @@ function makeServer(o = {}) {
   return S;
 }
 
-async function newPage(viewport, { student = true, server, seen = ALL_GUIDES, demo = false } = {}) {
+async function newPage(viewport, { student = true, server, seen = [...ALL_GUIDES, 'training'], demo = false } = {}) {
   const ctx = await browser.newContext({ viewport });
   await ctx.addInitScript(({ s, seen, demo }) => {
     try {
@@ -169,7 +169,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   const server = makeServer();
   let ctx; let page;
   await step(`[${tag}] ホームに「くんれんじょう」の入口（共通スタミナ つき）`, async () => {
-    ({ ctx, page } = await newPage(viewport, { server, seen: tag === 'ipad' ? ALL_GUIDES : [...ALL_GUIDES, 'training'] }));
+    ({ ctx, page } = await newPage(viewport, { server, seen: tag === 'ipad' ? ALL_GUIDES : undefined }));
     const card = tid(page, 'hub-training');
     await card.waitFor();
     assert.match(await card.innerText(), /くんれんじょう/);
