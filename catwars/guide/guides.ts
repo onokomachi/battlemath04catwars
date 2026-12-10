@@ -12,7 +12,7 @@
 
 export const GUIDE_NAME = 'サクにゃん';
 
-export type GuideId = 'sortie' | 'base' | 'formation' | 'army' | 'collect' | 'expedition' | 'friend' | 'versus';
+export type GuideId = 'sortie' | 'base' | 'formation' | 'army' | 'collect' | 'expedition' | 'friend' | 'versus' | 'training';
 export type GuideFace = 'smile' | 'idea' | 'hmm' | 'serious';
 
 export interface GuideStep {
@@ -107,6 +107,17 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       { face: 'idea', text: 'まず 問題を とくよ。まちがえずに とけた ぶんだけ ⚡ が もらえるよ。はやく とけても トクは しないよ。' },
       { face: 'hmm', text: '「べつの もんだい」を おすと 問題を かえられるけど、その カードの ⚡ が 20% へるよ。' },
       { face: 'serious', text: '⚡ で ネコを コアの まわりに おいて、2人の おきかたを あわせて たたかいを 見るよ。勝ち負けは 残らないから きがるに ちょうせんしてね！' },
+    ],
+  },
+  training: {
+    id: 'training', title: 'くんれんじょう',
+    steps: [
+      { face: 'smile', text: 'ここは くんれんじょう！ 単元アプリと おなじ もんだいを といて、出撃に つかう スタミナを ためよう。' },
+      { face: 'idea', target: 'training-stamina', text: 'これが スタミナ。町ごとの スタミナと、どの町でも つかえる 共通スタミナが あるよ。出撃の たびに つかうんだ。' },
+      { face: 'idea', target: 'training-units', text: '単元を えらぼう。先生が ひらいている 単元だけ 出るよ。えらんだ 単元の 町の スタミナが たまるんだ。' },
+      { face: 'serious', text: 'まちがえずに とけると スタミナが たまるよ。1つの もんだいで ためられる 数には 1日の 上限が あるから、ほかの もんだいも といてみよう。' },
+      { face: 'hmm', text: 'まちがえても だいじょうぶ。ヒントを見て さいごまで とけば きろくは のこるよ。スタミナは まちがえずに とけた ときだけ たまるよ。' },
+      { face: 'smile', text: 'ここで といた きろくは、単元アプリで といたときと おなじように 先生に とどくよ。ためたら 出撃へ！' },
     ],
   },
 };

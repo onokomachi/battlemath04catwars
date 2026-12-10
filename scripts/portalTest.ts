@@ -741,7 +741,7 @@ console.log('[19] 出題の範囲');
   const cw = readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8');
   const pb = readFileSync(join(process.cwd(), 'catwars/components/game/ProblemCards.tsx'), 'utf8');
   const up = readFileSync(join(process.cwd(), 'catwars/portal/usePortal.ts'), 'utf8');
-  check((cw.match(/void beginScope\(\)/g) ?? []).length === 4, '範囲は 出撃・遠征・なかまの基地・対戦の はじめに 1回だけ 読む（4か所）');
+  check((cw.match(/void beginScope\(\)/g) ?? []).length === 5, '範囲は 出撃・遠征・なかまの基地・対戦・くんれんじょうの はじめに 1回だけ 読む（5か所）');
   check(/narrowToScope\(cur, r\.units\)/.test(cw), '関門が 通ったら その範囲で しぼる');
   check(/unitScope: \(\) => ensureScope\(\)/.test(up), '関門は 読んである範囲を 使う（出撃のたびに 通信しない）');
   check(!/fetchClosedApps|fetchTrialApps/.test(pb), '問題カードは 通信しない（問題ごとに 読まない）');

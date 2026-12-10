@@ -50,10 +50,10 @@ export const PortalCard: React.FC = () => {
               <p className="text-cw-12 mt-1" style={{ color: 'var(--cw-fg-2)' }}>
                 {towns.length > 0
                   ? <>町の スタミナ：{towns.map((t) => `『${t.name}』${t.n}`).join('・')}</>
-                  : '単元アプリで れんしゅうすると、その単元の 町の スタミナが たまるよ（SANMON と おなじ スタミナ）'}
+                  : 'ホームの「くんれんじょう」か 単元アプリで れんしゅうすると、その単元の 町の スタミナが たまるよ（SANMON と おなじ スタミナ）'}
               </p>
             )}
-            <p className="text-cw-12 mt-1" style={{ color: 'var(--cw-fg-3)' }}>出撃1回で スタミナを つかうよ（SANMON の ぼうけんの バトル1回と おなじ）。</p>
+            <p className="text-cw-12 mt-1" style={{ color: 'var(--cw-fg-3)' }}>出撃1回で スタミナを つかうよ（SANMON の ぼうけんの バトル1回と おなじ）。たりなくなったら「くんれんじょう」で ためよう。</p>
             {lock && (
               <p className="flex items-center gap-1.5 text-cw-14 mt-2 font-bold" style={{ color: 'var(--cw-danger)' }} data-testid="portal-lock">
                 <Icon name="lock" size={18} />{lock}
@@ -88,7 +88,13 @@ export const PortalCard: React.FC = () => {
   );
 };
 
-export const SortieStamina: React.FC<{ formation: readonly string[]; message?: string | null }> = ({ formation, message }) => {
+export const SortieStamina: React.FC<{
+  formation: readonly string[]; message?: string | null;
+  /** 出撃を ことわられた わけが スタミナの たりなさ */
+  short?: boolean;
+  /** 「くんれんじょうへ」（スタミナが たりないとき 出す。無ければ 出さない） */
+  onTraining?: () => void;
+}> = ({ formation, message, short, onTraining }) => {
   const student = usePortal((s) => s.student);
   const status = usePortal((s) => s.status);
   const loaded = usePortal((s) => s.loaded);
@@ -113,6 +119,11 @@ export const SortieStamina: React.FC<{ formation: readonly string[]; message?: s
         出撃 1回 {st.cost}{loaded ? `・あと ${st.times}回` : ''}（町 → 共通 の じゅんに つかう。数は サーバが きめる）
       </div>
       {message && <p className="text-cw-14 font-bold mt-1.5 leading-relaxed" style={{ color: 'var(--cw-reward)' }} role="status" data-testid="sortie-message">{message}</p>}
+      {onTraining && (short || (loaded && !st.enough)) && (
+        <Button variant="reward" size="sm" fullWidth className="mt-2" onClick={onTraining} data-testid="sortie-to-training">
+          <Icon name="energy" size={20} />くんれんじょうで スタミナを ためる
+        </Button>
+      )}
     </Panel>
   );
 };

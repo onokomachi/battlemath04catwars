@@ -112,6 +112,20 @@ export async function refreshPortal(): Promise<void> {
   if (m.ok) usePortalStore.setState({ modes: m.modes });
 }
 
+/**
+ * スタミナ（と かけら）だけ 読みなおす。モードは 読まない（くんれんじょうが 解いたあとに 使う。呼ぶ側が 間をあける＝portal/netPolicy.ts）。
+ * 読めたら true。名乗っていない・読めなかったら false（store は 前のまま）。
+ */
+export async function refreshStatus(): Promise<boolean> {
+  const s = service.configured() ? service.student() : null;
+  if (!s) return false;
+  const r = await service.fetchStatus(s.studentId);
+  if (!r.ok) return false;
+  usePortalStore.setState({ status: r.status, loaded: true });
+  setServerShards(Object.fromEntries(sanmonShards(r.status).map((x) => [x.key, x.shards])));
+  return true;
+}
+
 async function refreshModes(): Promise<void> {
   const s = service.configured() ? service.student() : null;
   if (!s) return;

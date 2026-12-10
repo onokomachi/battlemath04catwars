@@ -29,8 +29,8 @@ const FACES: GuideFace[] = ['smile', 'idea', 'hmm', 'serious'];
 
 console.log('[1] 中身');
 {
-  check(IDS.length === 8 && ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus'].every((i) => IDS.includes(i as GuideId)),
-    '出撃（戦闘）・基地づくり・ネコ部隊（5枠・育成）・あつめる・遠征・なかまの基地・対戦の 8画面');
+  check(IDS.length === 9 && ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'].every((i) => IDS.includes(i as GuideId)),
+    '出撃（戦闘）・基地づくり・ネコ部隊（5枠・育成）・あつめる・遠征・なかまの基地・対戦・くんれんじょうの 9画面');
   for (const id of IDS) {
     const g = GUIDES[id];
     check(g.id === id && g.steps.length >= 3 && g.steps.length <= 6, `${id}（${g.title}）：${g.steps.length}こま（3〜6）`);
@@ -117,6 +117,7 @@ console.log('[5] 画面の つなぎ（ソース）');
     ['formation', 'catwars/components/army/FormationScreen.tsx'], ['army', 'catwars/components/army/ArmyRosterScreen.tsx'],
     ['collect', 'catwars/components/collection/CollectionScreen.tsx'], ['expedition', 'catwars/components/expedition/ExpeditionParts.tsx'],
     ['friend', 'catwars/components/friend/FriendParts.tsx'], ['versus', 'catwars/components/versus/VersusParts.tsx'],
+    ['training', 'catwars/components/training/TrainingScreen.tsx'],
   ];
   for (const [id, f] of files) {
     const s = src(f);

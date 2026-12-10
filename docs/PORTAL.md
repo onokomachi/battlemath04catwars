@@ -170,3 +170,16 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 4週間ぶん（まちがえずに 約1500問・59項目・全章3段・遠征4週・なかまの基地の きょうの星）で **6,351 バイト**（めやす 6.5KB 以下。CW-6a で 遠征 約0.2KB を足して 6KB → 6.5KB。CW-6b の なかまの基地の記録は 約60バイト。サーバは 64KB まで）。CW-5b のときは 6,061 バイト：study 1.6KB・player 1.4KB（`troops` 1KB）・campaign 1.2KB・collection 0.7KB・army 0.5KB・progress 0.35KB。
 CW-5a のときは 15.3KB（`progress.mastery` が 9.2KB。どこからも読まれていなかったので CW-5b で消した）。
 `study`（項目ごとの まちがえずに解いた回数）は 項目の数だけ ふえる（全314項目で 約8KB の見こみ）。ぜんぶ あそびきっても 15KB くらい。
+
+## くんれんじょう（訓練場）の 記録の送り方（2026-12-10）
+SANMON の「スタミナ道場」と同じしくみ。くわしいきまりは `docs/REBUILD_SPEC.md` §8。**戦闘の問題の記録（app_id `catwars`）とは 別の道**。
+- **名乗っている子（学級）**：解答画面が 作った記録を、`apps/_shims/progressStore` の受け取り口（`setDojoSink`。くんれんじょうの画面が ひらいている あいだだけ つなぐ）で 受け、
+  `portal/training.ts` が **単元アプリの app_id** で 送る。送るのは kit の `createSyncedStorage({ appId: 単元アプリ })`（`sync_events`＝1問ごと／`sync_skill_state`＝到達。まとめて 3秒ほど あと）。サーバから見ると「その子の もう1台の端末」。
+  - 端末の下書きの鍵：`cw_train_<名乗りの id>_<単元アプリ>`（名乗りごと。ほかの子の熟達を その子の記録として 送らない）・実際に付いた名前の覚え `cw_train_learned`（`TRAINING_KEY_PREFIX`＝`portal/saveKeys.ts`）。
+    学級／おためし の セーブの入れかえの 対象（`isProfileKey`）。**サーバに送る セーブ（`saveBundle`）には 入れない**。
+  - 読むのは サーバの `sanmon_dojo_today`（きょうの 項目ごとの分・熟達・cap）と `my_skill_state`（じぶんの記録）と `sanmon_status`（スタミナ）。数えるのは サーバ。
+  - 解いたあとの 読みなおしは `portal/usePortal.ts` の `refreshStatus`（スタミナだけ）。間かくは `portal/netPolicy.ts`（8秒・失敗は 最大2分）。
+- **おためし・体験版・つないでいないビルド**：`cw_train_local_<単元アプリ>` に 端末だけ。サーバの関数は 呼ばない（通信 0件）。**デモは 受けない**。
+- 試験：`npm run test:training`（記録の app_id・名乗りごとの分離・通信 0件・数え方・セーブの入れかえ）。
+- **まだ SANMON の 通信の間かくの きまりに そろえていない もの**（くんれんじょうの外）：`usePortal` の 2分ごとの モード読みなおし・60秒ごとの セーブ送信・タブに もどったときの 読みなおし。全体セッションで そろえる。
+
