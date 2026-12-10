@@ -11,7 +11,7 @@ Vite 6 + React 19 + TypeScript + Tailwind 3 + Zustand 5。Next.js ではない�
 
 ```bash
 npm run dev
-npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦の試験・ビルド（終わる前に必ず）
+npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役の試験・ビルド（終わる前に必ず）
 npm run test:balance   # 全章の勝率（数値を変えたら流す）
 npm run test:progress  # 進み方の計算（XP・値段を変えたら流す。数秒）
 npm run test:expedition:balance  # 週がわりの遠征の 全部の戦場×ルール×レベル（遠征・sim の数値を変えたら流す。約30分）
@@ -38,6 +38,8 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `catwars/expedition/` … **週がわりの遠征**（CW-6a。週の番号だけから 戦場・敵・ルールが決まる。`docs/REBUILD_SPEC.md` §5a・`docs/PORTAL.md`）。自分の星は `store/useExpeditionStore.ts`、サーバは `portal/expeditionSync.ts`
 - `catwars/friend/` … **なかまの 基地に いく**（CW-6b。同じ学級の なかまの 基地の 配置に CPU が守る形で 攻める。相手は番号も名前も出さず「なかまの 基地 A・B・C」。`docs/REBUILD_SPEC.md` §5b・`docs/PORTAL.md`）。自分の きょうの星は `store/useFriendStore.ts`、サーバは `portal/friendSync.ts`
 - `catwars/versus/` … **同時対戦**（CW-6c。同じ学級の2人が その場で。**ラウンド制**＝とく → おく → みる〔左右を入れかえて2回〕×3。あいては「あいて」・勝ち負けは どこにも 残さない。名乗っていない子は コンピュータが あいて。`docs/REBUILD_SPEC.md` §5c・`docs/PORTAL.md`）。サーバは `portal/versusSync.ts`、合図は `net/broadcastLink.ts`
+- `catwars/guide/` … **案内役「サクにゃん」のチュートリアル**（8画面。はじめて来たとき自動・「？」で何度でも・見たかどうかは端末にだけ `SAVE_KEYS.guide`）。`docs/REBUILD_SPEC.md` §7a・絵は `public/assets/guide/`（先生の PNG が先・無ければ手書き SVG）
+- `catwars/portal/scope.ts` … **出題の範囲**（先生が SOL で閉じた単元・体験版に出していない単元は出さない。出撃のはじめに1回だけ読む。§7b）
 - `docs/CATWARS_DESIGN.md` … 以前の設計の経緯（古い本体と一緒だったころのもの。経済・陣地の節は作り直しの対象）
 
 ## 必ず守ること
@@ -52,6 +54,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **速さを報酬にしない。** 星と報酬は「まちがえずに解けたか」で決める。げきむず は カードの まいすう（`TIER_CARD_LIMIT`）で 正確さが効く（まちがいを責める文は出さない）。
 - **スキルは `data/skills.ts`（数値）と `sim/simulate.ts`（きまり）の2か所。** sim には試合開始時に開いているスキルを焼きこむ（sim の中でストアを読まない）。変えたら `npm run test:sim` と `test:balance:all`。
 - **放置で増える収入を作らない。** 施設は持ちつづけるが、その日に動かすには その日の学習が要る（`activeFacilityLimit`）。
+- **ネコを出せる場所は「コアと キャンプの まわり（半径 `DEPLOY_REACH`）の中で、かつ自陣ゾーンの中」だけ。判定は `sim/simulate.ts` の `inDeployReach` の1か所**（画面・対戦の `placeableCells`・想定プレイヤー・sim が同じ関数。ゾーンだけで判定する道を作らない）。数を変えたら `test:balance:all`・`test:versus`・`test:versus:balance`・`test:expedition:balance`。「べつの もんだい」の敵は sim の `PENALTY_SPAWN`（決定的・たおしても ⚡ なし・対戦は ⚡ が20%へる）。§7
 - 戦闘の計算（`catwars/sim/`）は決定的に保つ（乱数は `sim/rng.ts`。`Math.random` を使わない）。対戦を作り直すときに要る。
 - 他社ゲームの固有名（タウンホール・エリクサー・バーバリアンなど）を新しく足さない。残っているものは独自の名前に置きかえる。
 - **収集（バッジ・シールコイン）は学習の量と質だけで手に入る。** 速さ・勝ち負けの数・ログイン時間・放置・💠・お金 を条件や通貨にしない。カプセルは 確率を出す・10回で天井・そろえても ごほうびなし。数を変えたら `npm run test:collection` と `npm run test:progress`（エンジョイ勢が毎日1つ・28日で シール4〜6割、トップ層が28日で8割未満）。

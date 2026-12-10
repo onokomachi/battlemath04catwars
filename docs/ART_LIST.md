@@ -147,3 +147,33 @@
 ## 称号（11。文字だけ。絵は いらない）
 
 しんまい たいいん・もんだい ハンター・コツコツ ネコ・ふくしゅう はかせ・シール あつめ・ぎんがの まなびや・せいかく むひ・アルバム めいじん・はかせネコ・でんせつの たいちょう・げきむずの ほし
+
+## 案内役「サクにゃん」（4まい。2026-12-09）
+
+チュートリアルの案内役（月の基地の 作戦参謀ネコ）。**先生が あとで 4まい 作る**。いまは 手書きの SVG（`public/assets/guide/sakunyan-{smile,idea,hmm,serious}.svg`。128の枠・紺のりんかく・フラット）で 動いている。
+置き場は **`public/assets/guide/sakunyan-{smile,idea,hmm,serious}.png`**（透明背景・正方形・512px いか）。**PNG を 置くだけで 先に 使われる**（`catwars/guide/guides.ts` の `guideArt`＝PNG → SVG の順）。
+**同じ名前で 上書きしない**（端末に 古い絵が 残ることが ある）：描きなおすときは `sakunyan-smile-2.png` のように 新しい名前で 足して、`guides.ts` の `GUIDE_ART_BASE` と `guideArt` を 書きかえる。
+どの顔も **同じキャラ・同じ大きさ・同じ位置**（顔が 切りかわっても ずれない）。キャラ：しろい ネコ・あおい 作戦帽（きいろい ほしの バッジ）・あおい 上着・ほっぺは ピンク。
+
+| ファイル | 表情 | 出る場面 |
+|---|---|---|
+| `sakunyan-smile.png` | にっこり（目を とじて わらう・口が ひらく） | あいさつ・ほめる・つぎへ |
+| `sakunyan-idea.png` | ひらめき（目が まんまる・あたまの 上に 電球） | 説明・コツ |
+| `sakunyan-hmm.png` | うーん（まゆが 片方 上がる・ひとしずく） | こまったとき・「べつの もんだい」 |
+| `sakunyan-serious.png` | きりっ（まゆが 下がる・口が 一文字） | 大事なきまり・場所の せつめい |
+
+画像生成の プロンプト（英語。4まいとも 同じ STYLE と キャラの 説明を 使い、表情だけ かえる。1まいずつ 生成。透明背景で 出せないときは 無地の白で 出して `node scripts/import-art.mjs`（白消し）を 使う）：
+
+```
+STYLE: flat 2D vector mascot character design, Sanrio-style, EXTREMELY SIMPLE, transparent background (alpha PNG, no ground shadow, no frame), centered, square canvas, head and shoulders (bust) only, thick dark navy outline (#1e1b4b), solid flat colors with ZERO gradient shading, ZERO fur texture, ZERO realistic anatomy, one simple crescent-shaped darker tone on the lower right of each shape as the only shading, 1-2 small white highlight dots, cute and gentle for 9-year-old children. Huge simple round eyes (solid navy circle with one white highlight dot).
+
+CHARACTER (identical in all four images): a round white cat named "Sakunyan", the mission-planning staff officer of a cat army on the moon. White round head with two small pointed ears (pink inside), pink round cheeks, tiny pink nose, small mouth. Wearing a small blue captain-style cap with a yellow star badge and a dark blue brim, and a bright blue jacket with a white collar and one small yellow button. No text, no weapons, no extra characters.
+
+NEGATIVE: no painterly digital art, no semi-realistic shading, no gradient shading, no detailed fur or hair texture, no scary or creepy expression, no background scene, no text, no watermark.
+
+EXPRESSION (change only this line):
+ smile:   eyes closed in happy upward arcs, open smiling mouth with a small pink tongue
+ idea:    eyes wide open, small round open mouth, a bright yellow light bulb floating above the right ear
+ hmm:     eyes open, one eyebrow raised and the other lowered, wavy small mouth, one small cyan sweat drop at the side of the head
+ serious: eyebrows angled down toward the center, eyes slightly smaller, straight flat mouth, confident and calm (not angry)
+```

@@ -16,6 +16,7 @@ import { unlockedSkillIds } from '../catwars/data/skills';
 import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
 import { facilityMult } from '../catwars/data/facilities';
 import { BuildingType } from '../catwars/types';
+import { BUILDING_STATS } from '../catwars/constants';
 import { DetRNG } from '../catwars/sim/rng';
 
 /**
@@ -112,6 +113,25 @@ export const BOT_FORMATION = ['barbarian', 'archer', 'giant', 'bomber', 'magic']
 
 const ALL_FAMILIES = ['barbarian', 'archer', 'giant', 'bomber', 'magic', 'speed', 'flying', 'healer'];
 
+/**
+ * 前に おく キャンプ（2026-12-09）。ネコを出せる場所は コアと キャンプの まわりだけ（sim/simulate.ts の inDeployReach）なので、
+ * 想定プレイヤーは キャンプを 自陣ゾーンの 前（右）に おく＝前線に ネコを 出したい 子の 基本の 形。
+ * 地形（水・岩・沼・溶岩）に かさならない 2×2 を、前から 順に さがす（毎回 同じ結果）。
+ */
+function forwardCamp(chNo: number, taken: { type: BuildingType; x: number; y: number }[]): { type: BuildingType; x: number; y: number } | null {
+  const ch = CAMPAIGN[Math.max(0, Math.min(CAMPAIGN.length - 1, chNo - 1))];
+  const map = BATTLE_MAP_BY_ID[ch.mapId];
+  if (!map) return null;
+  const z = map.playerDeployZone;
+  const bad = new Set(map.terrain.filter(t => t.type !== 'GRASS').map(t => `${t.x},${t.y}`));
+  for (const b of taken) { const st = BUILDING_STATS[b.type]; for (let dx = -1; dx <= st.width; dx++) for (let dy = -1; dy <= st.height; dy++) bad.add(`${b.x + dx},${b.y + dy}`); }
+  for (let x = z.xMax - 1; x >= 3; x--) for (const y of [7, 5, 9, 3, 11, 1, 13]) {
+    if ([0, 1].some(dx => [0, 1].some(dy => bad.has(`${x + dx},${y + dy}`)))) continue;
+    return { type: BuildingType.ARMY_CAMP, x, y };
+  }
+  return null;
+}
+
 /** 章・段ごとの 施設のレベル（progressionSim の進み方から） */
 function facilityLevelFor(chNo: number, tier: ChapterTier): number {
   if (tier === 'hard') return 5;
@@ -130,7 +150,10 @@ export function loadoutForLevel(level: number, chNo = 8, tier: ChapterTier = 'no
     : chNo >= 7 ? { POWER_BOOST: 15 }
     : chNo >= 6 ? { POWER_BOOST: 10 }
     : {};
-  const base = tier !== 'normal' || chNo >= 5 ? BASE_MID : chNo >= 3 ? BASE_SMALL : CORE_ONLY;
+  const base0 = tier !== 'normal' || chNo >= 5 ? BASE_MID : chNo >= 3 ? BASE_SMALL : CORE_ONLY;
+  // 施設を 持つ章から キャンプも 前に おく（キャンプは コアのほか の 数に 入らない 1つとして 足す）
+  const camp = base0 === CORE_ONLY ? null : forwardCamp(chNo, base0);
+  const base = camp ? [...base0, camp] : base0;
   const fl = facilityLevelFor(chNo, tier);
   return {
     levels: Object.fromEntries(ALL_FAMILIES.map(id => [id, lv])),
@@ -251,20 +274,28 @@ export class BotPlayer implements CommandProvider {
     }
   }
 
-  /** ネコを出せる場所のうち いちばん前（右）の 2列から 1つ（人が 前線に 出したがる形） */
+  /**
+   * ネコを出せる場所のうち「前線」から 1つ（2026-12-09）。むかしは 自陣ゾーンの 右はし 2列の どこか（たて方向は ぜんぶの 段から ランダム）だった。
+   * いまは 出せる場所（コア・キャンプの まわり）の **各段の いちばん右（前）**から 段をランダムに えらぶ＝人が 前線に ならべる形。
+   */
   private frontSpot(): { x: number; y: number } | null {
     const st = this.runner.state;
     const zone = this.runner.statics.deployZones.P1;
     if (!zone) return null;
     const anchors = deployAnchors(st, 'P1');
-    const cells: { x: number; y: number }[] = [];
-    for (let x = zone.xMin; x <= zone.xMax; x++) for (let y = zone.yMin; y <= zone.yMax; y++) {
-      if (inDeployReach(zone, anchors, x, y) && !isBlockedCell(st, this.runner.statics, x, y)) cells.push({ x, y });
+    const rows: { x: number; y: number }[][] = [];
+    for (let y = zone.yMin; y <= zone.yMax; y++) {
+      const row: { x: number; y: number }[] = [];
+      for (let x = zone.xMin; x <= zone.xMax; x++) {
+        if (inDeployReach(zone, anchors, x, y) && !isBlockedCell(st, this.runner.statics, x, y)) row.push({ x, y });
+      }
+      if (row.length > 0) rows.push(row);
     }
-    if (cells.length === 0) return null;
-    const maxX = Math.max(...cells.map(c => c.x));
-    const front = cells.filter(c => c.x >= maxX - 1);
-    return front[this.rng.int(front.length)];
+    if (rows.length === 0) return null;
+    const row = rows[this.rng.int(rows.length)];
+    // その段の いちばん右（前）か そのとなり
+    const k = Math.max(0, row.length - 1 - this.rng.int(2));
+    return row[k];
   }
 
   commandsForTick(): SimCommand[] {

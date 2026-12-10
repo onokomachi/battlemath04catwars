@@ -1517,7 +1517,7 @@ export const BattleScene: React.FC<Props> = ({
             {!battleStarted && (
                <div className="absolute inset-0 pointer-events-none flex items-center justify-center iso-item" style={{ border: '3px dashed rgba(110,231,183,0.45)' }}>
                   <span className="cw-panel cw-panel-strong text-cw-16 font-bold py-3 px-6 rounded-cw-pill " style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
-                     自分の じんち（すなの ところ）を タップして、ネコや まほうを 出そう
+                     ネコは 水色の ところ（コアと キャンプの まわり）を タップして 出そう
                   </span>
                </div>
             )}
