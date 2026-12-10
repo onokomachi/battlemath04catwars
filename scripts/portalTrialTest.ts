@@ -52,8 +52,9 @@ await loadPortalConfig(CFG);
 check(trialAllows('army') === false, '閉じた項目（ネコ部隊）は 使えない');
 check(trialAllows('sortie') === true && trialAllows('collection') === true, 'ほかの項目は 使える');
 features = { sortie: false, collection: false };
-await loadPortalConfig(CFG);
-check(!trialAllows('sortie') && !trialAllows('collection') && trialAllows('army'), '設定を変えると 読みなおしで 変わる');
+// kit 0.38〜：読めたら 60秒は 通信しない（開け閉めの覚え）。設定を かえた あとの 読みなおしは force
+await loadPortalConfig(CFG, { force: true });
+check(!trialAllows('sortie') && !trialAllows('collection') && trialAllows('army'), '設定を変えると 読みなおしで 変わる（force。ふだんは 60秒は 覚えを つかう）');
 calls.length = 0;
 
 // 名乗らない：学級コードが入っていても（ふつうは index.tsx が あそばせないが、念のため）

@@ -21,7 +21,7 @@ import { setDojoSink, clearDojoSink, type DojoSink } from '../../../apps/_shims/
 import { training } from '../../portal/training';
 import { usePortal, beginScope, refreshStatus } from '../../portal/usePortal';
 import { jitter, backoffDelay } from '../../portal/netPolicy';
-import { NO_UNITS_MESSAGE } from '../../portal/scope';
+import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
 import {
   trainingItems, remainingToday, isMasteredItem, provisionalGain, localMastered, TOWN_CAP,
   type TrainingItem, type TrainingRecord, type TrainingToday,
@@ -63,16 +63,20 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
   const loaded = usePortal((s) => s.loaded);
 
   /* ---------- 出す単元（先生が ひらいた 単元だけ） ---------- */
-  const [scope, setScope] = useState<{ ready: boolean; open: string[] | null }>({ ready: false, open: null });
+  // 範囲は usePortal の store が 持つ（読めなかったら 間をのばして 自動で やりなおす。つながったら ここも かわる）
+  const [scopeReady, setScopeReady] = useState(false);
+  const scopeOpen = usePortal((s) => s.scope);
+  /** 名乗っていて 読めなくて きょうの覚えも 無い：くんれんじょうは 止めて 文を 出す（2026-12-10。「読めなければ 全部」には しない） */
+  const scopeUnavailable = usePortal((s) => s.scopeUnavailable);
   useEffect(() => {
     let alive = true;
-    // 画面を ひらいたとき 1回だけ 読む（問題ごとには 通信しない）。読めなければ 制限しない（出撃と同じ）
-    void beginScope().then((open) => { if (alive) setScope({ ready: true, open }); });
+    // 画面を ひらいたとき 1回だけ 読む（問題ごとには 通信しない）
+    void beginScope().then(() => { if (alive) setScopeReady(true); });
     return () => { alive = false; };
   }, []);
   const units = useMemo(
-    () => PACK_UNITS.filter((u) => !scope.open || scope.open.includes(u.key)),
-    [scope.open],
+    () => (scopeUnavailable ? [] : PACK_UNITS.filter((u) => !scopeOpen || scopeOpen.includes(u.key))),
+    [scopeOpen, scopeUnavailable],
   );
 
   /* ---------- 問題の一覧（アプリの解答画面） ---------- */
@@ -359,8 +363,9 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
   }
 
   /* ---------- 単元を えらぶ／項目を えらぶ ---------- */
-  const noUnits = scope.ready && units.length === 0;
-  const loadingUnits = !scope.ready || (!registry && !packError);
+  const scopeDown = scopeReady && scopeUnavailable;
+  const noUnits = scopeReady && !scopeUnavailable && units.length === 0;
+  const loadingUnits = !scopeReady || (!scopeDown && !registry && !packError);
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="training-screen">
       <ScreenBackdrop name="home" />
@@ -409,9 +414,10 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
           {packError && <Notice tone="danger" icon="warn">もんだいを よみこめなかったよ。ネットを たしかめて、もういちど ひらいてね</Notice>}
           {loadingUnits && !packError && <p className="text-center text-cw-14 py-6" style={{ color: 'var(--cw-fg-2)' }}>よみこみちゅう…</p>}
           {noUnits && <Notice tone="reward" icon="lock" data-testid="training-no-units">{NO_UNITS_MESSAGE}</Notice>}
+          {scopeDown && <Notice tone="reward" icon="lock" data-testid="training-unavailable">{SCOPE_UNAVAILABLE_MESSAGE}</Notice>}
 
           {/* 単元（町）を えらぶ */}
-          {!unit && !loadingUnits && !noUnits && (
+          {!unit && !loadingUnits && !noUnits && !scopeDown && (
             <div className="flex flex-col gap-2" data-guide="training-units" data-testid="training-units">
               <SectionTitle tone="action">単元を えらぼう</SectionTitle>
               <div className="grid grid-cols-1 min-[640px]:grid-cols-2 gap-2">

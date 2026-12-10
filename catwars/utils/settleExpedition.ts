@@ -30,6 +30,6 @@ export function settleExpedition(r: ExpeditionSettlement): boolean {
   if (res === null) return false;
   const gold = r.win ? Math.max(0, Math.round(r.gold)) : 0;
   if (gold > 0) usePlayerStore.getState().addResources(gold);
-  if (named) void flushExpedition();
+  if (named) void flushExpedition(Date.now(), true);
   return true;
 }

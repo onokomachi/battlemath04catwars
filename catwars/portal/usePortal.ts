@@ -1,36 +1,41 @@
 /**
  * 学級ポータルの いまのようす（名乗り・スタミナ・モードの開け閉め・サーバのかけら）。CW-5a・2026-11-16。
  * SANMON の hooks/useSanmonPortal.ts と同じ読み方：
- *   - 名乗ったら・アプリにもどってきたら（visibilitychange）スタミナとモードを読む。
- *   - 平日モード（授業の時間）は時刻で変わるので、開いているあいだは 2分ごとに モードだけ読みなおす。
- *   - 通信が切れたら kit の fetchSanmonModes が 前に読めた設定で 平日モードだけ効かせる。
+ *   - 名乗ったら スタミナとモードを読む。アプリにもどってきたら（visibilitychange）、**60秒 いじょう はなれていたときだけ** 読みなおす。
+ *   - 平日モード（授業の時間）は時刻で変わるので、開いているあいだは 2分ごと（±20%）に モードだけ読みなおす。
+ *     読めなかったら 4分 → 5分に のばす。
+ *   - **読めないときは 閉じる**（2026-12-10。kit 0.38〜）：kit の fetchSanmonModes が きょう読めた設定を使い（平日モードだけ 端末の時計で やりなおす）、
+ *     覚えも 無ければ ゲームのモードを ぜんぶ 閉じる（`_unavailable`）。閉じているあいだは 5秒 → 10秒 … 最大2分で 自動で やりなおす。
+ *   - 間かく・失敗の のばしかたは portal/netPolicy.ts の きまり（docs/PORTAL.md の表）。
  * かけらは サーバの記録（kit の sanmonShards）を learn/shards.ts の入口に わたす。
  *
  * 画面は usePortal() で読む。出撃は かならず `startSortie`（portal/gate.ts の関門）を通す。
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { getStudent, subscribeStudent, fetchClosedApps, fetchTrialApps, type StudentIdentity } from 'learning-app-kit/sync';
+import { getStudent, subscribeStudent, fetchClosedAppsDetail, fetchTrialApps, type StudentIdentity } from 'learning-app-kit/sync';
 import {
   fetchSanmonStatus, fetchSanmonModes, spendStamina, sanmonShards, isModeOpen, isSchoolHoursLocked, reportLockHit,
   type SanmonStatus, type SanmonModes,
 } from 'learning-app-kit/sanmon';
 import { PORTAL, isPortalConfigured, CATWARS_MODE_KEY } from './config';
 import { createSortieGate, lockMessage, closedWhilePlayingMessage, type GateDeps, type GateResult } from './gate';
-import { syncAnswersNow, syncAnswersSoon } from './answerSync';
+import { syncAnswersNow, syncAnswersSoon, resetAnswerSync } from './answerSync';
 import { saveSync } from './saveSync';
 import { useStudyStore } from '../store/useStudyStore';
 import { setServerShards } from '../learn/shards';
 import { applyDemoShards, seedDemoOnce } from './demo';
-import { loadUnitScope, type ScopeDeps } from './scope';
+import { loadUnitScope, type ScopeDeps, type UnitScope } from './scope';
 import { isDemo } from './demoMode';
+import { NET, jitter, backoffDelay, createBackoff, makeGate } from './netPolicy';
 
 /** サーバとのやりとり（開発のときだけ 差しかえられる：__cwPortalMock） */
 export interface PortalService {
   configured: () => boolean;
   student: () => StudentIdentity | null;
   fetchStatus: (studentId: string) => Promise<{ ok: true; status: SanmonStatus } | { ok: false; message?: string }>;
-  fetchModes: GateDeps['fetchModes'];
+  /** opts.force＝kit の 覚えを 無視して 読む（サーバが モードを 理由に ことわったあと だけ） */
+  fetchModes: (studentId: string, opts?: { force?: boolean }) => ReturnType<GateDeps['fetchModes']>;
   spend: GateDeps['spend'];
   /** 平日モードで閉じた出撃を押した（先生の PRISM に「押した回数」。サーバは3分に1回だけ残す） */
   reportLockHit: (studentId: string) => Promise<void>;
@@ -42,18 +47,20 @@ const realService: PortalService = {
   configured: () => isPortalConfigured,
   student: () => getStudent(),
   fetchStatus: (id) => fetchSanmonStatus(PORTAL, id),
-  fetchModes: (id) => fetchSanmonModes(PORTAL, id),
+  fetchModes: (id, opts) => fetchSanmonModes(PORTAL, id, opts),
   spend: (id, ev, amount, reason) => spendStamina(PORTAL, id, ev, amount, reason),
   reportLockHit: (id) => reportLockHit(PORTAL, id, CATWARS_MODE_KEY),
   scopeDeps: () => ({
     configured: () => isPortalConfigured,
     isDemo: () => isDemo(),
     studentId: () => getStudent()?.studentId ?? null,
-    fetchClosed: (id) => fetchClosedApps(PORTAL, id),
+    fetchClosed: async (id) => { const r = await fetchClosedAppsDetail(PORTAL, id); return { closed: r.closed, retryInMs: r.retryInMs }; },
     fetchTrial: async () => (await fetchTrialApps(PORTAL))?.map((a) => a.appId) ?? null,
   }),
 };
 let service: PortalService = realService;
+/** 試験の差しかえ（null で もとにもどす）。scripts/netPolicyTest.ts */
+export function __setPortalServiceForTest(s: PortalService | null): void { service = s ?? realService; }
 
 interface PortalState {
   student: StudentIdentity | null;
@@ -61,8 +68,10 @@ interface PortalState {
   modes: SanmonModes | null;
   /** スタミナを読めたか */
   loaded: boolean;
-  /** 出題の範囲：開いている単元の key（制限なし・まだ読めていない・読めないときは null）。portal/scope.ts */
+  /** 出題の範囲：開いている単元の key（制限なし・まだ読めていないときは null）。portal/scope.ts */
   scope: string[] | null;
+  /** 名乗っている子で 単元の開け閉めが 読めなくて きょうの覚えも 無い（出撃・くんれんじょうを 止める。自動で やりなおし中） */
+  scopeUnavailable: boolean;
 }
 
 export const usePortalStore = create<PortalState>()(() => ({
@@ -71,31 +80,87 @@ export const usePortalStore = create<PortalState>()(() => ({
   modes: null,
   loaded: false,
   scope: null,
+  scopeUnavailable: false,
 }));
 
 // ── 出題の範囲（2026-12-09）：出撃の はじめに 1回だけ 読む ───────────────────────────
-/** いま読んでいる（読んだ）範囲。10分たったら 読みなおす（長く 開きっぱなしの タブ用） */
-let scopeJob: { at: number; p: Promise<string[] | null> } | null = null;
+/** いま読んでいる（読んだ）範囲。10分たったら 読みなおす（長く 開きっぱなしの タブ用）。読めなかった結果は 使い回さない */
+let scopeJob: { at: number; p: Promise<UnitScope>; res: UnitScope | null } | null = null;
 const SCOPE_TTL_MS = 10 * 60_000;
+let scopeRetryTimer: ReturnType<typeof setTimeout> | null = null;
+function clearScopeRetry(): void { if (scopeRetryTimer) { clearTimeout(scopeRetryTimer); scopeRetryTimer = null; } }
 
-/** 出撃の はじめ（ホームの 出撃・遠征・なかまの基地・対戦を おしたとき）に 呼ぶ：範囲を 読みなおす。読めたら store の scope に 入る */
-export function beginScope(): Promise<string[] | null> {
+/**
+ * 出撃の はじめ（ホームの 出撃・遠征・なかまの基地・対戦・くんれんじょうを おしたとき）に 呼ぶ：範囲を 読みなおす。読めたら store の scope に 入る。
+ * **名乗っていて 読めなくて きょうの覚えも 無いとき（unavailable）は、store の scopeUnavailable を 立て、間をのばして 自動で やりなおす**
+ * （5秒 → 10秒 … 最大2分。kit の openCache が 間を 数える。そのあいだに 呼ばれても 通信しない）。
+ */
+export function beginScope(): Promise<UnitScope> {
   const p = loadUnitScope(service.scopeDeps());
-  const job = { at: Date.now(), p };
+  const job: { at: number; p: Promise<UnitScope>; res: UnitScope | null } = { at: Date.now(), p, res: null };
   scopeJob = job;
-  void p.then((r) => { if (scopeJob === job) usePortalStore.setState({ scope: r }); });
+  void p.then((r) => {
+    if (scopeJob !== job) return;
+    job.res = r;
+    usePortalStore.setState({ scope: r.open, scopeUnavailable: r.unavailable });
+    clearScopeRetry();
+    if (r.unavailable) scopeRetryTimer = setTimeout(() => { scopeRetryTimer = null; void beginScope(); }, Math.max(1_000, r.retryInMs));
+  });
   return p;
 }
-/** 関門が 使う範囲：読んでいれば それ（10分いない）、なければ 読む */
-export function ensureScope(): Promise<string[] | null> {
-  if (scopeJob && Date.now() - scopeJob.at < SCOPE_TTL_MS) return scopeJob.p;
+/** 関門が 使う範囲：読んであって 読めていれば それ（10分いない）、なければ 読む */
+export function ensureScope(): Promise<UnitScope> {
+  if (scopeJob && Date.now() - scopeJob.at < SCOPE_TTL_MS && !scopeJob.res?.unavailable) return scopeJob.p;
   return beginScope();
 }
-/** 試験用：読んだ範囲を わすれる */
-export function _resetScopeForTest(): void { scopeJob = null; usePortalStore.setState({ scope: null }); }
+/** 名乗りが かわった・試験用：読んだ範囲を わすれる */
+export function _resetScopeForTest(): void {
+  scopeJob = null; clearScopeRetry();
+  usePortalStore.setState({ scope: null, scopeUnavailable: false });
+}
 
-/** スタミナ・モード・かけら を読みなおす */
-export async function refreshPortal(): Promise<void> {
+// ── 読みなおしの 間かく（portal/netPolicy.ts の きまり。SANMON の useSanmonPortal と同じ） ──────────────
+let statusAt = 0;
+let modesAt = 0;
+let hiddenAt = 0;
+/** スタミナを 読めなかった回数（失敗がつづくあいだは 間を のばす） */
+const statusRetry = createBackoff(NET.readRetryBase, NET.readRetryCap);
+/** モードを 読めなかった（kit が 覚えで こたえた／閉じた）回数。定期の読みなおしの 間を きめる */
+let modesFails = 0;
+let refreshInflight: Promise<void> | null = null;
+/** サーバが モードを 理由に ことわったあとの force の読みなおしは 5秒に 1回まで */
+const forceModesGate = makeGate(NET.saveForceGap);
+/** 名乗りが かわった：間かくを ぜんぶ リセット（新しい子は かならず 読む） */
+function resetNetGates(): void {
+  statusAt = 0; modesAt = 0; hiddenAt = 0; modesFails = 0;
+  statusRetry.reset(); forceModesGate.reset();
+  scopeJob = null; clearScopeRetry();
+  usePortalStore.setState({ scope: null, scopeUnavailable: false });
+}
+
+/** モードを 読んで store に 入れる（読めなかった数も かぞえる）。名乗っていなければ 何もしない */
+async function readModes(): Promise<void> {
+  const s = service.configured() ? service.student() : null;
+  if (!s) return;
+  modesAt = Date.now();
+  const m = await service.fetchModes(s.studentId);
+  if (!m.ok) { modesFails += 1; return; }
+  modesFails = m.offline ? modesFails + 1 : 0;
+  usePortalStore.setState({ modes: m.modes });
+}
+
+async function readStatus(studentId: string): Promise<boolean> {
+  statusAt = Date.now();
+  statusRetry.tried();
+  const r = await service.fetchStatus(studentId);
+  if (!r.ok) { statusRetry.fail(); return false; }
+  statusRetry.ok();
+  usePortalStore.setState({ status: r.status, loaded: true });
+  setServerShards(Object.fromEntries(sanmonShards(r.status).map((x) => [x.key, x.shards])));
+  return true;
+}
+
+async function refreshInner(force: boolean, withModes: boolean): Promise<void> {
   const s = service.configured() ? service.student() : null;
   usePortalStore.setState({ student: s });
   if (!s) {
@@ -104,13 +169,28 @@ export async function refreshPortal(): Promise<void> {
     if (!applyDemoShards()) setServerShards(null);
     return;
   }
-  const [r, m] = await Promise.all([service.fetchStatus(s.studentId), service.fetchModes(s.studentId)]);
-  if (r.ok) {
-    usePortalStore.setState({ status: r.status, loaded: true });
-    setServerShards(Object.fromEntries(sanmonShards(r.status).map((x) => [x.key, x.shards])));
-  }
-  if (m.ok) usePortalStore.setState({ modes: m.modes });
+  const t = Date.now();
+  // スタミナ・町：8秒いないに 読んでいれば 読まない。失敗中は のばした間（force も 5秒に 1回まで）
+  const needStatus = force ? statusRetry.waitMs(true) === 0 : t - statusAt >= NET.statusMinGap && statusRetry.waitMs() === 0;
+  // モード：30秒いないに 読んでいれば 読まない（kit の覚えも 30秒は 通信しない）
+  const needModes = withModes && (force || t - modesAt >= NET.modesMinGap);
+  await Promise.all([needStatus ? readStatus(s.studentId) : null, needModes ? readModes() : null]);
 }
+
+/** 同じ読みなおしが 重なったら 1本に まとめる（force は 読んでいる最中の が おわってから もう1回） */
+function refreshWith(force: boolean, withModes: boolean): Promise<void> {
+  if (refreshInflight) return force ? refreshInflight.then(() => refreshInner(true, withModes)) : refreshInflight;
+  const p: Promise<void> = refreshInner(force, withModes).finally(() => { if (refreshInflight === p) refreshInflight = null; });
+  refreshInflight = p;
+  return p;
+}
+
+/** スタミナ・モード・かけら を 読みなおす（名乗ったとき・はじめ。かならず 読む） */
+export function refreshPortal(): Promise<void> { return refreshWith(true, true); }
+/** タブに もどった とき など：間かくを まもって 読みなおす（スタミナ 8秒・モード 30秒） */
+function refreshSoft(): Promise<void> { return refreshWith(false, true); }
+/** 出撃で スタミナを 使った あと：スタミナだけ（モードは 読まない。スタミナを 使っても モードは かわらない） */
+function refreshAfterSpend(): Promise<void> { return refreshWith(true, false); }
 
 /**
  * スタミナ（と かけら）だけ 読みなおす。モードは 読まない（くんれんじょうが 解いたあとに 使う。呼ぶ側が 間をあける＝portal/netPolicy.ts）。
@@ -119,18 +199,7 @@ export async function refreshPortal(): Promise<void> {
 export async function refreshStatus(): Promise<boolean> {
   const s = service.configured() ? service.student() : null;
   if (!s) return false;
-  const r = await service.fetchStatus(s.studentId);
-  if (!r.ok) return false;
-  usePortalStore.setState({ status: r.status, loaded: true });
-  setServerShards(Object.fromEntries(sanmonShards(r.status).map((x) => [x.key, x.shards])));
-  return true;
-}
-
-async function refreshModes(): Promise<void> {
-  const s = service.configured() ? service.student() : null;
-  if (!s) return;
-  const m = await service.fetchModes(s.studentId);
-  if (m.ok) usePortalStore.setState({ modes: m.modes });
+  return readStatus(s.studentId);
 }
 
 const newEventId = () => `catwars-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -139,21 +208,22 @@ const gate = createSortieGate({
   configured: () => service.configured(),
   studentId: () => service.student()?.studentId ?? null,
   spend: (...a) => service.spend(...a),
-  fetchModes: (id) => service.fetchModes(id),
+  // サーバに ことわられた あと：モードを 覚えを 無視して 読む（ただし 5秒に 1回まで。つながらないとき 連打しても 2本 ずつ 出さない）
+  fetchModes: (id) => service.fetchModes(id, forceModesGate.try() ? { force: true } : undefined),
   newEventId,
   unitScope: () => ensureScope(),
 });
 
-/** 出撃の関門を通す。通ったら スタミナを読みなおす。ことわられて モードが分かったら 覚えておく */
+/** 出撃の関門を通す。通ったら スタミナを読みなおす（スタミナだけ）。ことわられて モードが分かったら 覚えておく */
 export async function startSortie(formation: readonly string[]): Promise<GateResult> {
   const { status, modes } = usePortalStore.getState();
   const r = await gate.startBattle({ formation, status, modes });
   if (r.ok && r.spent) {
     usePortalStore.setState((st) => ({ status: st.status ? { ...st.status, stamina: r.stamina } : st.status }));
-    void refreshPortal();
+    void refreshAfterSpend();
   }
   if (r.ok === false && r.modes) usePortalStore.setState({ modes: r.modes });
-  if (r.ok === false && r.kind === 'stamina') void refreshPortal();
+  if (r.ok === false && r.kind === 'stamina') void refreshAfterSpend();
   return r;
 }
 
@@ -173,7 +243,7 @@ export function reportSortieLock(): void {
   if (student && isSchoolHoursLocked(modes, CATWARS_MODE_KEY)) void service.reportLockHit(student.studentId).catch(() => { /* noop */ });
 }
 
-/** 戦闘が おわった（勝ち・負け・とちゅうで もどった）：記録を まとめて送る・セーブを しまう */
+/** 戦闘が おわった（勝ち・負け・とちゅうで もどった）：記録を まとめて送る・セーブを しまう（セーブは 前に 送ってから 30秒あけて。あいていなければ 60秒ごとの ときに） */
 export function afterBattle(): void {
   syncAnswersSoon();
   setTimeout(() => { void saveSync.pushSave(); }, 1000);
@@ -185,37 +255,75 @@ async function pullThenPush(): Promise<void> {
   void saveSync.pushSave();
 }
 
+/**
+ * モードの 定期読みなおしの 次までの 間（ばらつきつき）。
+ * - ふだん：2分（±20%）／読めなくて 覚えで 動いているとき：4分 → 5分（のばす）
+ * - **読めなくて 閉じているとき（`_unavailable`）：5秒 → 10秒 … 最大2分**（つながったら すぐ 開けるため。自動で やりなおす）
+ */
+export function nextModesDelay(fails: number, unavailable: boolean): number {
+  if (fails <= 0) return jitter(NET.modesPoll);
+  if (unavailable) return backoffDelay(fails - 1, NET.closedRetryBase, NET.closedRetryCap);
+  return backoffDelay(fails, NET.modesPoll, NET.modesPollCap);
+}
+
 let started = false;
 /** アプリの いちばん上で1回だけ呼ぶ（CatWars.tsx） */
 export function usePortalLifecycle(): void {
   useEffect(() => {
     if (started) return;
     started = true;
+    let stop = false;
     // デモモード：はじめて入ったときだけ 💠・ネコのレベルを入れる（デモのセーブにだけ）・かけら 8
     seedDemoOnce();
     applyDemoShards();
-    void refreshPortal();
+    // モードの 定期読みなおし（自分で 次を 決める。読めなかったら 間を のばす・閉じているときは 早めに やりなおす）
+    let modesTimer: ReturnType<typeof setTimeout> | null = null;
+    const armModes = () => {
+      if (modesTimer) clearTimeout(modesTimer);
+      if (stop) return;
+      modesTimer = setTimeout(async () => {
+        modesTimer = null;
+        if (!document.hidden) await readModes();
+        armModes();
+      }, nextModesDelay(modesFails, !!usePortalStore.getState().modes?._unavailable));
+    };
+    void refreshPortal().finally(armModes);
     // 記録とセーブ（CW-5b。名乗っているときだけ動く。SANMON の App.tsx と同じ間のあけ方）
     void pullThenPush();
     syncAnswersSoon();
-    const unsub = subscribeStudent(() => { void refreshPortal(); void pullThenPush(); syncAnswersSoon(); });
+    const unsub = subscribeStudent(() => {
+      // 名乗りが かわった：間かくを ぜんぶ リセットして かならず 読む
+      resetNetGates(); saveSync.reset(); resetAnswerSync();
+      void refreshPortal().finally(armModes); void pullThenPush(); syncAnswersSoon();
+    });
     const onVis = () => {
-      if (document.hidden) { void syncAnswersNow(); void saveSync.pushSave(); return; }
-      void refreshPortal();
+      if (document.hidden) { hiddenAt = Date.now(); void syncAnswersNow(); void saveSync.pushSave({ force: true }); return; }
+      // 60秒 いじょう はなれていたときだけ 読みなおす（すぐ もどったときは 読まない）
+      const away = hiddenAt ? Date.now() - hiddenAt : Infinity;
+      hiddenAt = 0;
+      if (away < NET.visibleMinAway) return;
+      void refreshSoft().finally(armModes);
       void saveSync.pullSaveIfNewer().then((pulled) => { if (pulled) window.location.reload(); });
     };
     document.addEventListener('visibilitychange', onVis);
-    const t = setInterval(() => { if (!document.hidden) void refreshModes(); }, 120_000);
-    const saveIv = setInterval(() => { void saveSync.pushSave(); }, 60_000);
+    // セーブの 定期送り：60秒ごと（±20%）。成功してから 30秒は あける・失敗は 15秒 → … 最大10分（saveSync.ts）。中身が同じなら 送らない
+    let saveIv: ReturnType<typeof setTimeout> | null = null;
+    const armSave = () => {
+      if (stop) return;
+      saveIv = setTimeout(() => { void saveSync.pushSave(); armSave(); }, jitter(NET.saveIntervalEvery));
+    };
+    armSave();
     // 問題を解いたら 10秒あとに セーブを送る（そのあいだに解いたら まちなおす）
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubStudy = useStudyStore.subscribe(() => {
       if (saveTimer) clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => { saveTimer = null; void saveSync.pushSave(); }, 10_000);
+      saveTimer = setTimeout(() => { saveTimer = null; void saveSync.pushSave(); }, NET.saveAfterSolve);
     });
     return () => {
-      started = false; unsub(); unsubStudy(); document.removeEventListener('visibilitychange', onVis);
-      clearInterval(t); clearInterval(saveIv); if (saveTimer) clearTimeout(saveTimer);
+      started = false; stop = true; unsub(); unsubStudy(); document.removeEventListener('visibilitychange', onVis);
+      if (modesTimer) clearTimeout(modesTimer);
+      if (saveIv) clearTimeout(saveIv);
+      if (saveTimer) clearTimeout(saveTimer);
     };
   }, []);
 }
@@ -226,7 +334,7 @@ export const usePortal = usePortalStore;
 //   window.__cwPortalMock({ student, status, modes, spend: 'ok' | 'short' | 'offline' | 'closed' })
 //   window.__cwPortalSetModes(modes) … 2分ごとの読みなおしで モードが変わった ことにする（とちゅうで閉じる の確かめ）
 //   記録とセーブ（answerSync／saveSync）は kit の名乗り（getStudent）を見るので、差しかえても 本番のサーバには 何も送らない
-if (import.meta.env.DEV && typeof window !== 'undefined') {
+if (import.meta.env?.DEV && typeof window !== 'undefined') {
   (window as unknown as { __cwPortalMock?: (o: {
     student?: StudentIdentity; status?: SanmonStatus; modes?: SanmonModes; spend?: 'ok' | 'short' | 'offline' | 'closed';
     closedApps?: string[]; trial?: boolean; trialApps?: string[];
@@ -255,7 +363,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
         configured: () => true,
         isDemo: () => false,
         studentId: () => (o.trial ? null : student.studentId),
-        fetchClosed: async () => (o.closedApps ? new Set(o.closedApps) : new Set<string>()),
+        fetchClosed: async () => ({ closed: o.closedApps ? new Set(o.closedApps) : new Set<string>(), retryInMs: 0 }),
         fetchTrial: async () => o.trialApps ?? null,
       }),
     };

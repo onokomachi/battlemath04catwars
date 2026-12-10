@@ -25,7 +25,7 @@
 import { memLocal, MemStorage } from './lib/memStorage';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { modeLockMessage, isModeOpen, sanmonBattleCost, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
+import { modeLockMessage, isModeOpen, sanmonBattleCost, unavailableModes, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { createSortieGate, closedWhilePlayingMessage, lockMessage, OFFLINE_MESSAGE, STUDENT_LOCK_MESSAGE, type GateDeps } from '../catwars/portal/gate';
 import { candidateTowns, pickSortieTown, sortieStamina } from '../catwars/portal/stamina';
 const sortieCost = sanmonBattleCost;
@@ -41,7 +41,7 @@ import { createSaveSync, saveHash } from '../catwars/portal/saveSync';
 import { settleBattle } from '../catwars/utils/settleBattle';
 import { usePlayerStore } from '../catwars/store/usePlayerStore';
 import { SAVED_AT_KEY, isProfileKey } from '../catwars/portal/saveProfile';
-import { flushEvents, getSentMark, getStudent, type LogLike } from 'learning-app-kit/sync';
+import { flushEvents, getSentMark, getStudent, UNAVAILABLE_MESSAGE, type LogLike } from 'learning-app-kit/sync';
 import { CATALOGS } from 'learning-app-kit/catalog';
 import { useProgressStore } from '../catwars/store/useProgressStore';
 import { PACK_UNITS, unitSkillIds } from '../catwars/learn/gradePack';
@@ -59,7 +59,7 @@ import { setServerShards as setShards0 } from '../catwars/learn/shards';
 import { useArmyStore } from '../catwars/store/useArmyStore';
 import { CHARACTERS } from '../catwars/data/characters';
 import { shardsFromServer } from '../catwars/learn/shards';
-import { openUnitKeys, narrowToScope, loadUnitScope, NO_UNITS_MESSAGE, type ScopeDeps } from '../catwars/portal/scope';
+import { openUnitKeys, narrowToScope, loadUnitScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE, type ScopeDeps, type UnitScope } from '../catwars/portal/scope';
 
 let fails = 0;
 let bundleBytes = 0;
@@ -384,15 +384,19 @@ console.log('[13] 記録の送信');
   memLocal.setItem('lak_student_v1', JSON.stringify({ studentId: 'stu-1', joinCode: 'ABC', number: 3 }));
   let student: string | null = 'stu-1';
   const timers: (() => void)[] = [];
+  const delays: number[] = [];
+  let aclock = 5_000_000;
   const PUSH = { appId: 'catwars', supabaseUrl: 'http://fake.invalid', supabaseKey: 'x' };
   const sync = createAnswerSync({
     configured: () => true,
     studentId: () => student,
     flush: (logs: LogLike[]) => flushEvents(PUSH, logs),
-    setTimer: (fn) => { timers.push(fn); return timers.length; },
+    setTimer: (fn, ms) => { timers.push(fn); delays.push(ms); return timers.length; },
     clearTimer: () => { /* noop */ },
+    now: () => aclock,
   });
-  const runTimers = async () => { while (timers.length) { timers.shift()!(); await new Promise((r) => setTimeout(r, 0)); } await new Promise((r) => setTimeout(r, 0)); };
+  /** いま ならんでいる タイマーを 1回ずつ 動かす（失敗で 新しく ならんだ やりなおしは 動かさない） */
+  const runTimers = async () => { const batch = timers.splice(0); for (const f of batch) { f(); await new Promise((r) => setTimeout(r, 0)); } await new Promise((r) => setTimeout(r, 0)); };
   const sk = unitSkillIds('fraction');
   const mk = (i: number) => buildPortalLog({ unitKey: 'fraction', skillId: sk[i % sk.length], perfect: i % 4 !== 0, ts: 10_000 + i })!;
 
@@ -403,27 +407,40 @@ console.log('[13] 記録の送信');
   // 1問ごとには 通信しない：3問 解いても 待ちは1つ
   for (let i = 1; i <= 3; i++) sync.queue(mk(i));
   check(timers.length === 1 && server.calls === 0, `1問ごとには 送らない（${ANSWER_WAIT_MS / 1000}秒 まとめて）`);
+  check(delays[0] >= ANSWER_WAIT_MS * 0.8 && delays[0] <= ANSWER_WAIT_MS * 1.2, `待ちは 15秒 ±20% の ばらつきつき（${delays[0]}ms）`);
   // ことわられる（apps に catwars が まだ無い サーバ）
+  aclock += delays[0];
   await runTimers();
   check(server.calls === 1 && server.rows.size === 0, 'サーバに ことわられた（SQL を流す前）');
   check(readOutbox().length === 3 && getSentMark('catwars') === 0, '送れなかった分は 端末に のこる・送れたところは 進まない');
-  // そのあいだも 遊べる（もう1問）→ 次の機会に まとめて送りなおす
+  // 失敗したら 間を のばして 自動で やりなおす（すぐ 送りなおさない）：5秒 ±25% のあと
+  check(timers.length === 1 && delays.length === 2 && delays[1] >= 3750 && delays[1] <= 6250, `失敗したら 自動で やりなおす（5秒 ±25% あと＝${delays[1]}ms）・すぐ 送りなおさない`);
+  check(server.calls === 1, '失敗の直後に 同じものを 送りなおさない（通信 1回のまま）');
+  // 失敗中に 解いても 15秒では 送らない（のばした間を まもる）
   sync.queue(mk(4));
+  check(delays.length === 2 || delays[delays.length - 1] >= 3750, '失敗中は 記録が ふえても のばした間より 早くは 送らない');
+  // 失敗中の「すぐ送る」（タブを かくしたとき）も 5秒に 1回まで
+  check(await sync.flushNow() === false && server.calls === 1, '失敗中の「すぐ送る」は 5秒に 1回まで（5秒いないは 送らない）');
+  // つながった：やりなおしの時刻に なったら 送れる
   server.reject = false;
+  aclock += 10_000;
   await runTimers();
   check(server.rows.size === 4, `あとで 送りなおせた（${server.rows.size}件）`);
   check([...server.rows.values()].every((r) => (r as { app: string }).app === 'catwars' && !('detail' in (r as object))), 'app_id catwars・detail なし');
   const callsBefore = server.calls;
   // 二重に送らない：もう一度 送っても 何も送らない（kit の 送れたところ）
+  aclock += 10_000;
   await sync.flushNow();
   check(server.calls === callsBefore && server.rows.size === 4, '送れた分は もう送らない');
   // 同時に 2回 頼んでも 1回ずつ
   sync.queue(mk(5));
+  aclock += 10_000;
   await Promise.all([sync.flushNow(), sync.flushNow()]);
   check(server.rows.size === 5 && server.calls === callsBefore + 1, `同時に頼んでも 二重に送らない（${server.calls - callsBefore}回）`);
   // 番号を変えた：前の子の記録は 次の子として送らない
   student = 'stu-2';
   sync.queue(mk(6));
+  aclock += 10_000;
   await sync.flushNow();
   const last = [...server.rows.values()].pop() as { ts: number };
   check(server.rows.size === 6 && last.ts === 10_006, 'ちがう番号の子の記録は まざらない');
@@ -477,7 +494,7 @@ console.log('[14] セーブを サーバに');
   check(await A.pullSaveIfNewer() === false, '同じ セーブは もう取りこまない');
   // A で遊んで 送る（最後に送った方が勝つ）→ B は 古いので 取りこむ
   devA.stores = { player: { gold: 350 } };
-  clock += 1000;
+  clock += 40_000;   // 成功のあと 30秒（±20%）は あける
   await A.pushSave();
   devB.stores = { player: { gold: 999 } };   // B は 送るまえ（まだ サーバに とどいていない分）
   check(await B.pullSaveIfNewer() === true && (devB.stores.player as { gold: number }).gold === 350, '2台で同時：最後に送った方（A）が勝つ。B の 送っていない分は なくなる');
@@ -699,40 +716,65 @@ console.log('[19] 出題の範囲');
   const calls: string[] = [];
   const mk = (o: Partial<ScopeDeps> = {}): ScopeDeps => ({
     configured: () => true, isDemo: () => false, studentId: () => 'stu-1',
-    fetchClosed: async (id) => { calls.push(`closed:${id}`); return new Set([u0.appId]); },
+    fetchClosed: async (id) => { calls.push(`closed:${id}`); return { closed: new Set([u0.appId]), retryInMs: 0 }; },
     fetchTrial: async () => { calls.push('trial'); return [u1.appId]; },
     ...o,
   });
-  const named = await loadUnitScope(mk());
+  const named = (await loadUnitScope(mk())).open;
   check(!!named && !named.includes(u0.key) && calls.join() === 'closed:stu-1', '名乗っている子：閉じているアプリ（my_closed_apps）を 読む');
   calls.length = 0;
-  const trial = await loadUnitScope(mk({ studentId: () => null }));
+  const trial = (await loadUnitScope(mk({ studentId: () => null }))).open;
   check(!!trial && trial.every((k) => PACK_UNITS.find((u) => u.key === k)!.appId === u1.appId) && calls.join() === 'trial', '体験版・おためし：体験に出す アプリ（trial_apps）を 読む');
   calls.length = 0;
-  check(await loadUnitScope(mk({ isDemo: () => true })) === null && calls.length === 0, 'デモ：いまのまま 全部（読まない）');
-  check(await loadUnitScope(mk({ configured: () => false })) === null && calls.length === 0, 'つないでいないビルド：全部（読まない）');
-  check(await loadUnitScope(mk({ fetchClosed: async () => null })) === null, '読めない（通信エラー）：制限しない');
-  check(await loadUnitScope(mk({ studentId: () => null, fetchTrial: async () => null })) === null, '体験の一覧が 読めない：制限しない');
-  check(await loadUnitScope(mk({ fetchClosed: async () => { throw new Error('x'); } })) === null, '例外でも 遊びを 止めない（制限しない）');
+  const all = (r: UnitScope) => r.open === null && !r.unavailable;
+  check(all(await loadUnitScope(mk({ isDemo: () => true }))) && calls.length === 0, 'デモ：いまのまま 全部（読まない）');
+  check(all(await loadUnitScope(mk({ configured: () => false }))) && calls.length === 0, 'つないでいないビルド：全部（読まない）');
+  // 読めないときは閉じる（2026-12-10）：名乗っている子は 止める（全部には しない）
+  const down = await loadUnitScope(mk({ fetchClosed: async () => ({ closed: null, retryInMs: 7000 }) }));
+  check(down.unavailable === true && down.open !== null && down.open.length === 0 && down.retryInMs === 7000, '名乗っている子が 読めない（きょうの覚えも 無い）：閉じる・何も 出さない・やりなおしの間を 返す');
+  const thrown = await loadUnitScope(mk({ fetchClosed: async () => { throw new Error('x'); } }));
+  check(thrown.unavailable === true && thrown.open!.length === 0 && thrown.retryInMs > 0, '例外でも 閉じる側（全部には しない）');
+  check(SCOPE_UNAVAILABLE_MESSAGE === 'つうしんが うまく いかないよ。すこし まってね' && SCOPE_UNAVAILABLE_MESSAGE === UNAVAILABLE_MESSAGE, '読めないときの文は kit と おなじ');
+  // おためし・体験版は いままでどおり（kit の 体験の一覧の 覚えに したがう。読めなくて 覚えも 無ければ 制限しない）
+  check(all(await loadUnitScope(mk({ studentId: () => null, fetchTrial: async () => null }))), '体験・おためし：一覧が 読めなくて 覚えも 無ければ いままでどおり（制限しない）');
+  check(all(await loadUnitScope(mk({ studentId: () => null, fetchTrial: async () => { throw new Error('x'); } }))), '体験・おためし：例外でも いままでどおり');
 
   // 関門：1つも開いていなければ スタミナを使わずに 止める
   const f = fakeServer({ common: 50 });
-  const gz = createSortieGate({ ...f.deps, unitScope: async () => [] });
+  const sc = (open: string[] | null, unavailable = false): (() => Promise<UnitScope>) => async () => ({ open, unavailable, retryInMs: 0 });
+  const gz = createSortieGate({ ...f.deps, unitScope: sc([]) });
   const rz = await gz.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
   check(rz.ok === false && rz.kind === 'scope' && rz.message === NO_UNITS_MESSAGE && NO_UNITS_MESSAGE === 'せんせいが たんげんを ひらくまで まってね', `1つも 開いていない → 出撃できない：「${rz.ok === false ? rz.message : ''}」`);
   check(f.calls.length === 0 && f.st.common === 50, 'スタミナは へらない・サーバに 聞かない');
-  const gzt = createSortieGate({ ...f.deps, studentId: () => null, unitScope: async () => [] });
+  const gzt = createSortieGate({ ...f.deps, studentId: () => null, unitScope: sc([]) });
   const rzt = await gzt.startBattle({ formation: ['magic'], status: null, modes: null });
   check(rzt.ok === false && rzt.kind === 'scope', '体験版・おためしでも 1つも 無ければ 止める');
-  const gc = createSortieGate({ ...f.deps, unitScope: async () => [] });
+  const gc = createSortieGate({ ...f.deps, unitScope: sc([]) });
   const rc = await gc.startBattle({ formation: ['magic'], status: status(50), modes: { catwars: false } });
   check(rc.ok === false && rc.kind === 'mode', '閉じている鍵の 文は 先に 出す（名乗っている子）');
-  const go = createSortieGate({ ...f.deps, unitScope: async () => [u1.key] });
+  const go = createSortieGate({ ...f.deps, unitScope: sc([u1.key]) });
   const ro = await go.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
   check(ro.ok === true && ro.spent === true && ro.units?.join() === u1.key, '開いている単元が あれば 通る・結果に 範囲（units）が 入る');
-  const gn = createSortieGate({ ...f.deps, unitScope: async () => null });
+  const gn = createSortieGate({ ...f.deps, unitScope: sc(null) });
   const rn = await gn.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
-  check(rn.ok === true && rn.units === null, '読めないとき（null）は 制限なしで 通る');
+  check(rn.ok === true && rn.units === null, '制限なし（null。デモ・つないでいない・体験で 一覧が 無い）は 通る');
+  // 読めなくて 閉じる：スタミナを 使う前に 止める
+  const f2 = fakeServer({ common: 50 });
+  const gu = createSortieGate({ ...f2.deps, unitScope: sc([], true) });
+  const ru = await gu.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
+  check(ru.ok === false && ru.kind === 'unavailable' && ru.message === SCOPE_UNAVAILABLE_MESSAGE, `名乗っている子で 読めない → 出撃できない：「${ru.ok === false ? ru.message : ''}」`);
+  check(f2.calls.length === 0 && f2.st.common === 50, '読めないとき：スタミナは へらない・サーバに 聞かない');
+  const guc = createSortieGate({ ...f2.deps, unitScope: sc([], true) });
+  const ruc = await guc.startBattle({ formation: ['magic'], status: status(50), modes: { catwars: false } });
+  check(ruc.ok === false && ruc.kind === 'mode', '読めなくても 先生が 閉じた鍵の 文が 分かっていれば それを 先に 出す');
+  const gut = createSortieGate({ ...f2.deps, studentId: () => null, unitScope: sc(null, true) });
+  const rut = await gut.startBattle({ formation: ['magic'], status: null, modes: null });
+  check(rut.ok === true, 'おためし・体験は unavailable が 来ない（来ても 名乗っていなければ 止めない）');
+  // モードが 読めなくて 閉じている（kit の _unavailable）：文は kit の「つうしんが…」
+  const gm = createSortieGate({ ...f2.deps, unitScope: sc(null) });
+  const rm = await gm.startBattle({ formation: ['magic'], status: status(50), modes: unavailableModes() });
+  check(rm.ok === false && rm.kind === 'mode' && rm.message === MODES_UNAVAILABLE_MESSAGE, `モードが 読めなくて 閉じている → 出撃できない：「${rm.ok === false ? rm.message : ''}」`);
+  check(closedWhilePlayingMessage(unavailableModes()) === MODES_UNAVAILABLE_MESSAGE, '遊んでいる とちゅうで 読めなくなって 閉じたときの 文も「つうしんが…」（先生が 閉じたのでは ない）');
   const g0 = createSortieGate({ ...f.deps });
   const r0 = await g0.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
   check(r0.ok === true && r0.units === null, '範囲を つながない関門は 今までどおり');

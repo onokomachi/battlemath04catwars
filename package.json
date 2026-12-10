@@ -13,7 +13,7 @@
     "test:pack": "tsx scripts/verifyPack.ts",
     "test:progress": "tsx scripts/progressionSim.ts",
     "lint": "tsc --noEmit",
-    "check": "npm run lint && npm run test:pack && npm run test:sim && npm run test:collection && npm run test:portal && npm run test:expedition && npm run test:friend && npm run test:versus && npm run test:guide && npm run test:training && npm run build",
+    "check": "npm run lint && npm run test:pack && npm run test:sim && npm run test:collection && npm run test:portal && npm run test:expedition && npm run test:friend && npm run test:versus && npm run test:guide && npm run test:training && npm run test:net && npm run build",
     "test:collection": "tsx scripts/collectionTest.ts",
     "test:portal": "tsx scripts/portalTest.ts && tsx scripts/portalTrialTest.ts",
     "test:expedition": "tsx scripts/expeditionTest.ts",
@@ -23,12 +23,13 @@
     "test:versus": "tsx scripts/versusTest.ts",
     "test:guide": "tsx scripts/guideTest.ts",
     "test:training": "tsx scripts/trainingTest.ts",
-    "test:versus:balance": "BALANCE=1 tsx scripts/versusTest.ts"
+    "test:versus:balance": "BALANCE=1 tsx scripts/versusTest.ts",
+    "test:net": "tsx scripts/netPolicyTest.ts"
   },
   "dependencies": {
     "@supabase/realtime-js": "2.116.0",
     "canvas-confetti": "^1.9.4",
-    "learning-app-kit": "https://github.com/onokomachi/learning-app-kit/archive/ee38ccaeba9d84357b0b8cbfa6104b46b562656b.tar.gz",
+    "learning-app-kit": "https://github.com/onokomachi/learning-app-kit/archive/259e8e8e17b4af3417e8019b2b66158139f7ce89.tar.gz",
     "lucide-react": "^1.73.0",
     "motion": "^14.14.0",
     "react": "^19.1.1",

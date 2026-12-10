@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PACK_UNITS } from '../../learn/gradePack';
 import { usePortal } from '../../portal/usePortal';
-import { NO_UNITS_MESSAGE } from '../../portal/scope';
+import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
 import { Button, Icon, Notice, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
@@ -17,14 +17,17 @@ interface Props {
  * ここで選んだ単元の問題が、戦闘中にランダム出題され、正解すると ⚡エナジー を稼げる。
  * 既定は開いている全単元。単元(ワールド)単位でオン/オフを切り替える簡潔なUI。
  * **先生が SOL で 閉じている単元・体験版に 出していない単元は 出さない**（2026-12-09。portal/scope.ts。
- * 範囲は 出撃の はじめに 1回だけ 読む。まだ読めていない・読めなかったときは 全部の単元）。
+ * 範囲は 出撃の はじめに 1回だけ 読む。まだ読めていないときは 全部の単元。
+ * **名乗っていて 読めなくて きょうの覚えも 無いときは 何も 出さず「つうしんが うまく いかないよ」**（2026-12-10）。
  */
 export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) => {
   const scope = usePortal((s) => s.scope);
+  /** 名乗っていて 単元の 開け閉めが 読めない（きょうの覚えも 無い）：何も 出さない・出撃も 関門で 止まる（2026-12-10） */
+  const down = usePortal((s) => s.scopeUnavailable);
   // 単元アプリのある単元（SOL の単元アプリと同じ問題を出す）。閉じている単元は出さない
   const openCategories = useMemo(
-    () => PACK_UNITS.filter(c => !scope || scope.includes(c.key)),
-    [scope],
+    () => (down ? [] : PACK_UNITS.filter(c => !scope || scope.includes(c.key))),
+    [scope, down],
   );
   const [selected, setSelected] = useState<Set<string>>(new Set(PACK_UNITS.map(c => c.key)));
 
@@ -59,7 +62,8 @@ export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) =
             えらんだ単元の問題（SOL のアプリと同じ問題）が、<b style={{ color: 'var(--cw-reward)' }}>戦闘中にランダム出題</b>されます。
             正解すると <b style={{ color: 'var(--cw-reward)' }}>⚡エナジー</b> が手に入り、ネコをどんどん出撃させられる！
           </p>
-          {noneOpen && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-none">{NO_UNITS_MESSAGE}</span></Notice>}
+          {noneOpen && !down && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-none">{NO_UNITS_MESSAGE}</span></Notice>}
+          {down && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-unavailable">{SCOPE_UNAVAILABLE_MESSAGE}</span></Notice>}
           <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-2.5" data-guide="range-units">
             {openCategories.map(c => {
               const on = selected.has(c.key);
