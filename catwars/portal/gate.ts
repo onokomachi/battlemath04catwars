@@ -14,16 +14,16 @@
  *     通信できない         → 出撃しない（SANMON と同じ：sanmon_spend に とどかないと バトルは始まらない）
  * サーバの関数は deps で差しかえられる（scripts/portalTest.ts）。
  */
-import { isModeOpen, isSchoolHoursLocked, modeLockMessage, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
+import { isModeOpen, isSchoolHoursLocked, modeLockMessage, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { CATWARS_MODE_KEY, CATWARS_SPEND_REASON } from './config';
 import { sortieStamina, shortageMessage } from './stamina';
-import { NO_UNITS_MESSAGE } from './scope';
+import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE, type UnitScope } from './scope';
 
 export const STUDENT_LOCK_MESSAGE = 'せんせいと おはなししてね';
 export const OFFLINE_MESSAGE = 'がっきゅうポータルに つながらないので、いまは 出撃できないよ。ネットに つながったら もういちど おしてね';
 
 type SpendResult = { ok: true; stamina: number } | { ok: false; stamina: number | null; message?: string };
-type ModesResult = { ok: true; modes: SanmonModes } | { ok: false; message?: string };
+type ModesResult = { ok: true; modes: SanmonModes; offline?: boolean } | { ok: false; message?: string };
 
 export interface GateDeps {
   /** ポータルにつないだビルドか（環境変数がある） */
@@ -33,14 +33,14 @@ export interface GateDeps {
   spend: (studentId: string, eventId: string, amount: number, reason: string) => Promise<SpendResult>;
   fetchModes: (studentId: string) => Promise<ModesResult>;
   newEventId: () => string;
-  /** 出題の範囲（開いている単元の key。制限なし・読めないときは null）。無ければ 制限しない */
-  unitScope?: () => Promise<string[] | null>;
+  /** 出題の範囲（portal/scope.ts の UnitScope）。無ければ 制限しない */
+  unitScope?: () => Promise<UnitScope>;
 }
 
 export type GateResult =
   | { ok: true; spent: false; units: string[] | null }
   | { ok: true; spent: true; eventId: string; townKey: string | null; stamina: number; units: string[] | null }
-  | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'scope'; message: string; modes?: SanmonModes };
+  | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'scope' | 'unavailable'; message: string; modes?: SanmonModes };
 
 /** 番号ごとの停止（PRISM で先生が番号を押す。サーバの sanmon_modes が _student_lock を付ける）。理由は出さない */
 export const studentLocked = (modes: SanmonModes | null | undefined): boolean =>
@@ -59,6 +59,8 @@ export function lockMessage(modes: SanmonModes | null | undefined): string | nul
  */
 export function closedWhilePlayingMessage(modes: SanmonModes | null | undefined): string | null {
   if (isModeOpen(modes, CATWARS_MODE_KEY)) return null;
+  // 読めなくて 閉じているのは 先生が 閉じたのではない（kit の _unavailable）
+  if (modes?._unavailable) return MODES_UNAVAILABLE_MESSAGE;
   if (studentLocked(modes)) return STUDENT_LOCK_MESSAGE;
   const sh = modes?._school_hours;
   if (isSchoolHoursLocked(modes, CATWARS_MODE_KEY) && (!sh?.base || isModeOpen(sh.base, CATWARS_MODE_KEY))) {
@@ -83,7 +85,13 @@ export function createSortieGate(deps: GateDeps) {
   async function run(input: SortieInput): Promise<GateResult> {
     const sid = deps.configured() ? deps.studentId() : null;
     // 出題の範囲（スタミナを使う前に。開いている単元が 1つも無ければ 出撃させない）
-    const units = deps.unitScope ? await deps.unitScope() : null;
+    const scope = deps.unitScope ? await deps.unitScope() : null;
+    const units = scope ? scope.open : null;
+    if (sid && scope?.unavailable) {
+      // 読めなくて 単元の 開け閉めが 分からない：スタミナを 使う前に 止める（閉じているモードの文が あれば それを先に）
+      const lock = lockMessage(input.modes);
+      return lock ? { ok: false, kind: 'mode', message: lock, modes: input.modes ?? undefined } : { ok: false, kind: 'unavailable', message: SCOPE_UNAVAILABLE_MESSAGE };
+    }
     if (units && units.length === 0) {
       // おためし・体験版でも 学級でも 同じ（名乗っている子は 閉じているモードの文を 先に出す）
       const lock = sid ? lockMessage(input.modes) : null;

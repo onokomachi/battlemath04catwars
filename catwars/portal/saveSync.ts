@@ -9,6 +9,10 @@
  *   - 取りこむのは サーバの方が新しいとき（サーバの savedAt ＞ この端末が 最後に送った／取りこんだ時刻 catwars_portal_saved_at）。
  *     取りこんだら 画面を読みなおす。いつ見るか：名乗ったとき・タブに もどったとき。
  *   - サーバを見ているあいだは 送らない（古いセーブで 新しいセーブを上書きしないため。SANMON の 2026-11-12 のバグ直しと同じ）。
+ * **間かく（2026-12-10。portal/netPolicy.ts の NET・docs/PORTAL.md の表。SANMON の pushSave と同じ考え方）**：
+ *   - 成功したら 次は 30秒 あける（±20%）。そのあいだは 問題を解いて10秒あと・60秒ごと・戦闘の おわり の 呼び出しは 送らない（中身が かわっていても 次の機会に）。
+ *   - 失敗したら 15秒 → 30秒 → … 最大10分 あける。force（タブを かくしたとき）も 失敗中は 5秒に 1回まで。**同じ中身を 失敗のたびに すぐ 送りなおさない。**
+ *   - 取りこみ（pullSaveIfNewer）の 失敗も 5秒 → … 最大2分 あける。
  * 2台で同時に遊んだとき：**最後にサーバへ送った方が勝つ**（savedAt は送った端末の時計）。
  *   もう1台は、タブに もどったときに サーバの方が新しければ それを取りこむ（その端末で まだ送っていなかった分は なくなる）。
  *   どちらも開きっぱなしで遊びつづけると、1分ごとに 送った方が上書きしあう（SANMON と同じ。docs/PORTAL.md）。
@@ -21,6 +25,7 @@ import { PORTAL, isPortalConfigured } from './config';
 import { exportBundle, importBundle, SAVE_BUNDLE_VERSION, type SaveBundle } from './saveBundle';
 import { SAVED_AT_KEY, type KV } from './saveProfile';
 import { SAVE_KEYS } from './saveKeys';
+import { NET, jitter, createBackoff } from './netPolicy';
 
 /** セーブの中身（stores）の目印。FNV-1a 32bit を2本（短い。かぶりにくい）＋長さ */
 export function saveHash(stores: unknown): string {
@@ -52,6 +57,10 @@ export function createSaveSync(deps: SaveSyncDeps) {
   const now = deps.now ?? Date.now;
   let checkingRemote = false;
   let pushing: Promise<boolean> | null = null;
+  /** 送りの 失敗（15秒 → … 最大10分）・取りこみの 失敗（5秒 → … 最大2分）・成功したあとの あき */
+  const pushRetry = createBackoff(NET.saveRetryBase, NET.saveRetryCap, { now, forceGapMs: NET.saveForceGap });
+  const pullRetry = createBackoff(NET.readRetryBase, NET.readRetryCap, { now });
+  let nextPushAt = 0;
 
   const sid = () => (deps.configured() ? deps.studentId() : null);
   const localAt = (): number => { try { return Number(store()?.getItem(SAVED_AT_KEY) ?? 0) || 0; } catch { return 0; } };
@@ -59,18 +68,26 @@ export function createSaveSync(deps: SaveSyncDeps) {
   const sentHash = (): string => { try { return store()?.getItem(SAVE_KEYS.sentHash) ?? ''; } catch { return ''; } };
   const setSentHash = (h: string) => { try { store()?.setItem(SAVE_KEYS.sentHash, h); } catch { /* noop */ } };
 
-  /** セーブをサーバへ。中身が変わっていなければ送らない。送れたら true */
-  async function pushSave(): Promise<boolean> {
+  /**
+   * セーブをサーバへ。中身が変わっていなければ送らない。送れたら true。
+   * force（タブを かくしたとき）は 成功のあとの あきを 無視する（ただし 失敗中は 5秒に 1回まで）。
+   */
+  async function pushSave(opts: { force?: boolean } = {}): Promise<boolean> {
     const s = sid();
     if (!s || checkingRemote) return false;
     if (pushing) return pushing;
+    // 間かく：force は 失敗中でも 5秒に1回／ふつうは 成功のあと 30秒・失敗のあとは のばした間 は 送らない
+    if (opts.force) { if (pushRetry.waitMs(true) > 0) return false; }
+    else if (now() < nextPushAt || pushRetry.waitMs() > 0) return false;
     pushing = (async () => {
       const savedAt = now();
       const b = deps.exportBundle(savedAt);
       const hash = saveHash(b.stores);
       if (hash === sentHash()) return false;
+      pushRetry.tried();
       const ok = await deps.save(s, b as unknown as Record<string, unknown>).catch(() => false);
-      if (ok) { setSentHash(hash); setLocalAt(savedAt); }
+      if (ok) { setSentHash(hash); setLocalAt(savedAt); pushRetry.ok(); nextPushAt = now() + jitter(NET.saveMinGap); }
+      else pushRetry.fail();
       return ok;
     })().finally(() => { pushing = null; });
     return pushing;
@@ -80,11 +97,14 @@ export function createSaveSync(deps: SaveSyncDeps) {
   async function pullSaveIfNewer(): Promise<boolean> {
     const s = sid();
     if (!s) return false;
+    if (pullRetry.waitMs() > 0) return false;   // 前に 読めなかった：間が あくまで 読まない
     checkingRemote = true;
     try {
       if (pushing) await pushing.catch(() => false);
       const r = await deps.load(s).catch(() => ({ ok: false as const }));
-      if (!r.ok || !r.data) return false;
+      if (!r.ok) { pullRetry.fail(); return false; }
+      pullRetry.ok();
+      if (!r.data) return false;
       const remote = r.data as Partial<SaveBundle>;
       if (remote.v !== SAVE_BUNDLE_VERSION || typeof remote.savedAt !== 'number' || remote.savedAt <= localAt()) return false;
       if (!deps.importBundle(remote)) return false;
@@ -97,7 +117,10 @@ export function createSaveSync(deps: SaveSyncDeps) {
     }
   }
 
-  return { pushSave, pullSaveIfNewer, localAt };
+  /** 名乗りが かわった：間かくを リセット（新しい子は すぐ 読む・送れる） */
+  function reset(): void { pushRetry.reset(); pullRetry.reset(); nextPushAt = 0; }
+
+  return { pushSave, pullSaveIfNewer, localAt, reset };
 }
 
 export const saveSync = createSaveSync({

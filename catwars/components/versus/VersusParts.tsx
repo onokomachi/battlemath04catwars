@@ -35,7 +35,8 @@ import { VersusMatch, type Phase } from '../../versus/match';
 import { BOT_LEVELS, createPractice, smartPlacement, type BotLevel } from '../../versus/bot';
 import { rewardWeight } from '../../learn/gradePack';
 import { startSortie, usePortal, ensureScope } from '../../portal/usePortal';
-import { narrowToScope, NO_UNITS_MESSAGE } from '../../portal/scope';
+import { narrowToScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
+import { NET, jitter, backoffDelay } from '../../portal/netPolicy';
 import { SortieStamina } from '../../portal/PortalCard';
 import {
   Button, Card, Chip, Disclosure, FacilityImg, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, SectionTitle, Segmented, StatPill, TitleBar,
@@ -222,9 +223,16 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
   }, []);
 
   // ── へやを つくる ───────────────────────────────────────────────
+  /** 名乗っている子で 単元の 開け閉めが 読めない（きょうの覚えも 無い）ときは へやも はじめない（2026-12-10） */
+  const scopeBlocked = async (): Promise<boolean> => {
+    if (!(await ensureScope()).unavailable) return false;
+    setMsg(SCOPE_UNAVAILABLE_MESSAGE); setStep('menu');
+    return true;
+  };
   const makeRoom = async (units: string[]) => {
     setBusy(true); setMsg(null);
     try {
+      if (await scopeBlocked()) return;
       const r = await createRoom(units);
       if (r.ok === false) { setMsg(ERROR_TEXT[r.kind]); setStep('menu'); return; }
       await openRoom(r.data);
@@ -234,6 +242,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     if (!isRoomCode(code)) { setMsg('4けたの きごうを いれてね'); return; }
     setBusy(true); setMsg(null);
     try {
+      if (await scopeBlocked()) return;
       const r = await joinRoom(code);
       if (r.ok === false) { setMsg(ERROR_TEXT[r.kind]); return; }
       await openRoom(r.data);
@@ -261,8 +270,10 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
       // 出題の範囲：先生が閉じた単元・体験版に出していない単元は 出さない（出撃の はじめに 読んだ範囲）
       const scope = await ensureScope();
-      if (scope && scope.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
-      const p = await prepare(narrowToScope(units, scope), seed);
+      // 読めなくて きょうの覚えも 無いとき（名乗っている子）は はじめない（2026-12-10）
+      if (scope.unavailable) { setMsg(SCOPE_UNAVAILABLE_MESSAGE); setStep('menu'); return; }
+      if (scope.open && scope.open.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
+      const p = await prepare(narrowToScope(units, scope.open), seed);
       if (!p) { setMsg('その はんいの もんだいが たりないよ'); setStep('menu'); return; }
       // 名乗っている子は 出撃と同じ（スタミナ 1回ぶん。サーバが 数を きめる）。おためし・体験版・デモは つかわない
       // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
@@ -313,16 +324,23 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     }, 250);
     return () => { un(); clearInterval(iv); };
   }, [session]);
-  // へやの ようす（合図が とどかない回線の ための 読みなおし）：ロビーで あいてが 出た・へやが とじた を 見つける
+  // へやの ようす（合図が とどかない回線の ための 読みなおし）：ロビーで へやが とじた を 見つける。
+  // 間かく：10秒（±20%）。失敗したら 20秒まで のばす（portal/netPolicy.ts の NET.versusLobbyPoll。前は 4秒ごと）。
+  // 「あいてが いなくなった」の 判定は 合図（Realtime の pg を 3秒ごと・25秒 聞こえなければ。versus/match.ts）で この読みなおしには よらない。
   useEffect(() => {
     if (!session?.room || step !== 'lobby') return;
     let on = true;
-    const iv = setInterval(async () => {
+    let fails = 0;
+    let t: ReturnType<typeof setTimeout>;
+    const loop = async () => {
       const r = await roomState(session.room!.code);
       if (!on) return;
-      if (r.ok && r.data.status === 'closed') { setMsg('へやが とじられたよ'); toMenu(); }
-    }, 4000);
-    return () => { on = false; clearInterval(iv); };
+      if (r.ok && r.data.status === 'closed') { setMsg('へやが とじられたよ'); toMenu(); return; }
+      fails = r.ok ? 0 : fails + 1;
+      t = setTimeout(loop, fails > 0 ? backoffDelay(fails, NET.versusLobbyPoll, NET.versusLobbyPollCap) : jitter(NET.versusLobbyPoll));
+    };
+    t = setTimeout(loop, jitter(NET.versusLobbyPoll));
+    return () => { on = false; clearTimeout(t); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, step]);
   // 始まったら 画面を 切りかえる（合図で あいてが 先に 始めたとき）

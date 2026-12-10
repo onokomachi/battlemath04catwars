@@ -8,6 +8,11 @@
  *   **ほかの子の星・順位は 返さない**（サーバが そうしている）。
  * kit は使わず（kit の版を上げなくて すむように）、kit の rpc と同じ形の fetch で呼ぶ（PORTAL の publishable キー）。
  * SQL を流す前は 404 などで ことわられる → 遊びは止めない・学級の合計は「まだ」と出す・星は 端末に のこして あとで送る。
+ *
+ * **通信の間かく（2026-12-10。portal/netPolicy.ts の NET・docs/PORTAL.md の表）**：
+ *   - 学級の合計（`catwars_expedition_class`）：読めたら 60秒は 読みなおさない（ホームに もどるたびに 読まない）・読んでいる最中は 1本に まとめる。
+ *     失敗したら 5秒 → 10秒 … 最大2分 あける（そのあいだに 開いても 通信しない。前に読めた合計を 見せたまま）。
+ *   - 星を送る（`catwars_expedition_put`）：失敗したら 同じく 5秒 → … 最大2分 あける。戦闘の おわり（force）も 失敗中は 5秒に 1回まで。
  */
 import { create } from 'zustand';
 import { PORTAL, isPortalConfigured } from './config';
@@ -17,6 +22,7 @@ import { useExpeditionStore } from '../store/useExpeditionStore';
 import { useCollectionStore } from '../store/useCollectionStore';
 import { EXPEDITION_GOAL_COINS, classGoal } from '../expedition/expedition';
 import { weekStartOf } from '../expedition/week';
+import { NET, createBackoff } from './netPolicy';
 
 export interface ClassWeek {
   weekStart: string;
@@ -61,6 +67,7 @@ export function __setExpeditionRpc(r: Rpc | null, student?: () => string | null)
   rpc = r ?? realRpc;
   configured = r ? () => true : () => isPortalConfigured;
   studentOf = student ?? (() => getStudent()?.studentId ?? null);
+  resetExpeditionNet();
 }
 
 /** サーバの形 → 画面の形 */
@@ -115,33 +122,64 @@ export function claimGoalRewards(d: ClassExpedition | null): number {
   return got;
 }
 
-/** 学級の合計を読む（名乗っているとき）。デモは 見本。おためし・体験版は 読まない（null） */
-export async function refreshClassExpedition(): Promise<void> {
+/** 学級の合計の 読みなおしの 間かく（読めたら 60秒・失敗は 5秒 → 最大2分） */
+const classRetry = createBackoff(NET.readRetryBase, NET.readRetryCap);
+let classReadAt = 0;
+let classReadFor: string | null = null;
+let classInflight: Promise<void> | null = null;
+/** 星を送る 失敗の 間かく */
+const putRetry = createBackoff(NET.readRetryBase, NET.readRetryCap);
+/** 名乗りが かわった・試験用：間かくを リセット */
+export function resetExpeditionNet(): void { classRetry.reset(); putRetry.reset(); classReadAt = 0; classReadFor = null; classInflight = null; }
+
+/**
+ * 学級の合計を読む（名乗っているとき）。デモは 見本。おためし・体験版は 読まない（null）。
+ * 60秒いないに 同じ子で 読めていれば 通信しない（force なら 読む。ただし 失敗中は 5秒に 1回まで）。
+ */
+export async function refreshClassExpedition(force = false): Promise<void> {
   if (isDemo()) { useClassExpedition.setState({ data: demoClassExpedition(), loading: false, error: null }); return; }
   const id = studentId();
   if (!id) { useClassExpedition.setState({ data: null, loading: false, error: null }); return; }
-  useClassExpedition.setState({ loading: true });
-  const r = await rpc<unknown>('catwars_expedition_class', { p_student_id: id });
-  if (r.ok === false) { useClassExpedition.setState({ loading: false, error: r.message }); return; }
-  const data = parseClassExpedition(r.data);
-  const got = claimGoalRewards(data);
-  useClassExpedition.setState((s) => ({ data, loading: false, error: data ? null : 'よみこめない', reward: s.reward + got }));
+  if (classInflight) return classInflight;
+  const t = Date.now();
+  const fresh = classReadFor === id && t - classReadAt < NET.expeditionFresh && useClassExpedition.getState().data !== null;
+  if (!force && (fresh || classRetry.waitMs() > 0)) return;
+  if (force && classRetry.waitMs(true) > 0) return;
+  const p = (async () => {
+    useClassExpedition.setState({ loading: true });
+    classRetry.tried();
+    const r = await rpc<unknown>('catwars_expedition_class', { p_student_id: id });
+    if (r.ok === false) { classRetry.fail(); useClassExpedition.setState({ loading: false, error: r.message }); return; }
+    classRetry.ok();
+    classReadAt = Date.now(); classReadFor = id;
+    const data = parseClassExpedition(r.data);
+    const got = claimGoalRewards(data);
+    useClassExpedition.setState((s) => ({ data, loading: false, error: data ? null : 'よみこめない', reward: s.reward + got }));
+  })().finally(() => { classInflight = null; });
+  classInflight = p;
+  return p;
 }
 
 let sending = false;
-/** まだ とどいていない星を送る（名乗っているときだけ）。とどいたら 学級の合計を 読みなおす */
-export async function flushExpedition(nowMs = Date.now()): Promise<boolean> {
+/**
+ * まだ とどいていない星を送る（名乗っているときだけ）。とどいたら 学級の合計を 読みなおす。
+ * 失敗したら 5秒 → … 最大2分 あける（force＝戦闘の おわり は 失敗中でも 5秒に 1回まで）。
+ */
+export async function flushExpedition(nowMs = Date.now(), force = false): Promise<boolean> {
   const st = useExpeditionStore.getState();
   st.dropStale(weekStartOf(nowMs));
   const p = useExpeditionStore.getState().pending;
   const id = studentId();
   if (!p || !id || isDemo() || sending) return false;
+  if (putRetry.waitMs(force) > 0) return false;
   sending = true;
   try {
+    putRetry.tried();
     const r = await rpc<{ week?: string; stars?: number }>('catwars_expedition_put', { p_student_id: id, p_stars: p.stars });
-    if (!r.ok) return false;
+    if (!r.ok) { putRetry.fail(); return false; }
+    putRetry.ok();
     useExpeditionStore.getState().markSent(p.weekStart, Number(r.data?.stars ?? p.stars));
-    void refreshClassExpedition();
+    void refreshClassExpedition(true);
     return true;
   } finally {
     sending = false;
@@ -168,6 +206,6 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') {
         } as T,
       };
     }, () => (o.trial ? null : named));
-    await refreshClassExpedition();
+    await refreshClassExpedition(true);
   };
 }
