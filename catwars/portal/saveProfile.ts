@@ -33,7 +33,7 @@ export interface KV {
 
 export const ACTIVE_KEY = 'catwars_active_profile';
 export const stashKey = (p: SaveProfile) => `catwars_profile_${p}`;
-/** 入れかえる中身：CAT-WARS の セーブの鍵 ぜんぶ（portal/saveKeys.ts）＋ サーバに送った時刻（CW-5b で使う） */
+/** 入れかえる中身：CAT-WARS の セーブの鍵 ぜんぶ（portal/saveKeys.ts）＋ サーバに送った時刻（CW-5b で使う）＋ くんれんじょうの 端末の記録（鍵が cw_train_ ではじまるもの。2026-12-10） */
 export const SAVED_AT_KEY = 'catwars_portal_saved_at';
 export const isProfileKey = (k: string) => SAVE_KEY_LIST.includes(k) || k === SAVED_AT_KEY || k.startsWith(TRAINING_KEY_PREFIX);
 

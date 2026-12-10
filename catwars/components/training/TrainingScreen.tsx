@@ -124,10 +124,11 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
     readFails.current = 0;
     const towns = usePortal.getState().status?.towns ?? {};
     // 町の数が ふえた分は「さっき ためた分」から のぞく（サーバが かぞえた 印）
+    const base = baseTownRef.current;   // 更新関数は あとで 動くので、ここで 取っておく（下で 上書きする）
     setPendingTownBy((p) => {
       const out: Record<string, number> = {};
       for (const [k, v] of Object.entries(p)) {
-        const left = v - Math.max(0, (towns[k] ?? 0) - (baseTownRef.current[k] ?? 0));
+        const left = v - Math.max(0, (towns[k] ?? 0) - (base[k] ?? 0));
         if (left > 0) out[k] = left;
       }
       return out;
