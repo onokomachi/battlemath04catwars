@@ -1,3 +1,4 @@
+import { useFirstVisitGuide } from '../../guide/useGuide';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useCollectionStore } from '../../store/useCollectionStore';
 import { useCampaignStore } from '../../store/useCampaignStore';
@@ -41,6 +42,7 @@ const Count: React.FC<{ icon: IconName; have: number; total: number; label: stri
 );
 
 export const CollectionScreen: React.FC<{ onBack: () => void; initialTab?: CollectionTab }> = ({ onBack, initialTab = 'dex' }) => {
+  useFirstVisitGuide('collect');
   const [tab, setTab] = useState<CollectionTab>(initialTab);
   const col = useCollectionStore();
   // 開いたときに いまの学習の記録で バッジ・ネコの図鑑を 決めなおす
@@ -54,7 +56,7 @@ export const CollectionScreen: React.FC<{ onBack: () => void; initialTab?: Colle
   return (
     <div className="cw-screen h-[100dvh] flex flex-col overflow-hidden" data-testid="collection-screen">
       <ScreenBackdrop name="collection" />
-      <TitleBar title="あつめる" onBack={onBack}
+      <TitleBar title="あつめる" onBack={onBack} help="collect"
         right={
           <div className="flex items-center gap-2 flex-wrap justify-end" data-testid="collection-progress">
             <Count icon="dex" have={dexHave} total={dexTotal} label="ずかん" />

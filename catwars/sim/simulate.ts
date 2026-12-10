@@ -381,23 +381,57 @@ function makeTroop(
   };
 }
 
-/** その地点に出撃・建設できるか（UI側の事前チェックにも使う） */
+/**
+ * ネコを出せる場所（2026-12-09 先生と決めた）：**自分のコアと、置いたキャンプのまわり 半径 DEPLOY_REACH マスだけ**。
+ * 自陣ゾーン（playerDeployZone）は外わくとして残す＝ゾーンの中で、かつ コア・キャンプの まわり。
+ * 「本陣から出す」ゲームにするため、自陣のどこからでも出せる形にはしない。
+ * 距離は ますの中心から 建物の中心まで（建物の大きさの半分を足す）。生きている コア・キャンプが 1つも無いとき
+ * （試験の部品だけの盤）は ゾーンだけで決める。
+ */
+export const DEPLOY_REACH = 5;
+
+/** 出す場所の目印になる建物（コア・キャンプ）の 位置と大きさ */
+export interface DeployAnchor { x: number; y: number; w: number; h: number }
+type Zone = { xMin: number; xMax: number; yMin: number; yMax: number };
+
+/**
+ * そのますに ネコを出せるか。**画面・対戦のおく画面・想定プレイヤー・sim が 同じ この関数を 使う**（2人の端末で 同じ結果になる）。
+ * zone が null のときは外わくなし。anchors が空のときは ゾーンだけ。
+ */
+export function inDeployReach(zone: Zone | null, anchors: readonly DeployAnchor[], x: number, y: number, reach = DEPLOY_REACH): boolean {
+  if (zone && !(x >= zone.xMin && x <= zone.xMax && y >= zone.yMin && y <= zone.yMax)) return false;
+  if (anchors.length === 0) return zone !== null;
+  return anchors.some(a => dist(x + 0.5, y + 0.5, a.x + a.w / 2, a.y + a.h / 2) <= reach + Math.max(a.w, a.h) / 2);
+}
+
+/** そのプレイヤーの コア・キャンプ（生きているもの）の 位置と大きさ */
+export function deployAnchors(state: SimState, player: PlayerId): DeployAnchor[] {
+  const team = TEAM_OF[player].building;
+  const out: DeployAnchor[] = [];
+  for (const b of state.entities) {
+    if (b.type !== 'BUILDING' || b.team !== team || b.hp <= 0) continue;
+    if (b.subType !== BuildingType.TOWN_HALL && b.subType !== BuildingType.ARMY_CAMP) continue;
+    const s = BUILDING_STATS[b.subType as BuildingType];
+    out.push({ x: b.x, y: b.y, w: s.width, h: s.height });
+  }
+  return out;
+}
+
+/** そのますに ネコを出せるか（UI側の事前チェックにも使う）。上の きまり */
 export function canDeployAt(
+  state: SimState, statics: SimStatics, player: PlayerId, x: number, y: number,
+): boolean {
+  return inDeployReach(statics.deployZones[player], deployAnchors(state, player), x, y);
+}
+
+/** その地点に 施設を 建てられるか（戦闘中の建設。今までどおり：自陣ゾーンのなか、または コア・キャンプの すぐそば 半径 2.5） */
+export function canBuildAt(
   state: SimState, statics: SimStatics, player: PlayerId, x: number, y: number,
 ): boolean {
   const zone = statics.deployZones[player];
   if (zone && x >= zone.xMin && x <= zone.xMax && y >= zone.yMin && y <= zone.yMax) return true;
-  // 自分の城・キャンプの周囲 半径2.5
   const R = 2.5;
-  const myBuildingTeam = TEAM_OF[player].building;
-  return state.entities.some(b => {
-    if (b.type !== 'BUILDING' || b.team !== myBuildingTeam || b.hp <= 0) return false;
-    if (b.subType !== BuildingType.TOWN_HALL && b.subType !== BuildingType.ARMY_CAMP) return false;
-    const s = BUILDING_STATS[b.subType as BuildingType];
-    const cx = b.x + s.width / 2;
-    const cy = b.y + s.height / 2;
-    return dist(x + 0.5, y + 0.5, cx, cy) <= R + Math.max(s.width, s.height) / 2;
-  });
+  return deployAnchors(state, player).some(a => dist(x + 0.5, y + 0.5, a.x + a.w / 2, a.y + a.h / 2) <= R + Math.max(a.w, a.h) / 2);
 }
 
 // ── コマンドの適用 ────────────────────────────────────────────────────
@@ -491,7 +525,7 @@ function applyCommand(
     case 'BUILD': {
       const cost = IN_BATTLE_BUILD_COSTS[cmd.building] ?? 999;
       if (Math.floor(p.energy) < cost) return;
-      if (!canDeployAt(state, statics, cmd.player, cmd.x, cmd.y)) return;
+      if (!canBuildAt(state, statics, cmd.player, cmd.x, cmd.y)) return;
       const stats = BUILDING_STATS[cmd.building];
       const occupied = state.entities.some(e => {
         if (e.type !== 'BUILDING' || e.hp <= 0) return false;
@@ -558,11 +592,97 @@ function applyCommand(
       return;
     }
 
+    case 'PENALTY_SPAWN': {
+      // 敵を出すのは プレイヤー側（P1）の「べつの もんだい」だけ
+      if (cmd.player !== 'P1') return;
+      spawnPenaltyEnemies(state, cfg, obstacles, statics, cmd.count, out);
+      return;
+    }
+
     case 'SURRENDER': {
       state.result = OPPONENT[cmd.player];
       return;
     }
   }
+}
+
+/**
+ * 敵の兵が出る ますを えらぶ（増援・ペナルティで 同じ きまり。乱数の使い方も 同じ＝前と同じ結果）：
+ * 増援の出る建物（兵舎・キャンプなど）があれば そのまわり、無ければ 敵の基地の 手前の列。
+ */
+function pickEnemySpawnCell(
+  rng: DetRNG, defenderBldgs: BattleEntity[], spawnBldgs: BattleEntity[], isBlocked: (x: number, y: number) => boolean,
+): { sx: number; sy: number; fromLabel: string } {
+  let sx: number, sy: number, fromLabel = '';
+  const src = spawnBldgs.length > 0 ? spawnBldgs[rng.int(spawnBldgs.length)] : null;
+  if (src) {
+    const st = BUILDING_STATS[src.subType as BuildingType];
+    fromLabel = st?.name ?? '';
+    const perimeter: Coordinates[] = [];
+    for (let dy = -1; dy <= (st?.height ?? 1); dy++) {
+      perimeter.push({ x: src.x - 1, y: src.y + dy });
+      perimeter.push({ x: src.x + (st?.width ?? 1), y: src.y + dy });
+    }
+    for (let dx = 0; dx < (st?.width ?? 1); dx++) {
+      perimeter.push({ x: src.x + dx, y: src.y - 1 });
+      perimeter.push({ x: src.x + dx, y: src.y + (st?.height ?? 1) });
+    }
+    const free = perimeter.filter(p => !isBlocked(p.x, p.y));
+    const pick = free.length > 0 ? free[rng.int(free.length)] : { x: src.x, y: src.y };
+    sx = pick.x; sy = pick.y;
+  } else {
+    sx = Math.min(GRID_W - 1, Math.max(...defenderBldgs.map(b => b.x)) + 1);
+    const ys: number[] = [];
+    for (let y = 0; y < GRID_H; y++) if (!isBlocked(sx, y)) ys.push(y);
+    sy = ys.length > 0 ? ys[rng.int(ys.length)] : Math.round(GRID_H / 2);
+  }
+  return { sx, sy, fromLabel };
+}
+
+/** 「べつの もんだい」で 出る兵の 数の上限（1回のコマンド） */
+export const PENALTY_MAX_SPAWN = 3;
+
+/** ペナルティの兵を出す（PvE だけ。敵の基地が のこっているとき）。出る場所・ゆらぎは sim の乱数 */
+function spawnPenaltyEnemies(
+  state: SimState, cfg: SimConfig, obstacles: Set<string>, statics: SimStatics, count: number, out: SimEvent[],
+): void {
+  if (cfg.mode !== 'PVE' || state.result) return;
+  const n = Math.max(0, Math.min(PENALTY_MAX_SPAWN, Math.floor(count)));
+  if (n === 0) return;
+  const d = cfg.difficulty;
+  const defenderBldgs = state.entities.filter(e => e.team === 'DEFENDER' && e.type === 'BUILDING' && e.hp > 0);
+  if (defenderBldgs.length === 0) return;
+  const spawnBldgs = defenderBldgs.filter(b => ENEMY_SPAWN_BUILDINGS.includes(b.subType as BuildingType));
+  const rng = new DetRNG(1); rng.setState(state.rngState);
+  const isBlocked = (x: number, y: number) =>
+    x < 0 || x >= GRID_W || y < 0 || y >= GRID_H ||
+    obstacles.has(`${x},${y}`) || statics.impassable.has(`${x},${y}`);
+  const s = ENEMY_UNIT_STATS.grunt;
+  const hp = Math.round(s.hp * d.enemyHpMult);
+  let label = '';
+  for (let i = 0; i < n; i++) {
+    const { sx, sy, fromLabel } = pickEnemySpawnCell(rng, defenderBldgs, spawnBldgs, isBlocked);
+    label = fromLabel;
+    state.entities.push({
+      id: `w${state.entityCounter++}`,
+      type: 'TROOP', subType: s.subType,
+      x: Math.max(0, Math.min(GRID_W - 1, sx + (rng.next() - 0.5) * 0.6)),
+      y: Math.max(0, Math.min(GRID_H - 1, sy + (rng.next() - 0.5) * 0.6)),
+      hp, maxHp: hp,
+      damage: Math.round(s.damage * d.enemyDamageMult),
+      team: 'DEFENDER',
+      kind: 'grunt',
+      noBounty: true,
+      attackRange: s.attackRange, attackSpeed: s.attackSpeed,
+      lastAttack: -999999, moveSpeed: s.moveSpeed,
+      targetPreference: 'ANY', path: [],
+    });
+  }
+  state.rngState = rng.getState();
+  out.push({
+    type: 'MESSAGE', durationMs: 2200,
+    text: label ? `⚠️ 敵の${label}から ${s.label}が ${n}たい 出てきた！` : `⚠️ ${s.label}が ${n}たい 出てきた！`,
+  });
 }
 
 // ── 敵AI（PvEのみ）────────────────────────────────────────────────────
@@ -608,30 +728,7 @@ function runEnemyAI(state: SimState, cfg: SimConfig, obstacles: Set<string>, sta
         x < 0 || x >= GRID_W || y < 0 || y >= GRID_H ||
         obstacles.has(`${x},${y}`) || statics.impassable.has(`${x},${y}`);
 
-      let sx: number, sy: number, fromLabel = '';
-      const src = spawnBldgs.length > 0 ? spawnBldgs[rng.int(spawnBldgs.length)] : null;
-
-      if (src) {
-        const st = BUILDING_STATS[src.subType as BuildingType];
-        fromLabel = st?.name ?? '';
-        const perimeter: Coordinates[] = [];
-        for (let dy = -1; dy <= (st?.height ?? 1); dy++) {
-          perimeter.push({ x: src.x - 1, y: src.y + dy });
-          perimeter.push({ x: src.x + (st?.width ?? 1), y: src.y + dy });
-        }
-        for (let dx = 0; dx < (st?.width ?? 1); dx++) {
-          perimeter.push({ x: src.x + dx, y: src.y - 1 });
-          perimeter.push({ x: src.x + dx, y: src.y + (st?.height ?? 1) });
-        }
-        const free = perimeter.filter(p => !isBlocked(p.x, p.y));
-        const pick = free.length > 0 ? free[rng.int(free.length)] : { x: src.x, y: src.y };
-        sx = pick.x; sy = pick.y;
-      } else {
-        sx = Math.min(GRID_W - 1, Math.max(...defenderBldgs.map(b => b.x)) + 1);
-        const ys: number[] = [];
-        for (let y = 0; y < GRID_H; y++) if (!isBlocked(sx, y)) ys.push(y);
-        sy = ys.length > 0 ? ys[rng.int(ys.length)] : Math.round(GRID_H / 2);
-      }
+      const { sx, sy, fromLabel } = pickEnemySpawnCell(rng, defenderBldgs, spawnBldgs, isBlocked);
 
       const s = ENEMY_UNIT_STATS[kind];
       const hp = Math.round(s.hp * d.enemyHpMult);
@@ -690,8 +787,11 @@ export function simulateTick(
       // 増援レートをいくら上げても勝率が100%から動かなかった（実測: レート89でも100%）。
       // 倒した相手の強さ（最大HP）に応じた報酬にして、
       // 「雑魚はほとんど稼げない／大物を倒すと大きい」形に直す。
-      state.players[OPPONENT[owner]].killBuffer +=
-        e.type === 'BUILDING' ? 30 : Math.max(1, Math.round(1 + e.maxHp / 30));
+      // 「べつの もんだい」のペナルティの兵は ⚡ に ならない（押すほど ⚡ が かせげる道を作らない）
+      if (!e.noBounty) {
+        state.players[OPPONENT[owner]].killBuffer +=
+          e.type === 'BUILDING' ? 30 : Math.max(1, Math.round(1 + e.maxHp / 30));
+      }
     }
     if (e.type === 'BUILDING') {
       out.push({ type: 'SFX', name: 'explosion' });

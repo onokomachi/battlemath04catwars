@@ -1,3 +1,4 @@
+import { useFirstVisitGuide } from '../../guide/useGuide';
 import React, { useEffect, useState } from 'react';
 import { CHARACTERS, getCharacterSprite, stageForLevel, xpToNext, levelMult, MAX_LEVEL, CharacterFamily } from '../../data/characters';
 import { useArmyStore } from '../../store/useArmyStore';
@@ -29,6 +30,7 @@ interface Props {
 const famTone = (accent: string): React.CSSProperties => ({ ['--tone' as string]: accent, ['--tone-bg' as string]: `color-mix(in srgb, ${accent} 16%, transparent)` });
 
 export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
+  useFirstVisitGuide('army');
   const { army } = useArmyStore();
   const perfect = useStudyStore(s => s.perfect);
   // サーバの かけら（名乗っているとき）が 読めたら かぞえなおす
@@ -41,7 +43,7 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="army-screen">
       <ScreenBackdrop name="home" />
-      <TitleBar title="ネコ部隊" onBack={onBack} right={<Chip><Icon name="cats" size={18} />{CHARACTERS.length}系統 / {CHARACTERS.length * 3}フォーム</Chip>} />
+      <TitleBar title="ネコ部隊" onBack={onBack} help="army" right={<Chip><Icon name="cats" size={18} />{CHARACTERS.length}系統 / {CHARACTERS.length * 3}フォーム</Chip>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-3 py-3 cw-enter">
         <div className="max-w-3xl mx-auto">
           {/* 新しく開いたスキル（1回だけ） */}

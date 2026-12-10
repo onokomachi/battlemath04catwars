@@ -27,10 +27,15 @@ export const SAVE_KEYS = {
    * 同じ中身なら 送らない（アプリを開くたび・取りこんだ直後に 送りなおさない）。ストアではない・サーバのセーブには入れない
    */
   sentHash: 'catwars_portal_sent_hash',
+  /**
+   * 案内役（サクにゃん）の チュートリアルを 見おわった 画面の 一覧（2026-12-09。guide/seen.ts）。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。
+   * 学級／おためし の入れかえには 入る（そのセーブの子が 見たかどうか）
+   */
+  guide: 'catwars-guide-seen-v1',
 } as const;
 
 /** ストアではない鍵（学級／おためし の入れかえには入るが、サーバに送るセーブ＝saveBundle には入れない） */
-export const NON_STORE_KEYS = ['outbox', 'sentHash'] as const;
+export const NON_STORE_KEYS = ['outbox', 'sentHash', 'guide'] as const;
 
 /** zustand の persist で しまっている ストアの id（saveBundle が まとめる） */
 export type SaveStoreId = Exclude<keyof typeof SAVE_KEYS, (typeof NON_STORE_KEYS)[number]>;

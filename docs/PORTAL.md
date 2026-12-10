@@ -105,6 +105,13 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 名乗っているとき：サーバの記録（kit の `sanmonShards`＝本番テスト8割の日・実力の階段の段。SANMON と同じ かけら）。`usePortal.ts` が `setServerShards` で わたす。
 - おためし・つないでいないビルド・まだ読めていない：端末の数え方（まちがえずに3回 解けた項目の割合）。
 
+## 出題の範囲（2026-12-09）：SOL・体験版の公開範囲と そろえる
+- 名乗っている子は **先生が SOL で 閉じた 単元アプリの 単元を 出さない**（サーバの `my_closed_apps`・kit の `fetchClosedApps`）。体験版（#trial）・おためしは **サーバの `trial_apps`（kit の `fetchTrialApps`）が 返す アプリの 単元だけ**。デモ・つないでいないビルドは 全部。**読めない（通信エラー）ときは 全部**（遊びを とめない）。
+- 単元とアプリの 対応は `learn/gradePack.ts` の `PACK_UNITS`（`appId`）。純粋な関数と 読みこみは `portal/scope.ts`（`openUnitKeys`・`narrowToScope`・`loadUnitScope`。試験は `npm run test:portal` の [19]）。
+- **出撃の はじめに 1回だけ 読む**：`usePortal.ts` の `beginScope()`（ホームの 出撃・遠征・なかまの基地・対戦を おしたとき）。結果は `usePortal` の `scope`（`RangeSelect` が 閉じた単元を 出さない）。関門は `ensureScope()`（10分いないは 読みなおさない）。問題ごとには 通信しない。
+- 開いている単元が **1つも 無い**と 関門が スタミナを 使う前に 止める（`kind: 'scope'`・「せんせいが たんげんを ひらくまで まってね」）。通ったときの 結果に `units`（範囲）。`CatWars.tsx` が えらんだ単元を しぼる（`narrowToScope`）。対戦の れんしゅうも 同じ。
+- 開発の 確かめ：`window.__cwPortalMock({ closedApps: [...] })`（名乗っている子）・`{ trial: true, trialApps: [...] }`（体験・おためし）。
+
 ## 週がわりの遠征（CW-6a・2026-11-17）
 仕様は `docs/REBUILD_SPEC.md` §5a。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-expedition.sql`（**まだ流していない**。試験用 `…dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-expedition.sql`）。
 - 置き場所：`catwars/expedition/`（`week.ts` 週の きまり・`rules.ts` ルール・`expedition.ts` 週 → 遠征・難易度）、`store/useExpeditionStore.ts`（自分の星。鍵 `SAVE_KEYS.expedition`＝`catwars-expedition-v1`・サーバのセーブに入る）、

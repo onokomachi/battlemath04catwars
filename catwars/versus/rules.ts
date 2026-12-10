@@ -25,7 +25,7 @@ import { SimRunner, type CommandProvider } from '../sim/runner';
 import { stateChecksum } from '../sim/checksum';
 import { DetRNG } from '../sim/rng';
 import { TICK_MS, type PlayerId, type SimCommand, type SimConfig, type SimState } from '../sim/types';
-import type { SimInit } from '../sim/simulate';
+import { inDeployReach, type DeployAnchor, type SimInit } from '../sim/simulate';
 
 // ── 数（scripts/versusTest.ts の BALANCE=1 で決めた）────────────────────────────
 export const VERSUS_ROUNDS = 3;
@@ -122,10 +122,33 @@ export function cardsHash(cards: CardKey[][]): string {
   return (h >>> 0).toString(36);
 }
 
-/** 解けたカードの しるし（ビット）→ ⚡ */
+/**
+ * 「べつの もんだい」（2026-12-09）：対戦では 敵を出せないので、**そのカードで もらえる ⚡ が 1回ごとに 20%へる**（3回まで数える＝いちばん少なくて 40%）。
+ * 2人とも 同じ きまり。入れかえた回数は しるし（mask）の 上の ビットに 入れて 「とけた」と いっしょに 送る＝2つの端末が 同じ ⚡ を 計算する。
+ * 入れかえても まちがいには ならず・学習の記録も 送らない（入れかえる前の問題は 答えていない）。
+ */
+export const SWAP_MAX = 3;
+export const SWAP_REWARD_STEP = 0.2;
+/** しるし：下の 3ビット＝といた カード・その上に カード1まいごとに 2ビット＝入れかえた回数（0〜3） */
+export const MASK_SWAP_SHIFT = CARDS_PER_ROUND;
+export const MASK_ALL = (1 << (CARDS_PER_ROUND * 3)) - 1;
+export const swapsOf = (mask: number, i: number): number => (mask >> (MASK_SWAP_SHIFT + i * 2)) & 3;
+/** カード i の 入れかえを 1回 ふやす（3回で 頭うち） */
+export function withSwap(mask: number, i: number): number {
+  const n = Math.min(SWAP_MAX, swapsOf(mask, i) + 1);
+  const cleared = mask & ~(3 << (MASK_SWAP_SHIFT + i * 2));
+  return cleared | (n << (MASK_SWAP_SHIFT + i * 2));
+}
+/** 入れかえた回数を 入れた ⚡（まちがえずに といたときの ぶん） */
+export function cardRewardAfterSwaps(difficulty: number, swaps: number, weight: (d: number) => number): number {
+  const n = Math.max(0, Math.min(SWAP_MAX, Math.floor(swaps)));
+  return Math.round(cardReward(difficulty, weight) * (1 - SWAP_REWARD_STEP * n));
+}
+
+/** 解けたカードの しるし（ビット）→ ⚡（入れかえた回数の ぶんは へる） */
 export function energyOfMask(hand: readonly CardKey[], mask: number, weight: (d: number) => number): number {
   let e = 0;
-  hand.forEach((c, i) => { if ((mask >> i) & 1) e += cardReward(c.difficulty, weight); });
+  hand.forEach((c, i) => { if ((mask >> i) & 1) e += cardRewardAfterSwaps(c.difficulty, swapsOf(mask, i), weight); });
   return e;
 }
 
@@ -139,7 +162,14 @@ export const CORE_POS = { x: 1, y: 7 } as const;
 const CORE_W = BUILDING_STATS[BuildingType.TOWN_HALL].width;
 const CORE_H = BUILDING_STATS[BuildingType.TOWN_HALL].height;
 
-/** 自分の側（左がわ）の 座標で 数えた「おける ますめ」 */
+/** 自分の側（左がわ）の コアの 目印（出せる場所の もと） */
+export const CORE_ANCHOR: DeployAnchor = { x: CORE_POS.x, y: CORE_POS.y, w: CORE_W, h: CORE_H };
+
+/**
+ * 自分の側（左がわ）の 座標で 数えた「おける ますめ」。
+ * **コアの まわり 半径 DEPLOY_REACH マスだけ**（2026-12-09）。自陣ゾーンは 外わく。sim の 出せる場所の きまりと 同じ関数
+ * （sim/simulate.ts の inDeployReach）なので、2人の端末で 同じ結果に なり、おいた ネコは かならず sim に 出る。対戦の 戦場には キャンプが 無いので コアだけ。
+ */
 export function placeableCells(map: BattleMap): { x: number; y: number }[] {
   const z = map.playerDeployZone;
   const blocked = new Set<string>();
@@ -147,7 +177,7 @@ export function placeableCells(map: BattleMap): { x: number; y: number }[] {
   for (let dy = 0; dy < CORE_H; dy++) for (let dx = 0; dx < CORE_W; dx++) blocked.add(`${CORE_POS.x + dx},${CORE_POS.y + dy}`);
   const out: { x: number; y: number }[] = [];
   for (let x = z.xMin; x <= z.xMax; x++) for (let y = Math.max(0, z.yMin); y <= Math.min(GRID_H - 1, z.yMax); y++) {
-    if (!blocked.has(`${x},${y}`)) out.push({ x, y });
+    if (!blocked.has(`${x},${y}`) && inDeployReach(z, [CORE_ANCHOR], x, y)) out.push({ x, y });
   }
   return out;
 }

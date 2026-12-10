@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#1e1b4b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<title>サクにゃん（hmm）</title>
+<path d="M28 128 Q28 100 64 100 Q100 100 100 128 Z" fill="#60a5fa"/>
+<path d="M92 104 Q100 110 100 128 H86 Q92 118 92 104 Z" fill="#2563eb" stroke="none"/>
+<path d="M54 100 L64 112 L74 100 Z" fill="#fff" stroke-width="4"/>
+<circle cx="64" cy="118" r="3" fill="#fde047" stroke-width="2.5"/>
+<path d="M27 58 L28 22 L55 41 Z" fill="#fff"/><path d="M101 58 L100 22 L73 41 Z" fill="#fff"/>
+<path d="M34 50 L34.5 31 L48 41 Z" fill="#f9a8d4" stroke="none"/><path d="M94 50 L93.5 31 L80 41 Z" fill="#f9a8d4" stroke="none"/>
+<ellipse cx="64" cy="71" rx="41" ry="33" fill="#fff"/>
+<clipPath id="h"><ellipse cx="64" cy="71" rx="41" ry="33"/></clipPath>
+<ellipse cx="64" cy="71" rx="41" ry="33" fill="#cbd5e1" stroke="none"/><ellipse cx="59" cy="64" rx="41" ry="33" fill="#fff" stroke="none" clip-path="url(#h)"/>
+<ellipse cx="64" cy="71" rx="41" ry="33"/>
+<path d="M36 49 C36 22 92 22 92 49 Z" fill="#60a5fa"/>
+<path d="M36 49 C36 32 52 25 64 25 C52 30 44 38 44 49 Z" fill="#93c5fd" stroke="none"/>
+<rect x="31" y="46" width="66" height="9" rx="4.5" fill="#2563eb"/>
+<path d="M64 29 l2.6 5.2 5.8 .8 -4.2 4.1 1 5.7 -5.2 -2.8 -5.2 2.8 1 -5.7 -4.2 -4.1 5.8 -.8 Z" fill="#fde047" stroke-width="2.5"/>
+<circle cx="50" cy="72" r="6.5" fill="#1e1b4b" stroke="none"/><circle cx="78" cy="72" r="6.5" fill="#1e1b4b" stroke="none"/><circle cx="52" cy="70" r="2.2" fill="#fff" stroke="none"/><circle cx="80" cy="70" r="2.2" fill="#fff" stroke="none"/><path d="M42 62 L57 66" fill="none" stroke-width="3.5"/><path d="M71 64 L86 57" fill="none" stroke-width="3.5"/>
+<ellipse cx="38" cy="82" rx="6.5" ry="4.2" fill="#f9a8d4" stroke="none"/><ellipse cx="90" cy="82" rx="6.5" ry="4.2" fill="#f9a8d4" stroke="none"/>
+<path d="M61 78 h6 l-3 4 z" fill="#f9a8d4" stroke-width="2.5"/>
+<path d="M54 85 Q59 80 64 85 Q69 90 74 85" fill="none" stroke-width="3"/>
+<path d="M102 60 Q108 69 102 75 Q96 69 102 60 Z" fill="#67e8f9" stroke-width="3"/>
+</svg>

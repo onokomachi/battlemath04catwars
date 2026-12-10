@@ -29,7 +29,8 @@ import { useCollectionStore } from '../store/useCollectionStore';
 import { refreshCollection } from '../collection/record';
 import { CAPSULE_RULES } from '../collection/stickers';
 import { sfx } from '../utils/audioEngine';
-import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle } from '../portal/usePortal';
+import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope } from '../portal/usePortal';
+import { narrowToScope } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
 import { isTrial } from 'learning-app-kit/sync';
@@ -155,6 +156,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     try {
       const r = await startSortie(formation);
       if (r.ok === false) { setSortieMsg(r.message); return; }
+      // 出題の範囲：先生が SOL で閉じた単元・体験版に出していない単元は 出さない（関門が 読んだ範囲）
+      setQuizSubtopics((cur) => narrowToScope(cur, r.units));
       if (friendPick) {
         // なかまの 基地は 章の記録（連敗＝サポートモード）にも 遠征にも 数えない
         setFriendPerfect(0);
@@ -278,6 +281,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onBack={() => { setExpeditionWeek(null); setView('home'); }}
         onStart={() => {
           if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          void beginScope();
           setSortieMsg(null); resetBattleSession(); setFriendPick(null); setExpeditionWeek(expedition.week); setView('range');
         }} />
     );
@@ -289,6 +293,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onBack={() => { setFriendPick(null); setView('home'); }}
         onPick={(t, day) => {
           if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          void beginScope();
           setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick({ t, day }); setView('range');
         }} />
     );
@@ -498,6 +503,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
             // 閉じていても 押せる形のまま。押すと わけを出す（SANMON と同じ）
             if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
             if (!trialOpen('sortie')) return;
+            void beginScope();
             setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setView('range');
           }}>
           <Icon name="sortie" size={64} />
@@ -534,7 +540,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
             <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />
           )}
           {trialOpen('sortie') && (
-            <VersusCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('versus'); }} />
+            <VersusCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('versus'); }} />
           )}
         </div>
         {trialOpen('sortie') && <ExpeditionRewardNote />}

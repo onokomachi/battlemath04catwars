@@ -164,3 +164,11 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 - 白消しは「**ふちから つながっている 白**」だけ（キャラの 中の 白・目・ハイライトは のこる）。入力に もともと 透明が あれば そのまま。消えた わりあいが 2% 未満 / 85% 超 のときは 注意を 出す（`--tol` で ずれの 大きさを 変える。既定 28）。
 - **同じ名前で 上書きしない**（端末に 古い絵が 1年 のこることが ある）。`--as` で 新しい 名前で 足して、`ScreenBackdrop.tsx`（背景）・`HomeEmblem`（`CatWars.tsx`）・`CollectionScreen.tsx`（カプセル）の 名前を 書きかえる。
 - 背景は 下に むかって 暗く 重ねる（字が 読める）ので、明るい 絵でも 読める。置いたら `npm run build` と 画面を 見て 確かめる（絵が 無い 状態でも 崩れない）。
+
+## 8. 案内役「サクにゃん」（2026-12-09）
+
+チュートリアルの 案内役。部品は `catwars/guide/`（`GuideTour`＝アプリの いちばん上に 1つ・`GuideHelp`＝上の帯の「？」ボタン・`GuideFaceImg`＝顔）。中身は `guide/guides.ts`（`docs/REBUILD_SPEC.md` §7a）。
+- 画面の 上の帯は `<TitleBar help="base" />` のように **`help`** に 画面の id を わたす（「？」が 右はしに 出る。44×44px）。その画面に はじめて来たとき 自動で 出すには `useFirstVisitGuide('base')`。
+- 光る枠で 示したい 部品には `data-guide="名前"` を つける（`guides.ts` の `target`）。枠は `.cw-guide-ring`（行動の色の 線＋まわりを うす暗く。点滅しない）。会話の パネルは `Panel strong`・ボタンは `Button` sm（44px）・字は 16px（本文）／14px。
+- 絵の 差しこみ口は `public/assets/guide/sakunyan-<顔>.png`（あれば先）→ `.svg`。**同じ名前で 上書きしない**。
+- 戦場の「出せる場所」：`.cw-reach`（うすい行動の色）。ネコを えらぶと `.is-armed`（すこし 濃く・枠線）。

@@ -6,7 +6,7 @@ import { TerrainLayer } from './TerrainLayer';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
 import { SimRunner, LocalCommandProvider } from '../../sim/runner';
-import { canDeployAt, isBlockedCell, SimInit } from '../../sim/simulate';
+import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, SimInit } from '../../sim/simulate';
 import { buildSimConfig } from '../../sim/setup';
 import { stateChecksum } from '../../sim/checksum';
 import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS } from '../../sim/types';
@@ -14,6 +14,8 @@ import type { LockstepSession, LockstepStatus } from '../../net/lockstep';
 import { ProblemCards, starsFor } from './ProblemCards';
 import { QUIZ_BASE_REWARD, cardLimitFor } from '../../data/campaign';
 import { familySkillIds } from '../../learn/shards';
+import { swapEnemyCount } from '../../learn/swap';
+import { useGuideStore, useFirstVisitGuide } from '../../guide/useGuide';
 import { NewSkillNotice } from '../army/SkillParts';
 import { grantStudyReward } from '../../bridge';
 import { useCollectionStore } from '../../store/useCollectionStore';
@@ -405,6 +407,22 @@ export const BattleScene: React.FC<Props> = ({
   const battleResult: 'WIN' | 'LOSE' | null =
     simState.result === null ? null : simState.result === localPlayer ? 'WIN' : 'LOSE';
   const battleStarted = simState.started;
+  // 案内役（サクにゃん）：はじめての戦闘で ブリーフィングが 閉じたあと 戦い方を 説明する。出ているあいだは 戦闘を とめる
+  const guideOpen = useGuideStore((g) => g.active !== null);
+  useFirstVisitGuide('sortie', !isPvp && !briefingOpen && !battleResult);
+  // ネコを出せる場所（コア・キャンプの まわり）：うすく 見せる。sim の canDeployAt と 同じ inDeployReach
+  const reachZone = runner.statics.deployZones[localPlayer];
+  const reachAnchors = deployAnchors(simState, localPlayer);
+  const reachKey = reachAnchors.map(a => `${a.x},${a.y}`).join('|');
+  const reachCells = useMemo(() => {
+    const out: { x: number; y: number }[] = [];
+    if (!reachZone) return out;
+    for (let x = reachZone.xMin; x <= reachZone.xMax; x++) for (let y = reachZone.yMin; y <= reachZone.yMax; y++) {
+      if (inDeployReach(reachZone, reachAnchors, x, y)) out.push({ x, y });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reachKey, reachZone]);
   const spellCounts = me.spells;
   const tempRank = me.tempRank;
 
@@ -525,7 +543,7 @@ export const BattleScene: React.FC<Props> = ({
   const pausedRef = useRef(false);
   // PvPでは自分だけ止めるわけにいかない（相手を待たせてしまう）ので、
   // ブリーフィング中でもシミュレーションは進める
-  pausedRef.current = isPvp ? false : (battlePaused || briefingOpen);
+  pausedRef.current = isPvp ? false : (battlePaused || briefingOpen || guideOpen);
   const rafRef = useRef<number | undefined>(undefined);
   const lastRealRef = useRef(0);
 
@@ -685,7 +703,7 @@ export const BattleScene: React.FC<Props> = ({
     if (!selectedTroopId) return;
     if (isBlockedCell(r.state, r.statics, x, y)) return;
     if (!canDeployAt(r.state, r.statics, localPlayer, x, y)) {
-      showMessage('ここには 出せないよ！ コアや キャンプの ちかくから 出そう', 1800);
+      showMessage('ここには 出せないよ！ コアや キャンプの まわりの 水色の ところから 出そう', 2200);
       return;
     }
     const line = r.cfg.unitStats[localPlayer][selectedTroopId];
@@ -865,6 +883,7 @@ export const BattleScene: React.FC<Props> = ({
          subtitle={chapter.title}
          className="!z-50"
          data-testid="battle-topbar"
+         help={isPvp ? undefined : 'sortie'}
          right={<>
            {tier !== 'normal' && <Chip tone={tier === 'hard' ? 'rare' : 'danger'}>{TIER_INFO[tier].label}</Chip>}
            {expedition && (
@@ -879,7 +898,7 @@ export const BattleScene: React.FC<Props> = ({
            )}
            {assistLevel > 0 && <Chip tone="growth">{ASSIST_LEVELS[assistLevel].label}</Chip>}
            {selectedSpell && <Chip tone="action">まほうを おく 場所を タップ</Chip>}
-           <StatPill icon="energy" value={Math.floor(gold)} label="エナジー" data-testid="energy" />
+           <span data-guide="energy"><StatPill icon="energy" value={Math.floor(gold)} label="エナジー" data-testid="energy" /></span>
            <Button variant="secondary" size="sm" onClick={() => onEndBattle(false, { gold: 0 })}>
              たいきゃく する
            </Button>
@@ -903,6 +922,7 @@ export const BattleScene: React.FC<Props> = ({
            shieldLayers={shieldLayers}
            onShieldBreak={() => { shieldsBrokenRef.current += 1; issue({ type: 'BREAK_SHIELD', player: localPlayer }); }}
            cardLimit={isPvp ? null : cardLimitFor(chapter, tier, assistLevel)}
+           onSwap={isPvp ? undefined : (nth) => issue({ type: 'PENALTY_SPAWN', player: localPlayer, count: swapEnemyCount(nth) })}
          />
        )}
 
@@ -955,6 +975,7 @@ export const BattleScene: React.FC<Props> = ({
        {/* Battle Stage */}
        <div
          className="flex-1 relative overflow-hidden flex items-center justify-center"
+         data-guide="field"
          style={{
            backgroundImage: 'radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.6) 0, transparent 100%), radial-gradient(1px 1px at 70% 60%, rgba(255,255,255,0.5) 0, transparent 100%), radial-gradient(1px 1px at 40% 80%, rgba(34,211,238,0.5) 0, transparent 100%), radial-gradient(1.5px 1.5px at 85% 20%, rgba(168,85,247,0.5) 0, transparent 100%)',
            backgroundColor: 'var(--cw-bg-1)',
@@ -975,6 +996,13 @@ export const BattleScene: React.FC<Props> = ({
           >
             {/* Terrain Layer */}
             {battleMap && <TerrainLayer terrain={battleMap.terrain} />}
+
+            {/* ネコを出せる場所（コア・キャンプの まわり）。うすい水色。ネコを えらんでいるときは すこし 濃く */}
+            {!battleResult && reachCells.map(c => (
+              <div key={`reach-${c.x}-${c.y}`} aria-hidden data-testid="reach-cell"
+                className={`absolute w-10 h-10 pointer-events-none cw-tone-action cw-reach ${selectedTroopId ? 'is-armed' : ''}`}
+                style={{ left: c.x * 40, top: c.y * 40, zIndex: 1 }} />
+            ))}
 
             {/* Clickable Grid Layer */}
             {cells.map(cell => (
@@ -1489,7 +1517,7 @@ export const BattleScene: React.FC<Props> = ({
             {!battleStarted && (
                <div className="absolute inset-0 pointer-events-none flex items-center justify-center iso-item" style={{ border: '3px dashed rgba(110,231,183,0.45)' }}>
                   <span className="cw-panel cw-panel-strong text-cw-16 font-bold py-3 px-6 rounded-cw-pill " style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
-                     自分の じんち（すなの ところ）を タップして、ネコや まほうを 出そう
+                     ネコは 水色の ところ（コアと キャンプの まわり）を タップして 出そう
                   </span>
                </div>
             )}
@@ -1613,7 +1641,7 @@ export const BattleScene: React.FC<Props> = ({
 
        {/* 下の操作の列：まほう・たてる（上の段）／出撃するネコ（下の段）。的は 48px いじょう */}
        {/* iPad 横向きでは画面の高さが限られるため、2段にまとめている */}
-       <div ref={hotbarRef} className="px-3 py-2 z-50 relative flex flex-col gap-2 flex-shrink-0" data-testid="battle-hotbar"
+       <div ref={hotbarRef} className="px-3 py-2 z-50 relative flex flex-col gap-2 flex-shrink-0" data-testid="battle-hotbar" data-guide="hotbar"
          style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong), inset 0 2px 0 var(--cw-top-light)' }}>
          {/* 上の段：魔法（えらぶ・ふやす） */}
          <div className="flex gap-2 items-center justify-center flex-wrap">

@@ -3,6 +3,7 @@ import { AppRoundHost } from '../../learn/AppRoundHost';
 import { loadPack, rewardWeight, PACK_UNITS, type PackRound, type RoundRegistry } from '../../learn/gradePack';
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
+import { swapEnemyCount } from '../../learn/swap';
 import { Button, Chip, Icon, Panel } from '../ui';
 import type { Tone } from '../ui';
 
@@ -21,6 +22,8 @@ import type { Tone } from '../ui';
  * - げきむず だけ、1戦で引ける カードの まいすうに上限がある（cardLimit。2026-11-15 CW-4b）。答えを出した カードを1まい と数える
  *  （「やめて もどる」で答えずに閉じたものは数えない。シールドの カードは数えない）。まちがえずに解くほど ⚡ が多く入る＝正確さへの ごほうび。
  *   使いきると 手札は出なくなり、のこりの ⚡ と 盤上のネコで たたかう
+ * - **「べつの もんだい」**（2026-12-09。learn/swap.ts）：ひらいた 問題が 解けないとき、答えを出す前なら 何度でも べつの 問題に 入れかえられる。
+ *   まちがいには 数えない・記録も 送らない。ペナルティは 敵が すこし 出ること（1回め 1たい・2回めから 2たい）。出すのは 戦闘の sim（onSwap）
  */
 interface Props {
   /** 出撃前にえらんだ単元の鍵 */
@@ -40,6 +43,8 @@ interface Props {
   onShieldBreak?: () => void;
   /** 1戦で引ける カードの まいすう（げきむず だけ。null・無しは 上限なし） */
   cardLimit?: number | null;
+  /** 「べつの もんだい」を おした（その戦闘で nth回め）。敵を 出すのは 受けとった側（sim の PENALTY_SPAWN）。無ければ ボタンを 出さない */
+  onSwap?: (nth: number) => void;
 }
 
 /** 手札の中で シールドのカードを指す番号 */
@@ -58,7 +63,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
 export const ProblemCards: React.FC<Props> = ({
-  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null,
+  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap,
 }) => {
   /** 答えを出した カードの数（シールドの カードは数えない） */
   const [usedCards, setUsedCards] = useState(0);
@@ -111,6 +116,9 @@ export const ProblemCards: React.FC<Props> = ({
   const [gained, setGained] = useState(0);
   /** 同じカードを開きなおしても 同じ問題にならないよう、開くたびに変える */
   const [serial, setSerial] = useState(0);
+  /** この戦闘で「べつの もんだい」を おした回数・いま ひらいている問題を 入れかえた直後の ひとこと */
+  const [swapsUsed, setSwapsUsed] = useState(0);
+  const [swapNote, setSwapNote] = useState<number | null>(null);
 
   const isShield = openIdx === SHIELD_IDX;
   const item = openIdx === null ? null : isShield ? shieldCard : hand[openIdx];
@@ -119,8 +127,24 @@ export const ProblemCards: React.FC<Props> = ({
   const open = (i: number) => {
     if (i === SHIELD_IDX ? !shieldCard : !hand[i]) return;
     sfx.tap?.();
-    setResult(null); setSolved(false); setGained(0); setSerial((n) => n + 1);
+    setResult(null); setSolved(false); setGained(0); setSerial((n) => n + 1); setSwapNote(null);
     setOpenIdx(i); onOpenChange(true);
+  };
+
+  /** 「べつの もんだい」：答えを出す前なら、同じ 手札の 場所の 問題を べつの 問題に 入れかえる（まちがいに 数えない・記録しない）。敵が すこし 出る */
+  const swap = () => {
+    if (openIdx === null || result !== null || !onSwap || !item) return;
+    const nth = swapsUsed + 1;
+    setSwapsUsed(nth);
+    onSwap(nth);
+    sfx.tap?.();
+    if (openIdx === SHIELD_IDX) setShieldCard(drawReview(shieldCard));
+    else {
+      const i = openIdx;
+      setHand((h) => { const next = h.slice(); next[i] = draw(BANDS[i].band, h.filter((x): x is PackRound => !!x)); return next; });
+    }
+    setSwapNote(swapEnemyCount(nth));
+    setSerial((n) => n + 1);
   };
 
   const onFirstResult = useCallback((perfect: boolean) => {
@@ -156,7 +180,7 @@ export const ProblemCards: React.FC<Props> = ({
   return (
     <>
       {/* 手札（下の操作の列の すぐ上に 横ならび）。エナジーが足りないときは 光る */}
-      <div className="absolute z-[60] flex flex-col gap-1.5 pointer-events-none" data-testid="hand"
+      <div className="absolute z-[60] flex flex-col gap-1.5 pointer-events-none" data-testid="hand" data-guide="cards"
         style={{ left: 10, right: 72, bottom: 'calc(var(--cw-hotbar-h, 150px) + 10px)' }}>
         <div className="flex items-stretch gap-1.5 flex-wrap pointer-events-auto">
           <span className="cw-chip self-center" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
@@ -218,12 +242,23 @@ export const ProblemCards: React.FC<Props> = ({
               {item.label}　+{Math.round(rewardOf(item) * comboMultiplier(comboRef.current + (result === 'perfect' ? 0 : 1)))}<Icon name="energy" size={14} />
             </Chip>
             {combo >= 2 && <Chip tone="reward"><Icon name="streak" size={16} />{combo}れんぞく</Chip>}
-            <Button variant="secondary" size="sm" className="ml-auto" onClick={close}>
+            {onSwap && result === null && (
+              <Button variant="secondary" size="sm" className="ml-auto" onClick={swap} data-testid="swap" data-guide="swap">
+                <Icon name="chevron" size={18} />べつの もんだい
+                <Chip tone="danger" className="!min-h-0 !py-0.5">てき +{swapEnemyCount(swapsUsed + 1)}</Chip>
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" className={onSwap && result === null ? '' : 'ml-auto'} onClick={close}>
               {result === null ? 'やめて もどる' : '戦場へもどる'}<Icon name="back" size={18} className="rotate-180" />
             </Button>
           </div>
           <div className="flex-1 overflow-y-auto cw-scroll p-3 flex flex-col items-center">
             <div className="w-full max-w-2xl">
+              {swapNote !== null && result === null && (
+                <Panel strong pad={false} className="text-center mb-2 rounded-cw-md py-2 px-3 text-cw-14 font-bold" role="status" data-testid="swap-note" style={{ color: 'var(--cw-fg)' }}>
+                  べつの もんだいに かえたよ（まちがいには ならないよ）。てきが {swapNote}たい でたよ！
+                </Panel>
+              )}
               {result === 'perfect' && (
                 <Panel strong pad={false} className="cw-reward-pop text-center mb-2 rounded-cw-md py-2 px-3 font-black text-cw-16" role="status"
                   style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>

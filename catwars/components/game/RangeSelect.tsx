@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { PACK_UNITS } from '../../learn/gradePack';
-import { Button, Icon, ScreenBackdrop, TitleBar } from '../ui';
+import { usePortal } from '../../portal/usePortal';
+import { NO_UNITS_MESSAGE } from '../../portal/scope';
+import { Button, Icon, Notice, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
-  lockedUnits?: Set<string>;
   onBack: () => void;
   /** えらんだ単元の鍵 */
   onConfirm: (unitKeys: string[]) => void;
@@ -14,15 +15,18 @@ interface Props {
 /**
  * 出撃前の「出題範囲」選択（スピードモードと同じ発想）。
  * ここで選んだ単元の問題が、戦闘中にランダム出題され、正解すると ⚡エナジー を稼げる。
- * 既定は解放ずみ全単元。単元(ワールド)単位でオン/オフを切り替える簡潔なUI。
+ * 既定は開いている全単元。単元(ワールド)単位でオン/オフを切り替える簡潔なUI。
+ * **先生が SOL で 閉じている単元・体験版に 出していない単元は 出さない**（2026-12-09。portal/scope.ts。
+ * 範囲は 出撃の はじめに 1回だけ 読む。まだ読めていない・読めなかったときは 全部の単元）。
  */
-export const RangeSelect: React.FC<Props> = ({ lockedUnits, onBack, onConfirm, nextLabel }) => {
+export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) => {
+  const scope = usePortal((s) => s.scope);
   // 単元アプリのある単元（SOL の単元アプリと同じ問題を出す）。閉じている単元は出さない
   const openCategories = useMemo(
-    () => PACK_UNITS.filter(c => !lockedUnits?.has(c.key)),
-    [lockedUnits],
+    () => PACK_UNITS.filter(c => !scope || scope.includes(c.key)),
+    [scope],
   );
-  const [selected, setSelected] = useState<Set<string>>(new Set(openCategories.map(c => c.key)));
+  const [selected, setSelected] = useState<Set<string>>(new Set(PACK_UNITS.map(c => c.key)));
 
   const toggle = (key: string) =>
     setSelected(prev => {
@@ -32,9 +36,10 @@ export const RangeSelect: React.FC<Props> = ({ lockedUnits, onBack, onConfirm, n
       return next;
     });
 
-  const allOn = selected.size === openCategories.length;
-  /** えらんだ単元の鍵（gradePack の PackUnit.key） */
+  const allOn = openCategories.every(c => selected.has(c.key));
+  /** えらんだ単元の鍵（gradePack の PackUnit.key）。あとから 閉じた単元は 入らない */
   const chosenSubtopics = openCategories.filter(c => selected.has(c.key)).map(c => c.key);
+  const noneOpen = openCategories.length === 0;
 
   return (
     <div className="cw-screen h-[100dvh] flex flex-col overflow-hidden" data-testid="range-screen">
@@ -42,6 +47,7 @@ export const RangeSelect: React.FC<Props> = ({ lockedUnits, onBack, onConfirm, n
       <TitleBar title="出題範囲をえらぶ" onBack={onBack}
         right={
           <Button variant="secondary" size="sm"
+            disabled={noneOpen}
             onClick={() => setSelected(allOn ? new Set([openCategories[0].key]) : new Set(openCategories.map(c => c.key)))}>
             {allOn ? 'ぜんぶ外す' : 'ぜんぶ選ぶ'}
           </Button>
@@ -53,7 +59,8 @@ export const RangeSelect: React.FC<Props> = ({ lockedUnits, onBack, onConfirm, n
             えらんだ単元の問題（SOL のアプリと同じ問題）が、<b style={{ color: 'var(--cw-reward)' }}>戦闘中にランダム出題</b>されます。
             正解すると <b style={{ color: 'var(--cw-reward)' }}>⚡エナジー</b> が手に入り、ネコをどんどん出撃させられる！
           </p>
-          <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-2.5">
+          {noneOpen && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-none">{NO_UNITS_MESSAGE}</span></Notice>}
+          <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-2.5" data-guide="range-units">
             {openCategories.map(c => {
               const on = selected.has(c.key);
               return (

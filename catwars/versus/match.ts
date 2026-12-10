@@ -16,12 +16,13 @@
 import { rewardWeight } from '../learn/gradePack';
 import {
   VERSUS_ROUNDS, PING_MS, DROP_MS, SOLVE_CAP_MS, PLACE_MS, SUM_WAIT_MS, CARDS_PER_ROUND,
-  normalizeFormation, dealCards, cardsHash, energyOfMask, sanitizePlacement, encodePlacement, versusMap,
+  normalizeFormation, dealCards, cardsHash, energyOfMask, MASK_ALL, withSwap, sanitizePlacement, encodePlacement, versusMap,
   buildHalf, damageDealt, roundScore, outcomeOf, permille,
   type CardKey, type Placement, type Side, type HalfSetup, type HalfSummary, type Outcome,
 } from './rules';
 
-export const PROTOCOL_V = 1;
+/** 2＝しるし（sv の m）に「べつの もんだい」の回数も 入る（2026-12-09）。古い ページとは つながらない */
+export const PROTOCOL_V = 2;
 
 export type Msg =
   | { t: 'pg' }
@@ -58,7 +59,6 @@ export interface MatchOpts {
   timing?: Partial<{ ping: number; drop: number; solveCap: number; placeCap: number; sumWait: number }>;
 }
 
-const MASK_ALL = (1 << CARDS_PER_ROUND) - 1;
 const isInt = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
 
 export class VersusMatch {
@@ -150,6 +150,14 @@ export class VersusMatch {
   markSolved(i: number): void {
     if (this.phase !== 'solve' || !isInt(i, 0, CARDS_PER_ROUND - 1)) return;
     this.localMask[this.round] = (this.localMask[this.round] ?? 0) | (1 << i);
+    this.emit();
+  }
+  /** カード i を「べつの もんだい」に 入れかえた（その カードの ⚡ が 20%へる。3回まで。といたカードは 入れかえられない） */
+  markSwapped(i: number): void {
+    if (this.phase !== 'solve' || this.localSolved[this.round] || !isInt(i, 0, CARDS_PER_ROUND - 1)) return;
+    const cur = this.localMask[this.round] ?? 0;
+    if ((cur >> i) & 1) return;
+    this.localMask[this.round] = withSwap(cur, i);
     this.emit();
   }
   /** 「とけた」を 送る（先に とけても 得は しない。おくは 2人そろってから） */

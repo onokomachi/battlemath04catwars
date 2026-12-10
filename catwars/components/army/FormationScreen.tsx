@@ -15,6 +15,7 @@ import { familySkillIds } from '../../learn/shards';
 import { skillsForFamily } from '../../data/skills';
 import { loadPack, packLoaded } from '../../learn/gradePack';
 import { BuildingType } from '../../types';
+import { useFirstVisitGuide } from '../../guide/useGuide';
 import { Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar } from '../ui';
 
 interface Props {
@@ -44,6 +45,7 @@ export function formationWarnings(formation: string[], pool: EnemyUnitKind[]): s
  * その章・その段に出てくる敵と たおし方を 同じ画面に出し、「この敵には この系統」が見て分かるようにする。
  */
 export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProceed, difficulty }) => {
+  useFirstVisitGuide('formation');
   const army = useArmyStore(s => s.army);
   const saved = useArmyStore(s => s.formation);
   const setFormation = useArmyStore(s => s.setFormation);
@@ -88,7 +90,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
   return (
     <div className="cw-screen h-[100dvh] flex flex-col overflow-hidden" data-testid="formation-screen">
       <ScreenBackdrop name="stage" />
-      <TitleBar title="出撃メンバー" onBack={onBack}
+      <TitleBar title="出撃メンバー" onBack={onBack} help="formation"
         subtitle={<>第{chapter.no}章「{chapter.title}」{tier === 'normal' ? '' : `（${tierInfo.label}）`}</>}
         right={<Chip tone="growth"><Icon name="cats" size={18} />{formation.length}/{FORMATION_SIZE}</Chip>} />
 
@@ -98,7 +100,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
           <div className="flex flex-col gap-3">
             <Panel>
               <SectionTitle tone="growth" right="下から タップで 入れる・上の枠を タップで はずす">出撃する 5ひき</SectionTitle>
-              <div className="mt-3 grid grid-cols-5 gap-2" data-testid="formation-slots">
+              <div className="mt-3 grid grid-cols-5 gap-2" data-testid="formation-slots" data-guide="formation-slots">
                 {Array.from({ length: FORMATION_SIZE }, (_, i) => {
                   const id = formation[i];
                   const fam = id ? CHARACTER_BY_ID[id] : null;
@@ -139,7 +141,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
             )}
 
             {/* 出てくる敵と たおし方 */}
-            <Disclosure title="出てくる 敵と たおし方" icon="enemy" defaultOpen data-testid="formation-enemies">
+            <div data-guide="formation-enemy"><Disclosure title="出てくる 敵と たおし方" icon="enemy" defaultOpen data-testid="formation-enemies">
               <ul className="flex flex-col gap-2">
                 {td.unitPool.map(k => {
                   const note = ENEMY_TRAIT_NOTE[k];
@@ -159,7 +161,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                   </li>
                 )}
               </ul>
-            </Disclosure>
+            </Disclosure></div>
           </div>
 
           {/* 右：えらべる系統 */}

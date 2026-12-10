@@ -6,6 +6,7 @@
  * ここに1つだけ置いて両方から使う。
  */
 import { SimRunner, CommandProvider } from '../catwars/sim/runner';
+import { deployAnchors, inDeployReach, isBlockedCell } from '../catwars/sim/simulate';
 import { buildSimConfig, ResolvedBuffs } from '../catwars/sim/setup';
 import { SimCommand, TICK_MS, TICKS_PER_SEC } from '../catwars/sim/types';
 import {
@@ -15,6 +16,7 @@ import { unlockedSkillIds } from '../catwars/data/skills';
 import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
 import { facilityMult } from '../catwars/data/facilities';
 import { BuildingType } from '../catwars/types';
+import { BUILDING_STATS } from '../catwars/constants';
 import { DetRNG } from '../catwars/sim/rng';
 
 /**
@@ -38,6 +40,11 @@ export interface Skill {
    * 操作の速さは 算数の力ではないので、3段の差は小さくしてある（2026-11-15 CW-4b：2.0／3.0／4.5 → 2.5／3.5／4.0）。
    */
   actionIntervalSec: number;
+  /**
+   * 「べつの もんだい」を おしつづける（2026-12-09）。問題を 解かない子が ⚡ を 稼ぐ道は 無いことを たしかめるための 想定：
+   * ネコを出す ⚡ が たりないとき、解くかわりに 押す（1回目は敵1体・2回目から2体のペナルティ）。
+   */
+  swapSpam?: boolean;
 }
 
 /**
@@ -50,7 +57,7 @@ export const SKILL_LEVELS: Skill[] = [
   { label: 'ふつう',   accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5 },
   { label: 'にがて',   accuracy: 0.58, maxProblems: 30, tankRatio: 0.10, actionIntervalSec: 4.0 },
 ];
-export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxProblems: 0, tankRatio: 0.25, actionIntervalSec: 3.5 };
+export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxProblems: 0, tankRatio: 0.25, actionIntervalSec: 3.5, swapSpam: true };
 
 export const NORMAL_SKILL: Skill = SKILL_LEVELS[1];
 export const WEAK_SKILL: Skill = SKILL_LEVELS[2];
@@ -106,6 +113,25 @@ export const BOT_FORMATION = ['barbarian', 'archer', 'giant', 'bomber', 'magic']
 
 const ALL_FAMILIES = ['barbarian', 'archer', 'giant', 'bomber', 'magic', 'speed', 'flying', 'healer'];
 
+/**
+ * 前に おく キャンプ（2026-12-09）。ネコを出せる場所は コアと キャンプの まわりだけ（sim/simulate.ts の inDeployReach）なので、
+ * 想定プレイヤーは キャンプを 自陣ゾーンの 前（右）に おく＝前線に ネコを 出したい 子の 基本の 形。
+ * 地形（水・岩・沼・溶岩）に かさならない 2×2 を、前から 順に さがす（毎回 同じ結果）。
+ */
+function forwardCamp(chNo: number, taken: { type: BuildingType; x: number; y: number }[]): { type: BuildingType; x: number; y: number } | null {
+  const ch = CAMPAIGN[Math.max(0, Math.min(CAMPAIGN.length - 1, chNo - 1))];
+  const map = BATTLE_MAP_BY_ID[ch.mapId];
+  if (!map) return null;
+  const z = map.playerDeployZone;
+  const bad = new Set(map.terrain.filter(t => t.type !== 'GRASS').map(t => `${t.x},${t.y}`));
+  for (const b of taken) { const st = BUILDING_STATS[b.type]; for (let dx = -1; dx <= st.width; dx++) for (let dy = -1; dy <= st.height; dy++) bad.add(`${b.x + dx},${b.y + dy}`); }
+  for (let x = z.xMax - 1; x >= 3; x--) for (const y of [7, 5, 9, 3, 11, 1, 13]) {
+    if ([0, 1].some(dx => [0, 1].some(dy => bad.has(`${x + dx},${y + dy}`)))) continue;
+    return { type: BuildingType.ARMY_CAMP, x, y };
+  }
+  return null;
+}
+
 /** 章・段ごとの 施設のレベル（progressionSim の進み方から） */
 function facilityLevelFor(chNo: number, tier: ChapterTier): number {
   if (tier === 'hard') return 5;
@@ -124,7 +150,10 @@ export function loadoutForLevel(level: number, chNo = 8, tier: ChapterTier = 'no
     : chNo >= 7 ? { POWER_BOOST: 15 }
     : chNo >= 6 ? { POWER_BOOST: 10 }
     : {};
-  const base = tier !== 'normal' || chNo >= 5 ? BASE_MID : chNo >= 3 ? BASE_SMALL : CORE_ONLY;
+  const base0 = tier !== 'normal' || chNo >= 5 ? BASE_MID : chNo >= 3 ? BASE_SMALL : CORE_ONLY;
+  // 施設を 持つ章から キャンプも 前に おく（キャンプは コアのほか の 数に 入らない 1つとして 足す）
+  const camp = base0 === CORE_ONLY ? null : forwardCamp(chNo, base0);
+  const base = camp ? [...base0, camp] : base0;
   const fl = facilityLevelFor(chNo, tier);
   return {
     levels: Object.fromEntries(ALL_FAMILIES.map(id => [id, lv])),
@@ -157,6 +186,8 @@ export class BotPlayer implements CommandProvider {
   private queued: SimCommand[] = [];
   private streak = 0;
   private nextActionTick = 0;
+  /** 「べつの もんだい」を おした回数（swapSpam のとき） */
+  swaps = 0;
   /** 解いた問題の数・うち まちがえずに解けた数 */
   problems = 0;
   corrects = 0;
@@ -200,6 +231,7 @@ export class BotPlayer implements CommandProvider {
 
     // このティックに 解いて入るぶん（命令は次のティックで効くので、見こみを足して考える）
     let pending = 0;
+    let acted = false;
     for (const id of order) {
       const line = cfg.unitStats.P1[id];
       if (!line) continue;
@@ -225,15 +257,45 @@ export class BotPlayer implements CommandProvider {
         }
       }
       if (p.energy + pending < cost) continue;
+      // 出せる場所は コア・キャンプの まわり（2026-12-09）。その中で いちばん前（右）の 2列から えらぶ
+      const spot = this.frontSpot();
+      if (!spot) continue;
       pending -= cost;
       this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
-      this.queued.push({
-        type: 'DEPLOY', player: 'P1', troopId: id,
-        x: Math.max(zone.xMin, zone.xMax - 1 - this.rng.int(2)),
-        y: zone.yMin + this.rng.int(Math.max(1, zone.yMax - zone.yMin + 1)),
-      });
+      this.queued.push({ type: 'DEPLOY', player: 'P1', troopId: id, x: spot.x, y: spot.y });
+      acted = true;
       break;
     }
+    // ⚡ が たりなくて 解けない子は「べつの もんだい」を おしつづける（効かないことの 確かめ）
+    if (!acted && this.skill.swapSpam) {
+      this.swaps++;
+      this.queued.push({ type: 'PENALTY_SPAWN', player: 'P1', count: this.swaps === 1 ? 1 : 2 });
+      this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
+    }
+  }
+
+  /**
+   * ネコを出せる場所のうち「前線」から 1つ（2026-12-09）。むかしは 自陣ゾーンの 右はし 2列の どこか（たて方向は ぜんぶの 段から ランダム）だった。
+   * いまは 出せる場所（コア・キャンプの まわり）の **各段の いちばん右（前）**から 段をランダムに えらぶ＝人が 前線に ならべる形。
+   */
+  private frontSpot(): { x: number; y: number } | null {
+    const st = this.runner.state;
+    const zone = this.runner.statics.deployZones.P1;
+    if (!zone) return null;
+    const anchors = deployAnchors(st, 'P1');
+    const rows: { x: number; y: number }[][] = [];
+    for (let y = zone.yMin; y <= zone.yMax; y++) {
+      const row: { x: number; y: number }[] = [];
+      for (let x = zone.xMin; x <= zone.xMax; x++) {
+        if (inDeployReach(zone, anchors, x, y) && !isBlockedCell(st, this.runner.statics, x, y)) row.push({ x, y });
+      }
+      if (row.length > 0) rows.push(row);
+    }
+    if (rows.length === 0) return null;
+    const row = rows[this.rng.int(rows.length)];
+    // その段の いちばん右（前）か そのとなり
+    const k = Math.max(0, row.length - 1 - this.rng.int(2));
+    return row[k];
   }
 
   commandsForTick(): SimCommand[] {

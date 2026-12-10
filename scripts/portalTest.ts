@@ -19,6 +19,7 @@
  *  [15] 戦闘の結果は 勝ち負けが決まった瞬間に1回だけ（💠・章クリア・★・連敗。ボタンを押さずに 読みなおしても のこる・二重に入らない）
  *  [16] SOLO/DUO（kit の PlayModeGate）は 出さない（kit 0.37.0 の JoinGate の playMode={false}）
  *  [17] 体験版（項目の開け閉め・送らない）は scripts/portalTrialTest.ts（体験のタブを はじめから つくるため 別の試験）
+ *  [19] 出題の範囲（先生が SOL で閉じた単元・体験版に出していない単元は 出さない・1つも無ければ 関門で止める・読めなければ 制限しない）
  *  [18] デモモード（0000・0）：入る・出る・セーブが3つに分かれる・送らない・関門がスタミナを使わない・鍵を見ない・中身（章・段・かけら・💠・Lv）
  */
 import { memLocal, MemStorage } from './lib/memStorage';
@@ -58,6 +59,7 @@ import { setServerShards as setShards0 } from '../catwars/learn/shards';
 import { useArmyStore } from '../catwars/store/useArmyStore';
 import { CHARACTERS } from '../catwars/data/characters';
 import { shardsFromServer } from '../catwars/learn/shards';
+import { openUnitKeys, narrowToScope, loadUnitScope, NO_UNITS_MESSAGE, type ScopeDeps } from '../catwars/portal/scope';
 
 let fails = 0;
 let bundleBytes = 0;
@@ -673,6 +675,76 @@ console.log('[18] デモモード（0000・0）');
   check(/allowWithout=\{isDemo\}/.test(gate) && /onDemo=\{enterDemo\}/.test(gate), '「ログイン必須」でも デモは入れる（JoinGate の allowWithout={isDemo}・onDemo）');
   check(/JoinSettingsRow config=\{PORTAL\} onDemo=\{enterDemo\}/.test(card) && /exitDemo/.test(card), 'ホーム：0000・0 で デモに入る・「デモを おわる」');
   check(/isDemo\(\) && \(/.test(idx) && /data-testid="demo-badge"/.test(idx) && />\s*DEMO\s*</.test(idx), '画面の左上に DEMO');
+}
+
+// ── [19] 出題の範囲（2026-12-09）──
+console.log('[19] 出題の範囲');
+{
+  const allKeys = PACK_UNITS.map((u) => u.key);
+  const u0 = PACK_UNITS[0], u1 = PACK_UNITS[1];
+  // 純粋な関数
+  check(openUnitKeys({}) === null && openUnitKeys({ closedApps: null, trialApps: null }) === null, '読めない・つないでいない → 制限しない（null）');
+  const closed1 = openUnitKeys({ closedApps: new Set([u0.appId]) })!;
+  check(!closed1.includes(u0.key) && closed1.length === allKeys.length - PACK_UNITS.filter((u) => u.appId === u0.appId).length, `閉じている単元アプリの 単元は 出さない（${u0.name}）`);
+  check(openUnitKeys({ closedApps: new Set() })!.length === allKeys.length, '何も閉じていなければ 全部');
+  const t1 = openUnitKeys({ trialApps: [u1.appId] })!;
+  check(t1.length >= 1 && t1.every((k) => PACK_UNITS.find((u) => u.key === k)!.appId === u1.appId), `体験版：体験に出している アプリの 単元だけ（${u1.name}）`);
+  check(openUnitKeys({ trialApps: [] })!.length === 0, '体験に出している アプリが 無ければ 0');
+  check(narrowToScope([u0.key, u1.key], null).join() === [u0.key, u1.key].join(), 'null なら えらんだとおり');
+  check(narrowToScope([u0.key, u1.key], [u1.key]).join() === u1.key, 'えらんだ単元から 閉じた単元を ぬく');
+  check(narrowToScope([u0.key], [u1.key]).join() === u1.key, 'えらんだ単元が ぜんぶ 閉じていたら 開いている単元 ぜんぶ');
+  check(narrowToScope([u0.key], []).length === 0, '1つも 開いていなければ 空');
+
+  // 読みこみ
+  const calls: string[] = [];
+  const mk = (o: Partial<ScopeDeps> = {}): ScopeDeps => ({
+    configured: () => true, isDemo: () => false, studentId: () => 'stu-1',
+    fetchClosed: async (id) => { calls.push(`closed:${id}`); return new Set([u0.appId]); },
+    fetchTrial: async () => { calls.push('trial'); return [u1.appId]; },
+    ...o,
+  });
+  const named = await loadUnitScope(mk());
+  check(!!named && !named.includes(u0.key) && calls.join() === 'closed:stu-1', '名乗っている子：閉じているアプリ（my_closed_apps）を 読む');
+  calls.length = 0;
+  const trial = await loadUnitScope(mk({ studentId: () => null }));
+  check(!!trial && trial.every((k) => PACK_UNITS.find((u) => u.key === k)!.appId === u1.appId) && calls.join() === 'trial', '体験版・おためし：体験に出す アプリ（trial_apps）を 読む');
+  calls.length = 0;
+  check(await loadUnitScope(mk({ isDemo: () => true })) === null && calls.length === 0, 'デモ：いまのまま 全部（読まない）');
+  check(await loadUnitScope(mk({ configured: () => false })) === null && calls.length === 0, 'つないでいないビルド：全部（読まない）');
+  check(await loadUnitScope(mk({ fetchClosed: async () => null })) === null, '読めない（通信エラー）：制限しない');
+  check(await loadUnitScope(mk({ studentId: () => null, fetchTrial: async () => null })) === null, '体験の一覧が 読めない：制限しない');
+  check(await loadUnitScope(mk({ fetchClosed: async () => { throw new Error('x'); } })) === null, '例外でも 遊びを 止めない（制限しない）');
+
+  // 関門：1つも開いていなければ スタミナを使わずに 止める
+  const f = fakeServer({ common: 50 });
+  const gz = createSortieGate({ ...f.deps, unitScope: async () => [] });
+  const rz = await gz.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
+  check(rz.ok === false && rz.kind === 'scope' && rz.message === NO_UNITS_MESSAGE && NO_UNITS_MESSAGE === 'せんせいが たんげんを ひらくまで まってね', `1つも 開いていない → 出撃できない：「${rz.ok === false ? rz.message : ''}」`);
+  check(f.calls.length === 0 && f.st.common === 50, 'スタミナは へらない・サーバに 聞かない');
+  const gzt = createSortieGate({ ...f.deps, studentId: () => null, unitScope: async () => [] });
+  const rzt = await gzt.startBattle({ formation: ['magic'], status: null, modes: null });
+  check(rzt.ok === false && rzt.kind === 'scope', '体験版・おためしでも 1つも 無ければ 止める');
+  const gc = createSortieGate({ ...f.deps, unitScope: async () => [] });
+  const rc = await gc.startBattle({ formation: ['magic'], status: status(50), modes: { catwars: false } });
+  check(rc.ok === false && rc.kind === 'mode', '閉じている鍵の 文は 先に 出す（名乗っている子）');
+  const go = createSortieGate({ ...f.deps, unitScope: async () => [u1.key] });
+  const ro = await go.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
+  check(ro.ok === true && ro.spent === true && ro.units?.join() === u1.key, '開いている単元が あれば 通る・結果に 範囲（units）が 入る');
+  const gn = createSortieGate({ ...f.deps, unitScope: async () => null });
+  const rn = await gn.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
+  check(rn.ok === true && rn.units === null, '読めないとき（null）は 制限なしで 通る');
+  const g0 = createSortieGate({ ...f.deps });
+  const r0 = await g0.startBattle({ formation: ['magic'], status: status(50), modes: OPEN });
+  check(r0.ok === true && r0.units === null, '範囲を つながない関門は 今までどおり');
+
+  // 画面のつなぎ（ソースを見る）
+  const cw = readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8');
+  const pb = readFileSync(join(process.cwd(), 'catwars/components/game/ProblemCards.tsx'), 'utf8');
+  const up = readFileSync(join(process.cwd(), 'catwars/portal/usePortal.ts'), 'utf8');
+  check((cw.match(/void beginScope\(\)/g) ?? []).length === 4, '範囲は 出撃・遠征・なかまの基地・対戦の はじめに 1回だけ 読む（4か所）');
+  check(/narrowToScope\(cur, r\.units\)/.test(cw), '関門が 通ったら その範囲で しぼる');
+  check(/unitScope: \(\) => ensureScope\(\)/.test(up), '関門は 読んである範囲を 使う（出撃のたびに 通信しない）');
+  check(!/fetchClosedApps|fetchTrialApps/.test(pb), '問題カードは 通信しない（問題ごとに 読まない）');
 }
 
 void memLocal;
