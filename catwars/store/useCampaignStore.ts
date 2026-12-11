@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware';
 import { CAMPAIGN, assistLevelForLosses, tierKey, type ChapterTier } from '../data/campaign';
 import { SAVE_KEYS } from '../portal/saveKeys';
 import { isDemo } from '../portal/demoMode';
+import { chapterMastery, masteryProgress, readMasteryInput, useMasterySource, type ChapterMastery } from '../learn/chapterMastery';
+import { useStudyStore } from './useStudyStore';
 
 interface CampaignStore {
   /** クリアずみの章ID（**ふつう だけ**。章の開放・「n/8章クリア」に使う） */
@@ -15,6 +17,11 @@ interface CampaignStore {
   attempts: Record<string, number>;
   /** 星（1〜3。いちばんよかったとき。鍵は tierKey）。まちがえずに解けた割合で決まる */
   stars: Record<string, 1 | 2 | 3>;
+  /**
+   * 学習の条件（ひらいている単元の項目を熟達。learn/chapterMastery.ts）を **一度 満たした章**（sticky）。
+   * まちがえても・先生が単元を ふやして 割合が 下がっても 閉じなおさない。サーバのセーブに入る。
+   */
+  masteryMet: string[];
   /** 最後に選んだ章（つづきから遊べるように） */
   lastChapterId: string;
   /**
@@ -23,7 +30,14 @@ interface CampaignStore {
    */
   settledBattleId: string | null;
 
+  /** 章が開いているか（前の章をクリア ＋ 学習の条件。クリアずみ・デモは かならず開いている） */
   isUnlocked: (chapterId: string) => boolean;
+  /** 前の章を クリアしているか（学習の条件は 見ない。第1章は かならず true） */
+  isPrevCleared: (chapterId: string) => boolean;
+  /** その章の 学習の条件の いまのようす（sticky の 満たしずみも met に ふくむ） */
+  masteryFor: (chapterId: string) => ChapterMastery;
+  /** いま 条件を 満たしている章を masteryMet に 残す（変わるときだけ書く。ストア・サーバの記録が かわったときに 自動で 呼ぶ） */
+  noteMastery: () => void;
   isCleared: (chapterId: string) => boolean;
   /** その段をクリアしたか */
   isTierCleared: (chapterId: string, tier: ChapterTier) => boolean;
@@ -60,6 +74,12 @@ function resultPatch(s: ResultState, chapterId: string, win: boolean, stars: 1 |
   };
 }
 
+/** 学習の条件より前の セーブで すでに 遊べていた 章（クリアずみの章と、その次の1つ） */
+export function grandfatheredChapters(cleared: readonly string[]): string[] {
+  const last = Math.max(-1, ...CAMPAIGN.map((c, i) => (cleared.includes(c.id) ? i : -1)));
+  return CAMPAIGN.slice(0, Math.min(CAMPAIGN.length, last + 2)).map(c => c.id);
+}
+
 export const useCampaignStore = create<CampaignStore>()(
   persist(
     (set, get) => ({
@@ -68,17 +88,41 @@ export const useCampaignStore = create<CampaignStore>()(
       lossStreak: {},
       attempts: {},
       stars: {},
+      masteryMet: [],
       lastChapterId: CAMPAIGN[0].id,
       settledBattleId: null,
 
-      // 第1章は常に開放。以降は「前の章をクリア」で開放（線形進行）。
-      // 進行を1本にすることで「どこまで来たか」が子どもにも一目でわかる。
+      // 第1章は常に開放。以降は「前の章をクリア」＋「ひらいている単元の項目を熟達（learn/chapterMastery.ts）」で開放（線形進行）。
+      // 進行を1本にすることで「どこまで来たか」が子どもにも一目でわかる。クリアずみの章・一度 条件を満たした章は 閉じなおさない。
       isUnlocked: (chapterId) => {
         // デモモード（紹介用）は 全部の章を えらべる（portal/demoMode.ts）
         if (isDemo()) return CAMPAIGN.some(c => c.id === chapterId);
         const idx = CAMPAIGN.findIndex(c => c.id === chapterId);
         if (idx <= 0) return idx === 0;
+        if ((get().clearedChapters ?? []).includes(chapterId)) return true;
+        return get().isPrevCleared(chapterId) && get().masteryFor(chapterId).met;
+      },
+
+      isPrevCleared: (chapterId) => {
+        const idx = CAMPAIGN.findIndex(c => c.id === chapterId);
+        if (idx <= 0) return idx === 0;
         return (get().clearedChapters ?? []).includes(CAMPAIGN[idx - 1].id);
+      },
+
+      masteryFor: (chapterId) => {
+        const ch = CAMPAIGN.find(c => c.id === chapterId);
+        const no = ch?.no ?? 1;
+        const m = chapterMastery(no, masteryProgress(readMasteryInput(useStudyStore.getState().perfect)));
+        // 一度 満たした章は 満たしたまま（読めない・ふえた・まちがえた でも 閉じない）
+        if (!m.met && (get().masteryMet ?? []).includes(chapterId)) return { ...m, met: true, remaining: 0 };
+        return m;
+      },
+
+      noteMastery: () => {
+        const have = get().masteryMet ?? [];
+        const p = masteryProgress(readMasteryInput(useStudyStore.getState().perfect));   // 1回だけ 数える
+        const add = CAMPAIGN.filter(c => !have.includes(c.id) && chapterMastery(c.no, p).sticky).map(c => c.id);
+        if (add.length > 0) set({ masteryMet: [...have, ...add] });
       },
 
       isCleared: (chapterId) => (get().clearedChapters ?? []).includes(chapterId),
@@ -122,16 +166,19 @@ export const useCampaignStore = create<CampaignStore>()(
 
       setLastChapter: (chapterId) => set({ lastChapterId: chapterId }),
 
-      reset: () => set({ clearedChapters: [], tierCleared: [], lossStreak: {}, attempts: {}, stars: {}, lastChapterId: CAMPAIGN[0].id, settledBattleId: null }),
+      reset: () => set({ clearedChapters: [], tierCleared: [], lossStreak: {}, attempts: {}, stars: {}, masteryMet: [], lastChapterId: CAMPAIGN[0].id, settledBattleId: null }),
     }),
     {
       name: SAVE_KEYS.campaign,
       // 古いセーブ（段の無いころ）に新しい項目が無くても落ちないように
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<CampaignStore>;
+        const cleared = p.clearedChapters ?? [];
         return {
           ...current, ...p,
-          clearedChapters: p.clearedChapters ?? [],
+          // 学習の条件（2026-12-11）より前の セーブ（masteryMet が まだ無い）：いま 遊べている 章（クリアずみ＋次の1つ）は そのまま 開けておく
+          masteryMet: Array.isArray(p.masteryMet) ? p.masteryMet : (persisted ? grandfatheredChapters(cleared) : []),
+          clearedChapters: cleared,
           tierCleared: p.tierCleared ?? [],
           lossStreak: p.lossStreak ?? {},
           attempts: p.attempts ?? {},
@@ -142,3 +189,12 @@ export const useCampaignStore = create<CampaignStore>()(
     }
   )
 );
+
+// ── 学習の条件を 満たした章を 自動で のこす（sticky）──────────────────────────
+// 熟達の記録（端末・サーバ）・開いている単元・名乗りが かわるたびに 見る。画面を ひらかなくても のこる。
+// 満たしていて 変わるときだけ 書く（noteMastery）。読めていないとき・項目が 0 のときは のこさない（chapterMastery の sticky）。
+if (typeof window !== 'undefined') {
+  const note = () => { try { useCampaignStore.getState().noteMastery(); } catch { /* noop */ } };
+  useStudyStore.subscribe(note);
+  useMasterySource.subscribe(note);
+}

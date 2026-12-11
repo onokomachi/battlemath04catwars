@@ -139,7 +139,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   /** 出撃を ことわられた わけが スタミナの たりなさか（陣地づくりに「くんれんじょうへ」を 出す） */
   const [sortieShort, setSortieShort] = useState(false);
   /** くんれんじょうから もどる先（ホーム／陣地づくり） */
-  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep'>('home');
+  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep' | 'stage'>('home');
 
   // 遊んでいる とちゅう（出撃の準備・戦闘）で モードが閉じたら（平日モードの時間になった・先生が閉じた・番号ごとの停止）、
   // すぐ ホームに もどす（CW-5b。SANMON の App.tsx と同じ）。モードは usePortal が 2分ごと・タブに もどったときに 読みなおす。
@@ -275,6 +275,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         loadout={loadout}
         onBack={() => setView('home')}
         avgLevel={topAvgLevel}
+        onTraining={training.available() && trialOpen('sortie') ? () => { setTrainingFrom('stage'); setView('training'); } : undefined}
         onStart={(chapterId, tier) => {
           setActiveChapterId(chapterId);
           setActiveTier(tier);

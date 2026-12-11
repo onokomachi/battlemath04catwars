@@ -24,6 +24,7 @@ import { syncAnswersNow, syncAnswersSoon, resetAnswerSync } from './answerSync';
 import { saveSync } from './saveSync';
 import { useStudyStore } from '../store/useStudyStore';
 import { setServerShards } from '../learn/shards';
+import { setMasterySource, masteredByApp } from '../learn/chapterMastery';
 import { applyDemoShards, seedDemoOnce } from './demo';
 import { loadUnitScope, type ScopeDeps, type UnitScope } from './scope';
 import { isDemo } from './demoMode';
@@ -103,6 +104,7 @@ export function beginScope(): Promise<UnitScope> {
     if (scopeJob !== job) return;
     job.res = r;
     usePortalStore.setState({ scope: r.open, scopeUnavailable: r.unavailable });
+    setMasterySource({ scope: r.open, scopeDown: r.unavailable });   // 章の学習の条件（learn/chapterMastery.ts）も おなじ範囲で 数える
     clearScopeRetry();
     if (r.unavailable) scopeRetryTimer = setTimeout(() => { scopeRetryTimer = null; void beginScope(); }, Math.max(1_000, r.retryInMs));
   });
@@ -117,6 +119,7 @@ export function ensureScope(): Promise<UnitScope> {
 export function _resetScopeForTest(): void {
   scopeJob = null; clearScopeRetry();
   usePortalStore.setState({ scope: null, scopeUnavailable: false });
+  setMasterySource({ scope: null, scopeDown: false });
 }
 
 // ── 読みなおしの 間かく（portal/netPolicy.ts の きまり。SANMON の useSanmonPortal と同じ） ──────────────
@@ -136,6 +139,7 @@ function resetNetGates(): void {
   statusRetry.reset(); forceModesGate.reset();
   scopeJob = null; clearScopeRetry();
   usePortalStore.setState({ scope: null, scopeUnavailable: false });
+  setMasterySource({ scope: null, scopeDown: false, server: null });   // 別の子の記録で 数えない
 }
 
 /** モードを 読んで store に 入れる（読めなかった数も かぞえる）。名乗っていなければ 何もしない */
@@ -157,14 +161,17 @@ async function readStatus(studentId: string): Promise<boolean> {
   statusRetry.ok();
   usePortalStore.setState({ status: r.status, loaded: true });
   setServerShards(Object.fromEntries(sanmonShards(r.status).map((x) => [x.key, x.shards])));
+  setMasterySource({ named: true, server: masteredByApp(r.status.apps) });   // 章の学習の条件：サーバの熟達（5問れんぞくノーミス）
   return true;
 }
 
 async function refreshInner(force: boolean, withModes: boolean): Promise<void> {
   const s = service.configured() ? service.student() : null;
   usePortalStore.setState({ student: s });
+  setMasterySource({ named: !!s });
   if (!s) {
     usePortalStore.setState({ status: null, modes: null, loaded: false });
+    setMasterySource({ server: null });
     // デモモード（名乗らない・紹介用）は かけらを 全単元 8 に。おためしは 端末の数え方（portal/demo.ts）
     if (!applyDemoShards()) setServerShards(null);
     return;

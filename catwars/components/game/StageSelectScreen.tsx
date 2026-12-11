@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CAMPAIGN, ASSIST_LEVELS, CampaignChapter, ChapterTier, TIER_ORDER, TIER_INFO, ENEMY_UNIT_STATS, ENEMY_TRAIT_NOTE,
   tierDifficulty, threatLevel, threatMultFor, chapterBaseLevel, cardLimitFor,
@@ -9,9 +9,12 @@ import { BUILDING_STATS } from '../../constants';
 import { BattleLoadout, BuildingType, GRID_W, GRID_H } from '../../types';
 import { useCampaignStore } from '../../store/useCampaignStore';
 import { useBaseStore } from '../../store/useBaseStore';
+import { useStudyStore } from '../../store/useStudyStore';
+import { useMasterySource, masteryLockNote, masteryMeaning, type ChapterMastery } from '../../learn/chapterMastery';
+import { ensureScope } from '../../portal/usePortal';
 import { DailyBuffsPanel } from '../learn/DailyBuffsPanel';
 import {
-  Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, Segmented, TitleBar, type IconName, type SegOption, type Tone,
+  Button, Chip, Disclosure, FacilityImg, Icon, Panel, ProgressBar, ScreenBackdrop, Segmented, TitleBar, type IconName, type SegOption, type Tone,
 } from '../ui';
 import { sfx } from '../../utils/audioEngine';
 
@@ -21,6 +24,8 @@ interface Props {
   avgLevel: number;
   onBack: () => void;
   onStart: (chapterId: string, tier: ChapterTier) => void;
+  /** 章が 学習の条件で 閉じているとき「くんれんじょうへ」を 出す（無ければ 出さない） */
+  onTraining?: () => void;
 }
 
 const TIER_PLUS: Record<ChapterTier, number> = { normal: 0, hard: 1, extreme: 2 };
@@ -33,6 +38,10 @@ const toughnessStars = (ch: CampaignChapter, tier: ChapterTier = 'normal'): numb
   const raw = d.defenseDamageMult * 0.6 + d.enemyDamageMult * 0.4;
   return Math.max(1, Math.min(5, Math.round(raw * 3.6))) + TIER_PLUS[tier];
 };
+/** 「ふつう」が 閉じている理由（前の章を クリア → 学習の条件 の順に 見る）。むずかしい・げきむず は 下の表 */
+export function normalLockNote(prevCleared: boolean, m: ChapterMastery): string {
+  return !prevCleared ? '前の章を クリアで 開く' : masteryLockNote(m);
+}
 const TIER_LOCK_NOTE: Record<ChapterTier, string> = {
   normal: '前の章を クリアで 開く',
   hard: '「ふつう」を クリアで 開く',
@@ -44,16 +53,29 @@ const TIER_LOCK_NOTE: Record<ChapterTier, string> = {
  * ステージによって自陣ゾーンの広さが変わるため、ここで章を決めてから
  * 次の「陣地づくり」でその広さに合わせて陣地を組む。
  */
-export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart }) => {
+export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart, onTraining }) => {
   const campaign = useCampaignStore();
   const { clearedChapters, isUnlocked, assistLevelFor, nextChapterId, isTierUnlocked, starsFor } = campaign;
   const baseStore = useBaseStore();
+  // 学習の条件（learn/chapterMastery.ts）の もとに なる 値が かわったら 描きなおす（熟達の記録・サーバの記録・開いている単元）
+  useStudyStore(s => s.perfect);
+  useMasterySource();
+  useEffect(() => {
+    // 名乗っている子は 開いている単元を 読みなおしてから 数える（10分いないは 読みなおさない）。読めたら 満たした章を のこす
+    void ensureScope().then(() => campaign.noteMastery());
+    campaign.noteMastery();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedId, setSelectedId] = useState<string>(() => nextChapterId());
   const [tier, setTier] = useState<ChapterTier>('normal');
 
   const selected = CAMPAIGN.find(c => c.id === selectedId) ?? CAMPAIGN[0];
   const map = BATTLE_MAP_BY_ID[selected.mapId];
   const unlocked = isTierUnlocked(selected.id, tier);
+  const prevCleared = campaign.isPrevCleared(selected.id);
+  const mastery = campaign.masteryFor(selected.id);
+  const chapterOpen = isUnlocked(selected.id);
+  const tierNote = (t: ChapterTier): string => (t === 'normal' ? normalLockNote(prevCleared, mastery) : TIER_LOCK_NOTE[t]);
   const assist = assistLevelFor(selected.id, tier);
   const tierInfo = TIER_INFO[tier];
   const td = tierDifficulty(selected, tier);
@@ -82,7 +104,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
       value: t, label: TIER_INFO[t].label, tone: tierTone(t), locked: !open, attrs: { 'data-tier': t },
       sub: open
         ? <span className="flex gap-0.5">{[1, 2, 3].map(n => <Icon key={n} name="star" size={16} style={n <= st ? undefined : { filter: 'grayscale(1) brightness(0.55)', opacity: 0.7 }} />)}</span>
-        : <span className="flex items-center gap-1"><Icon name="lock" size={14} />{TIER_LOCK_NOTE[t]}</span>,
+        : <span className="flex items-center gap-1"><Icon name="lock" size={14} />{tierNote(t)}</span>,
     };
   });
   const countOf = (type: BuildingType) => deployments.filter(d => d.type === type).length;
@@ -162,6 +184,10 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
 
           {/* 右：しらべる（はじめは「出てくる敵」だけ ひらく） */}
           <div className="flex flex-col gap-3">
+            {/* 章が 学習の条件で 閉じているとき：理由・進み具合・どこで れんしゅうするか */}
+            {!chapterOpen && (
+              <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} />
+            )}
             {/* げきむず：カードの まいすう（正確に解くほど 多く出撃できる） */}
             {cardLimitFor(selected, tier, assist) != null && (
               <Notice tone="danger" icon="warn" title={`カードは ${cardLimitFor(selected, tier, assist)} まいまで。まちがえずに とくほど 有利`} data-testid="card-limit">
@@ -235,7 +261,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
         style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <div className="mx-auto max-w-[980px]">
           <Button variant="primary" size="xl" fullWidth data-testid="stage-launch"
-            lockReason={unlocked ? undefined : TIER_LOCK_NOTE[tier]} locked={!unlocked}
+            lockReason={unlocked ? undefined : tierNote(tier)} locked={!unlocked}
             onClick={() => { if (unlocked) { sfx.select(); onStart(selected.id, tier); } }}>
             {unlocked
               ? <><Icon name="cats" size={30} />第{selected.no}章{tier === 'normal' ? '' : `（${tierInfo.label}）`}の 出撃メンバーを えらぶ<span aria-hidden>→</span></>
@@ -243,6 +269,39 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
           </Button>
         </div>
       </div>
+    </div>
+  );
+};
+
+/** 章が まだ ひらかない わけ（学習の条件の 進み具合。責めない・どこで れんしゅうするかを 出す） */
+const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: ChapterMastery; onTraining?: () => void }> = ({ chapterNo, prevCleared, m, onTraining }) => {
+  const pct = m.total > 0 ? Math.round((m.need / m.total) * 100) : 0;
+  return (
+    <div className="cw-panel cw-tone-growth p-3 flex flex-col gap-2" data-testid="mastery-lock"
+      style={{ boxShadow: 'var(--cw-shadow-panel), var(--tone-lit)' }}>
+      <div className="flex items-start gap-3">
+        <Icon name="lock" size={30} />
+        <div className="min-w-0">
+          <div className="text-cw-14 font-extrabold" style={{ color: 'var(--tone)' }}>第{chapterNo}章を ひらくには</div>
+          {!prevCleared && <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>① 前の章を クリアする</p>}
+          {m.status === 'unknown' ? (
+            <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>つうしんが うまく いかないよ。すこし まってね</p>
+          ) : (
+            <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }} data-testid="mastery-need">
+              {!prevCleared ? '② ' : ''}ひらいている 単元の 項目を {m.need}こ 熟達する（{m.total}こ の {pct}％）。いま {m.done}こ・あと {m.remaining}こ
+            </p>
+          )}
+        </div>
+      </div>
+      {m.status !== 'unknown' && <ProgressBar value={m.need > 0 ? m.done / m.need : 1} tone="growth" label="熟達した 項目" />}
+      {m.status !== 'unknown' && (
+        <p className="text-cw-12 leading-relaxed" style={{ color: 'var(--cw-fg-3)' }}>
+          {masteryMeaning(m.basis)}。{m.basis === 'server' ? 'くんれんじょうか 単元アプリで れんしゅうしよう' : '戦いや くんれんじょうで とくと ふえるよ'}。
+        </p>
+      )}
+      {onTraining && m.status !== 'unknown' && (
+        <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTraining(); }} data-testid="mastery-training">くんれんじょうへ</Button>
+      )}
     </div>
   );
 };
