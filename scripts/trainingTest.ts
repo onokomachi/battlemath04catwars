@@ -72,10 +72,10 @@ console.log('[1] 項目');
       if (!got.get(app)?.has(lv)) lost.push(`${app}/${lv}`);
     }
   }
-  check(total >= 300, `12単元で ${total} 項目（解答画面の 全レベルが 町の項目に なる）`);
+  check(total >= 300, `15単元で ${total} 項目（解答画面の 全レベルが 町の項目に なる）`);
   check(lost.length === 0, `どの町にも 入らない レベル：${lost.length === 0 ? 'なし' : lost.join(', ')}`);
   check(noSkill.length === 0, `項目の 記録の名前が カタログに ある（ない：${noSkill.slice(0, 5).join(', ') || 'なし'}）`);
-  check(Object.keys(OVERRIDES).sort().join() === 'bai,gaisu,hissan,syousu', 'レベルと記録の名前が ちがう項目は 4アプリ（SANMON の services/dojo.ts の OVERRIDES と同じ）');
+  check(Object.keys(OVERRIDES).sort().join() === 'bai,gaisu,hissan,kakudo,ookiikazu,oresen,syousu', 'レベルと記録の名前が ちがう項目は 7アプリ（SANMON の services/dojo.ts の OVERRIDES と同じ）');
   const div1 = trainingItems(registry, 'div1').map((i) => i.level), div2 = trainingItems(registry, 'div2').map((i) => i.level);
   check(div1.length > 0 && div2.length > 0 && !div1.some((l) => /^hissan-\d-[23]$/.test(l)) && !div2.some((l) => /^hissan-\d-1$/.test(l)), `わり算の筆算：÷1けた ${div1.length}・÷2けた ${div2.length}（筆算そのものは 町ごとに 分かれる）`);
   check(townsOfSkill('hissan', 'eh-judge', '').join() === 'div1,div2', 'わり算の エラーハンターなどは 両方の町');
@@ -86,7 +86,7 @@ console.log('[1] 項目');
   const any = trainingItems(registry, 'fraction');
   check(any.every((i) => !/^(mock|boss|trial)/.test(i.skills[0])), '本番テスト・ボス・実力の階段は 項目に しない');
   check(any.map((i) => i.key).length === new Set(any.map((i) => i.key)).size, '同じ項目が 2つに ならない');
-  check(trainingItems(registry, 'bignum').length === 0 && trainingItems(registry, 'nai').length === 0, 'アプリの無い町は 項目なし');
+  check(trainingItems(registry, 'nai').length === 0 && ['bignum', 'graph', 'angle'].every((k) => trainingItems(registry, k).length > 0), '知らない町は 項目なし・大きい数／折れ線／角も 単元アプリの項目がある');
 }
 
 // ── [2] ──
