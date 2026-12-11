@@ -506,7 +506,7 @@ console.log('[14] セーブを サーバに');
   check(await A.pullSaveIfNewer() === false, '知らない版は 取りこまない');
   remote = null;
   check(await B.pullSaveIfNewer() === false, 'サーバに まだ無い（はじめて）なら 何もしない');
-  check(bundleBytes > 0 && bundleBytes <= SAVE_BUNDLE_TARGET_BYTES, `大きさ：4週間で ${bundleBytes} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES} バイト以下＝遠征こみ 6.5KB・サーバは 64KB まで）`);
+  check(bundleBytes > 0 && bundleBytes <= SAVE_BUNDLE_TARGET_BYTES, `大きさ：4週間で ${bundleBytes} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES} バイト以下＝遠征こみ・15単元で 7KB・サーバは 64KB まで）`);
 
   // 送りなおしを へらす（2026-11-16）：最後に送った／取りこんだ中身の目印を 端末に のこす
   const kvC = new MemStorage();

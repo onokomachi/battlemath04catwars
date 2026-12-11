@@ -68,7 +68,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **【戦闘の問題の】記録は app_id `catwars`・skill_id は 単元アプリのまま・カタログ `catwars`（kit）に無い項目は送らない・detail を付けない**（単元アプリの app_id で送ると スタミナが たまって「戦闘→スタミナ→戦闘」の輪になる。detail は 本番テストに まちがわれる）。1問ごとに 通信しない（`answerSync.ts`）。
 - **くんれんじょう（訓練場。ホームの「くんれんじょう」）の記録は 逆に 単元アプリの app_id で送る**（SANMON のスタミナ道場と同じ。`portal/training.ts`・kit の `createSyncedStorage`。町・共通スタミナが たまる）。**戦闘の問題の道（`catwars`・`answerSync.ts`）と まぜない**：訓練場の記録を `catwars` で送らない・戦闘の記録を 単元アプリの app_id で送らない。名乗っていない（おためし・体験版）は 端末だけ（通信 0件）・デモは 使えない。スタミナの数・1日の上限は サーバが決める。`docs/REBUILD_SPEC.md` §8・`docs/PORTAL.md`。
 - **開け閉めの読み取りは「読めないときは閉じる」・通信は `portal/netPolicy.ts` の間かく（ばらつき・指数バックオフ）を通す**（2026-12-10。kit 0.38〜の openCache）。名乗っている子は きょう読めた覚え、無ければ 出撃・くんれんじょうを止めて「つうしんが うまく いかないよ」（`UnitScope.unavailable`・`_unavailable`。自動でやりなおす）。「読めなければ 全部／開く」に戻さない。失敗をすぐ送り直さない・同じセーブ／記録を毎回送らない・固定の `setInterval` を足さない・対戦ロビーの読みなおしを 10秒より ふやさない（35人がいっせいにやり直して 全通信が 504 になった）。`docs/PORTAL.md`・`npm run test:net`。
-- **サーバに送るセーブ（`saveBundle.ts`）は めやす 6.5KB**（CW-6a で 遠征ぶん +0.5KB）。使わない記録をストアに ためない（`progress.mastery` を消した。`npm run test:portal` の [8] で大きさを見る）。
+- **サーバに送るセーブ（`saveBundle.ts`）は めやす 7KB**（CW-6a で 遠征ぶん +0.5KB・単元が12→15になって +0.5KB。2026-12-11）。使わない記録をストアに ためない（`progress.mastery` を消した。`npm run test:portal` の [8] で大きさを見る）。
 - **週がわりの遠征のルールは 試合の前に 入力（難易度・敵の基地・ネコの性能表）を変えるだけ**（`expedition/rules.ts`）。sim の中で ルールを見ない。ルール・遠征の数を変えたら `npm run test:expedition:balance`（「とかない」0%・「ふつう」85%いじょう）。
   遠征の星は 名乗っている子の「まちがえずに 1問いじょう といた戦い」だけ サーバへ。**ほかの子の星・順位は 画面に出さない**（サーバも返さない）。週は サーバの時計（日本時間の月曜 0:00）。
 - **なかまの 基地では 子どもの 番号・名前を 出さない・送らない・読まない。攻めた記録・勝ち負けの数を サーバに 残さない・相手に 見せない**（`friend/`・`portal/friendSync.ts`。名乗っていない子は 送らず みほんの基地）。相手の 強さは 手持ちに 合わせ 上限・下限を つける（`friend/friendAttack.ts`）。数を変えたら `npm run test:friend:balance`。

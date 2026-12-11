@@ -175,7 +175,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 1問の最初のまちがいの型：いまの `apps/` の `onMiss` は 何も わたさないので 入れていない。
 
 ## saveBundle の大きさ（`npm run test:portal` の [8]）
-4週間ぶん（まちがえずに 約1500問・59項目・全章3段・遠征4週・なかまの基地の きょうの星）で **6,351 バイト**（めやす 6.5KB 以下。CW-6a で 遠征 約0.2KB を足して 6KB → 6.5KB。CW-6b の なかまの基地の記録は 約60バイト。サーバは 64KB まで）。CW-5b のときは 6,061 バイト：study 1.6KB・player 1.4KB（`troops` 1KB）・campaign 1.2KB・collection 0.7KB・army 0.5KB・progress 0.35KB。
+4週間ぶん（まちがえずに 約1500問・59項目・全章3段・遠征4週・なかまの基地の きょうの星）で **6,351 バイト**（めやす 7KB 以下。2026-12-11 に単元が 12→15 になり 6,836 バイト。CW-6a で 遠征 約0.2KB を足して 6KB → 6.5KB。CW-6b の なかまの基地の記録は 約60バイト。サーバは 64KB まで）。CW-5b のときは 6,061 バイト：study 1.6KB・player 1.4KB（`troops` 1KB）・campaign 1.2KB・collection 0.7KB・army 0.5KB・progress 0.35KB。
 CW-5a のときは 15.3KB（`progress.mastery` が 9.2KB。どこからも読まれていなかったので CW-5b で消した）。
 `study`（項目ごとの まちがえずに解いた回数）は 項目の数だけ ふえる（全314項目で 約8KB の見こみ）。ぜんぶ あそびきっても 15KB くらい。
 
