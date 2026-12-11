@@ -106,6 +106,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 入口は `learn/shards.ts` の `unitShards` の1つ。スキル・レベルの上限・バッジ・図鑑は どれも ここを通る。
 - 名乗っているとき：サーバの記録（kit の `sanmonShards`＝本番テスト8割の日・実力の階段の段。SANMON と同じ かけら）。`usePortal.ts` が `setServerShards` で わたす。
 - おためし・つないでいないビルド・まだ読めていない：端末の数え方（まちがえずに3回 解けた項目の割合）。
+- **章の開放（2026-12-11）にも 熟達を 使う**（`learn/chapterMastery.ts`。`docs/REBUILD_SPEC.md` §9）：名乗っているときは `fetchSanmonStatus` の `apps[アプリ].mastered`（5問れんぞく）を `usePortal.ts` の `readStatus` が 渡す。**通信は 足していない**（すでに 読んでいる ステータスと 出題の範囲を 使い回す）。記録の送り方は 変えない。
 
 ## 出題の範囲（2026-12-09）：SOL・体験版の公開範囲と そろえる
 - 名乗っている子は **先生が SOL で 閉じた 単元アプリの 単元を 出さない**（サーバの `my_closed_apps`・kit の `fetchClosedAppsDetail`）。体験版（#trial）・おためしは **サーバの `trial_apps`（kit の `fetchTrialApps`）が 返す アプリの 単元だけ**。デモ・つないでいないビルドは 全部。

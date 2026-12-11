@@ -29,6 +29,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `docs/REBUILD_SPEC.md` … **作り直しの仕様（決めたこと・数値・合格条件）。実装の前に読む**
 - `catwars/components/game/ProblemCards.tsx` … 問題カード（戦闘の主役の操作）と星の決め方
 - `catwars/data/facilities.ts` … 基地の施設（持ちつづける・Lv1〜10・値段・その日に動かせる数）。`store/useBaseStore.ts` が持ち物
+- `catwars/learn/chapterMastery.ts` … **章を ひらく 条件の 学習の部分**（2026-12-11。前の章クリア＋ひらいている 単元の 項目の 熟達 第2章10％〜第8章70％・90こ上限・一度 満たしたら 閉じなおさない `masteryMet`）。きまりは この1か所（`useCampaignStore.isUnlocked`・`StageSelectScreen` が 見る）。`docs/REBUILD_SPEC.md` §9・`npm run test:chapters`
 - `catwars/learn/shards.ts` … かけら（レベルの上限＝20＋5×かけら）。入口は `unitShards` の1つ：名乗っているときは サーバ（kit の `sanmonShards`）、おためしは 端末の数え方（`store/useStudyStore.ts`）
 - `catwars/components/army/FormationScreen.tsx` … 出撃の5枠（5枠の外の系統は sim の表に入らない＝出せない）
 - `catwars/data/skills.ts` … スキル（8系統×3。かけら 2／4／8 で開く・いつも効く）。効き目のきまりは `sim/simulate.ts`（`applyHit` など）
@@ -55,6 +56,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
   XP・💠の値段・報酬を変えたら `npm run test:progress`。
 - **速さを報酬にしない。** 星と報酬は「まちがえずに解けたか」で決める。げきむず は カードの まいすう（`TIER_CARD_LIMIT`）で 正確さが効く（まちがいを責める文は出さない）。
 - **スキルは `data/skills.ts`（数値）と `sim/simulate.ts`（きまり）の2か所。** sim には試合開始時に開いているスキルを焼きこむ（sim の中でストアを読まない）。変えたら `npm run test:sim` と `test:balance:all`。
+- **章の開放の 学習の条件は `learn/chapterMastery.ts` の 1か所。** 数（`MASTERY_RATIO_*`・`MASTERY_ITEMS_CAP`）を変えたら `npm run test:chapters:balance` と `test:progress`。数えるのは ひらいている 単元だけ・読めないときは 閉じる・一度 ひらいた章は 閉じなおさない・新しい通信は 足さない（`docs/REBUILD_SPEC.md` §9）。
 - **放置で増える収入を作らない。** 施設は持ちつづけるが、その日に動かすには その日の学習が要る（`activeFacilityLimit`）。
 - **ネコを出せる場所は「コアと キャンプの まわり（半径 `DEPLOY_REACH`）の中で、かつ自陣ゾーンの中」だけ。判定は `sim/simulate.ts` の `inDeployReach` の1か所**（画面・対戦の `placeableCells`・想定プレイヤー・sim が同じ関数。ゾーンだけで判定する道を作らない）。数を変えたら `test:balance:all`・`test:versus`・`test:versus:balance`・`test:expedition:balance`。「べつの もんだい」の敵は sim の `PENALTY_SPAWN`（決定的・たおしても ⚡ なし・対戦は ⚡ が20%へる）。§7
 - 戦闘の計算（`catwars/sim/`）は決定的に保つ（乱数は `sim/rng.ts`。`Math.random` を使わない）。対戦を作り直すときに要る。
