@@ -4,7 +4,7 @@ import { loadPack, rewardWeight, PACK_UNITS, type PackRound, type RoundRegistry 
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
 import { swapEnemyCount } from '../../learn/swap';
-import { Button, Chip, Icon, Panel } from '../ui';
+import { Button, Chip, Icon, Panel, PhraseText } from '../ui';
 import type { Tone } from '../ui';
 
 /**
@@ -45,6 +45,11 @@ interface Props {
   cardLimit?: number | null;
   /** 「べつの もんだい」を おした（その戦闘で nth回め）。敵を 出すのは 受けとった側（sim の PENALTY_SPAWN）。無ければ ボタンを 出さない */
   onSwap?: (nth: number) => void;
+  /**
+   * スマホ縦（2026-12-13）：手札を 戦場に かさねず、戦場の 下に 流れの中で よこ1列（3まい 同じ はば）に 置く。
+   * むずかしさは カードの 上の 色つきの 横長ラベル・⚡は 大きく・単元名／項目名は 2行まで（ことばの きれめで）。押したあとの 動きは 今までどおり
+   */
+  strip?: boolean;
 }
 
 /** 手札の中で シールドのカードを指す番号 */
@@ -63,7 +68,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
 export const ProblemCards: React.FC<Props> = ({
-  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap,
+  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false,
 }) => {
   /** 答えを出した カードの数（シールドの カードは数えない） */
   const [usedCards, setUsedCards] = useState(0);
@@ -179,7 +184,61 @@ export const ProblemCards: React.FC<Props> = ({
 
   return (
     <>
-      {/* 手札（下の操作の列の すぐ上に 横ならび）。エナジーが足りないときは 光る */}
+      {strip ? (
+      /* 手札（スマホ縦）：戦場の 下に 流れの中で よこ1列。かさならない。ひとことの 札（といて⚡／れんぞく／のこり）は 戦場の すみに うかべる（高さを とらない） */
+      <div className="relative flex-shrink-0 px-2 pt-1.5 pb-1.5 z-[60]" data-testid="hand" data-guide="cards"
+        style={{ order: 2, background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong)' }}>
+        <div className="absolute left-2 bottom-full mb-1 flex items-center gap-1.5 pointer-events-none z-[70]">
+          <span className="cw-chip" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
+            といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
+          </span>
+          {cardsLeft !== null && (
+            <span data-testid="cards-left" className="cw-chip cw-tone-danger" style={{ background: 'var(--cw-surface-strong)', minHeight: 28 }}>
+              <span>のこり {cardsLeft} まい</span>
+              <span style={{ color: 'var(--cw-fg-2)' }}>/ {cardLimit}</span>
+            </span>
+          )}
+        </div>
+        {outOfCards && (
+          <div data-testid="cards-out" className="cw-panel cw-panel-strong rounded-cw-md px-3 py-2 text-cw-14 font-bold leading-snug"
+            style={{ color: 'var(--cw-reward)' }}>
+            カードを つかいきった！ いまの ネコで がんばれ
+          </div>
+        )}
+        {shieldLayers > 0 && shieldCard && (
+          <button data-testid="shield-card" type="button" onClick={() => open(SHIELD_IDX)}
+            className="cw-card cw-press cw-tone-action cw-card-on cw-nudge w-full mb-1.5 px-3 py-1 min-h-[48px] flex items-center gap-2">
+            <Icon name="target" size={22} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-cw-14 font-extrabold" style={{ color: 'var(--cw-action)' }}>シールドを わる ×{shieldLayers}</span>
+              <PhraseText text={shieldCard.label} lines={1} className="text-cw-12" style={{ color: 'var(--cw-fg)' }} />
+            </span>
+          </button>
+        )}
+        {!pack && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>よみこみ中…</div>}
+        {pack && pool.length === 0 && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>出せる問題がありません</div>}
+        {!outOfCards && (
+          <div className="grid grid-cols-3 gap-1.5">
+            {hand.map((c, i) => c && (
+              <button key={`${i}-${c.unitKey}-${c.skillId}`} type="button" onClick={() => open(i)}
+                data-band={BANDS[i].band}
+                className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} flex flex-col overflow-hidden min-w-0 min-h-[104px]`}>
+                {/* 上の 色つきの 横長ラベル（むずかしさ。横書き 1行） */}
+                <span className="block w-full px-1 py-1 text-cw-12 font-extrabold text-center whitespace-nowrap"
+                  style={{ background: 'var(--tone-bg)', color: 'var(--tone)', boxShadow: 'inset 0 -1px 0 var(--cw-line)' }}>{BANDS[i].label}</span>
+                {/* ⚡の数は 大きく */}
+                <span className="flex items-center justify-center gap-0.5 font-cw-num text-cw-20 font-black pt-1 whitespace-nowrap" style={{ color: 'var(--cw-reward)' }}>
+                  +{Math.round(rewardOf(c) * comboMultiplier(combo + 1))}<Icon name="energy" size={20} />
+                </span>
+                <PhraseText text={c.label} lines={2} className="px-1.5 pt-0.5 text-cw-14 font-bold leading-tight" style={{ color: 'var(--cw-fg)' }} />
+                <PhraseText text={UNIT_NAME[c.unitKey] ?? ''} lines={2} className="px-1.5 pb-1.5 text-cw-12 leading-tight" style={{ color: 'var(--cw-fg-2)' }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      ) : (
+      /* 手札（下の操作の列の すぐ上に 横ならび）。エナジーが足りないときは 光る */
       <div className="absolute z-[60] flex flex-col gap-1.5 pointer-events-none" data-testid="hand" data-guide="cards"
         style={{ left: 10, right: 72, bottom: 'calc(var(--cw-hotbar-h, 150px) + 10px)' }}>
         <div className="flex items-stretch gap-1.5 flex-wrap pointer-events-auto">
@@ -229,6 +288,7 @@ export const ProblemCards: React.FC<Props> = ({
           ))}
         </div>
       </div>
+      )}
 
       {/* 解く画面（戦闘は止まっている） */}
       {item && pack && (

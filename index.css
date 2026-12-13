@@ -265,3 +265,9 @@ button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-p
 .cw-nudge { animation: cw-nudge 1.4s ease-in-out infinite; }
 @keyframes cw-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
 @media (prefers-reduced-motion: reduce) { .cw-nudge { animation: none; } }
+
+/* スマホ縦の 戦闘（BattleScene の compact。docs/UI_STYLE.md §9）：kit の 体験の帯（TrialBanner。下に fixed・z-index 9990・クラス名なし）は
+   下の ボタンを ふさぐので かくし、上の帯の「たいけん」チップに かえる。条件は usePortraitPhone.ts の PORTRAIT_PHONE_QUERY と同じ */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.cw-battle-compact [style*="z-index: 9990"] { display: none !important; }
+}
