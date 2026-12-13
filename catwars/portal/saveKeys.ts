@@ -32,10 +32,12 @@ export const SAVE_KEYS = {
    * 学級／おためし の入れかえには 入る（そのセーブの子が 見たかどうか）
    */
   guide: 'catwars-guide-seen-v1',
+  /** スマホ縦の戦場の「2本指で うごかす」案内を 見せた か（2026-12-13。BattleScene）。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない） */
+  pinchHint: 'catwars-pinch-hint-v1',
 } as const;
 
 /** ストアではない鍵（学級／おためし の入れかえには入るが、サーバに送るセーブ＝saveBundle には入れない） */
-export const NON_STORE_KEYS = ['outbox', 'sentHash', 'guide'] as const;
+export const NON_STORE_KEYS = ['outbox', 'sentHash', 'guide', 'pinchHint'] as const;
 
 /** zustand の persist で しまっている ストアの id（saveBundle が まとめる） */
 export type SaveStoreId = Exclude<keyof typeof SAVE_KEYS, (typeof NON_STORE_KEYS)[number]>;

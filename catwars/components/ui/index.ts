@@ -7,6 +7,7 @@ export type { Tone } from './Card';
 export { TitleBar } from './TitleBar';
 export { StatPill } from './StatPill';
 export { Chip } from './Chip';
+export { PhraseText } from './PhraseText';
 export { SectionTitle } from './SectionTitle';
 export { ProgressBar } from './ProgressBar';
 export { Notice } from './Notice';

@@ -1,7 +1,10 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { GameState, Troop, BuildingType, BattleEntity, GRID_W, GRID_H } from '../../types';
 import { BUILDING_STATS } from '../../constants';
-import { Button, Chip, FacilityImg, Icon, Panel, StatPill, TitleBar, type IconName } from '../ui';
+import { Button, Chip, ConfirmDialog, FacilityImg, Icon, Panel, StatPill, TitleBar, type IconName } from '../ui';
+import { isTrial, endTrial } from 'learning-app-kit/sync';
+import { usePortraitPhone } from '../../utils/usePortraitPhone';
+import { SAVE_KEYS } from '../../portal/saveKeys';
 import { TerrainLayer } from './TerrainLayer';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
@@ -295,6 +298,8 @@ export const BattleScene: React.FC<Props> = ({
   /** 自分がどちらのプレイヤーか。PvEでは常に P1 */
   const localPlayer: PlayerId = pvp?.localPlayer ?? 'P1';
   const isPvp = !!pvp;
+  /** スマホ縦（2026-12-13）：戦場を 画面の半分に・問題カードは 戦場の 下に よこ1列・下の操作は タブ。iPad・横は 今までどおり（docs/UI_STYLE.md §9） */
+  const compact = usePortraitPhone();
   // ══════════════════════════════════════════════════════════════════════
   // このコンポーネントは「決定論シミュレーション（catwars/sim/）を駆動して
   // 描画するだけの殻」になっている。ゲーム状態は一切 React state に持たない。
@@ -319,6 +324,11 @@ export const BattleScene: React.FC<Props> = ({
   const [briefingOpen, setBriefingOpen] = useState(true);
   const [battlePaused, setBattlePaused] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
+  // スマホ縦：下の操作の タブ・たいきゃくの かくにん・たいけんの しるし・「2本指で〜」の案内（はじめの1回だけ）
+  const [dockTab, setDockTab] = useState<'cats' | 'build' | 'spell'>('cats');
+  const [retreatAsk, setRetreatAsk] = useState(false);
+  const [trialAsk, setTrialAsk] = useState(false);
+  const [pinchHint, setPinchHint] = useState(false);
   /** この戦闘で解いた問題の数・うち まちがえずに解けた数（星と結果の画面に使う） */
   const quizStatsRef = useRef({ answered: 0, perfect: 0 });
   // ── 図鑑（CW-4c）：見た敵・たおした敵を 盤上の出入りから拾う（sim の外。sim には手を入れない）──
@@ -410,6 +420,19 @@ export const BattleScene: React.FC<Props> = ({
   // 案内役（サクにゃん）：はじめての戦闘で ブリーフィングが 閉じたあと 戦い方を 説明する。出ているあいだは 戦闘を とめる
   const guideOpen = useGuideStore((g) => g.active !== null);
   useFirstVisitGuide('sortie', !isPvp && !briefingOpen && !battleResult);
+  // スマホ縦：「2本指で うごかす・ひろげる」は はじめての 1回だけ（5秒）。知らせ・案内役と かさならないよう、案内役が 閉じてから
+  useEffect(() => {
+    if (!compact || briefingOpen || guideOpen || battleResult) return;
+    let seen = false;
+    try { seen = localStorage.getItem(SAVE_KEYS.pinchHint) === '1'; } catch { /* 読めなければ 出す */ }
+    if (seen) return;
+    setPinchHint(true);
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem(SAVE_KEYS.pinchHint, '1'); } catch { /* のこせなくても 遊べる */ }
+      setPinchHint(false);
+    }, 5000);
+    return () => { window.clearTimeout(t); setPinchHint(false); };
+  }, [compact, briefingOpen, guideOpen, !!battleResult]);
   // ネコを出せる場所（コア・キャンプの まわり）：うすく 見せる。sim の canDeployAt と 同じ inDeployReach
   const reachZone = runner.statics.deployZones[localPlayer];
   const reachAnchors = deployAnchors(simState, localPlayer);
@@ -463,10 +486,31 @@ export const BattleScene: React.FC<Props> = ({
     return () => ro.disconnect();
   }, []);
 
+  // ひとこと通知。スマホ縦は 戦場の 上はしの 細い帯に 出して 2秒で きえる（新しい知らせが 来たら 前の タイマーは やめる）
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
+  const msgTimerRef = useRef<number | undefined>(undefined);
+  /** スマホ縦の 下の操作の 行の数（ネコの数＋強化 を 4れつに ならべた 数。どの タブも 同じ高さ＝切りかえで 戦場が 動かない） */
+  const dockRows = Math.max(1, Math.ceil((availableTroops.length + 1) / 4));
   const showMessage = (text: string, ms = 2000) => {
     setTriggerMessage(text);
-    window.setTimeout(() => setTriggerMessage(null), ms);
+    window.clearTimeout(msgTimerRef.current);
+    msgTimerRef.current = window.setTimeout(() => setTriggerMessage(null), compactRef.current ? Math.min(ms, 2000) : ms);
   };
+  useEffect(() => () => window.clearTimeout(msgTimerRef.current), []);
+
+  // スマホ縦の戦闘のあいだ：kit の 体験の帯（下に fixed で 出て 下の ボタンを ふさぐ）を CSS で かくし、上の帯の「たいけん」に かえる
+  useEffect(() => {
+    if (!compact) return;
+    document.body.classList.add('cw-battle-compact');
+    return () => document.body.classList.remove('cw-battle-compact');
+  }, [compact]);
+  // 「たいけん」を 押して「おわる？」に なったら、しばらくして もとに もどる（まちがえて 終わらせない）
+  useEffect(() => {
+    if (!trialAsk) return;
+    const t = window.setTimeout(() => setTrialAsk(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [trialAsk]);
 
   // ── SimEvent を見た目に変換する ──
   const applyEvents = useCallback((events: SimEvent[]) => {
@@ -703,7 +747,7 @@ export const BattleScene: React.FC<Props> = ({
     if (!selectedTroopId) return;
     if (isBlockedCell(r.state, r.statics, x, y)) return;
     if (!canDeployAt(r.state, r.statics, localPlayer, x, y)) {
-      showMessage('ここには 出せないよ！ コアや キャンプの まわりの 水色の ところから 出そう', 2200);
+      showMessage(compact ? 'ここには 出せないよ！ 水色の ところに 出そう' : 'ここには 出せないよ！ コアや キャンプの まわりの 水色の ところから 出そう', 2200);
       return;
     }
     const line = r.cfg.unitStats[localPlayer][selectedTroopId];
@@ -878,6 +922,32 @@ export const BattleScene: React.FC<Props> = ({
        `}</style>
 
        {/* 上の帯：章・段・脅威・⚡・たいきゃく */}
+       {compact ? (
+         // スマホ縦：章・⚡・たいけん（体験版だけ）・たいきゃく（上の すみ・かくにんつき）・？ だけ。段・脅威は 戦場の 左上の 小さな 札に
+         <TitleBar
+           title={expedition ? <span className="inline-flex items-center gap-2"><Icon name={expedition.ruleIcon} size={24} />{expedition.label ?? '遠征'}</span> : `第${chapter.no}章`}
+           subtitle={chapter.title}
+           className="!z-50 !px-3 !gap-2 !py-1.5 !min-h-[56px]"
+           data-testid="battle-topbar"
+           help={isPvp ? undefined : 'sortie'}
+           right={<>
+             <span data-guide="energy"><StatPill icon="energy" value={Math.floor(gold)} label="エナジー" data-testid="energy" /></span>
+             {!isPvp && isTrial() && (
+               // 体験版：小さな「たいけん」。押すと「おわる？」に かわる（もういちど 押すと 体験を おわる）。4秒で もとに もどる
+               <button type="button" data-testid="trial-chip-battle" aria-label={trialAsk ? 'たいけんを おわる' : 'たいけんばん。きろくは のこらないよ'}
+                 onClick={() => { if (trialAsk) endTrial(); else setTrialAsk(true); }}
+                 className={`cw-btn cw-press cw-btn-secondary ${trialAsk ? 'cw-tone-danger' : 'cw-tone-reward'} min-h-[44px] px-2.5 text-cw-14 flex-shrink-0`}
+                 style={{ color: 'var(--tone)', boxShadow: 'var(--tone-lit)' }}>
+                 {trialAsk ? 'おわる？' : 'たいけん'}
+               </button>
+             )}
+             <Button variant="secondary" size="sm" className="!px-0 !min-w-[44px] w-[44px] flex-shrink-0" aria-label="たいきゃく する" data-testid="retreat"
+               onClick={() => { setRetreatAsk(true); if (!isPvp) setBattlePaused(true); }}>
+               <Icon name="back" size={22} />
+             </Button>
+           </>}
+         />
+       ) : (
        <TitleBar
          title={expedition ? <span className="inline-flex items-center gap-2"><Icon name={expedition.ruleIcon} size={28} />{expedition.label ?? '遠征'}</span> : `第${chapter.no}章`}
          subtitle={chapter.title}
@@ -904,6 +974,7 @@ export const BattleScene: React.FC<Props> = ({
            </Button>
          </>}
        />
+       )}
 
        {/* 問題カード（戦闘の主役の操作）。エナジーは自動ではたまらず、カードを解いて手に入れる。
            解いている間は戦闘を止める（対戦のときは止めない）。 */}
@@ -923,11 +994,12 @@ export const BattleScene: React.FC<Props> = ({
            onShieldBreak={() => { shieldsBrokenRef.current += 1; issue({ type: 'BREAK_SHIELD', player: localPlayer }); }}
            cardLimit={isPvp ? null : cardLimitFor(chapter, tier, assistLevel)}
            onSwap={isPvp ? undefined : (nth) => issue({ type: 'PENALTY_SPAWN', player: localPlayer, count: swapEnemyCount(nth) })}
+           strip={compact}
          />
        )}
 
        {/* 戦闘中の ひとこと通知 */}
-       {triggerMessage && (
+       {!compact && triggerMessage && (
          <div role="status" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
            style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
            {triggerMessage}
@@ -977,6 +1049,7 @@ export const BattleScene: React.FC<Props> = ({
          className="flex-1 relative overflow-hidden flex items-center justify-center"
          data-guide="field"
          style={{
+           ...(compact ? { order: 1, minHeight: 0 } : null),
            backgroundImage: 'radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.6) 0, transparent 100%), radial-gradient(1px 1px at 70% 60%, rgba(255,255,255,0.5) 0, transparent 100%), radial-gradient(1px 1px at 40% 80%, rgba(34,211,238,0.5) 0, transparent 100%), radial-gradient(1.5px 1.5px at 85% 20%, rgba(168,85,247,0.5) 0, transparent 100%)',
            backgroundColor: 'var(--cw-bg-1)',
          }}
@@ -984,7 +1057,7 @@ export const BattleScene: React.FC<Props> = ({
         {/* 青⇄赤の回転オーラ（CAT-WARS 世界観の動的バックドロップ） */}
         <div className="cw-battle-aura" />
         {/* contentSize を渡すと盤面が表示領域に自動で収まる（iPad 横向きで下が切れていた対策） */}
-        <PinchZoomLayer contentSize={{ width: GRID_W * 40, height: GRID_H * 40 }} minScale={0.25}>
+        <PinchZoomLayer contentSize={{ width: GRID_W * 40, height: GRID_H * 40 }} minScale={0.25} compact={compact}>
           {/* ISOMETRIC CONTAINER */}
           <div
             className="relative iso-container shadow-2xl"
@@ -1516,13 +1589,40 @@ export const BattleScene: React.FC<Props> = ({
             {/* Spawn Ground Overlay */}
             {!battleStarted && (
                <div className="absolute inset-0 pointer-events-none flex items-center justify-center iso-item" style={{ border: '3px dashed rgba(110,231,183,0.45)' }}>
+                  {!compact && (
                   <span className="cw-panel cw-panel-strong text-cw-16 font-bold py-3 px-6 rounded-cw-pill " style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
                      ネコは 水色の ところ（コアと キャンプの まわり）を タップして 出そう
                   </span>
+                  )}
                </div>
             )}
           </div>
         </PinchZoomLayer>
+
+        {/* スマホ縦：戦場の 上はしの 細い帯（知らせ・えらんだ ものの つかいかた・はじめの 案内）。1つだけ 出す・タップを ふさがない・2秒の 知らせは きえる */}
+        {compact && (() => {
+          const note = triggerMessage
+            ?? (selectedSpell ? 'まほうを おく 場所を タップ' : buildMode ? '配置する場所を タップ'
+              : !battleStarted ? 'ネコを えらんで 水色の ところを タップ'
+              : pinchHint ? '2本指で うごかす・ひろげる' : null);
+          return note ? (
+            <div role="status" data-testid="battle-notice" className="cw-enter absolute left-2 right-2 top-2 z-[85] pointer-events-none flex justify-center">
+              <span className="cw-panel cw-panel-strong text-cw-14 font-bold px-3 py-1 rounded-cw-pill text-center leading-snug text-balance"
+                style={{ color: triggerMessage ? 'var(--cw-fg)' : 'var(--cw-action)', boxShadow: `var(--cw-shadow-panel), ${triggerMessage ? 'var(--cw-lit-reward)' : 'var(--cw-lit-action)'}` }}>
+                {note}
+              </span>
+            </div>
+          ) : null;
+        })()}
+        {/* スマホ縦：むずかしさ・脅威・サポートの 札（上の帯に 入らないぶん）。戦場の 左上・タップは とおす */}
+        {compact && (tier !== 'normal' || expedition || threat >= 1 || assistLevel > 0) && (
+          <div className="absolute left-2 top-12 z-[80] flex flex-wrap gap-1.5 pointer-events-none max-w-[70%]" data-testid="battle-tags">
+            {tier !== 'normal' && <Chip tone={tier === 'hard' ? 'rare' : 'danger'}>{TIER_INFO[tier].label}</Chip>}
+            {expedition && <span data-testid="expedition-enemy-level"><Chip tone="danger">てき Lv.{expedition.enemyLevel}</Chip></span>}
+            {threat >= 1 && <Chip tone="danger"><Icon name="warn" size={16} />脅威 Lv.{threat}</Chip>}
+            {assistLevel > 0 && <Chip tone="growth">{ASSIST_LEVELS[assistLevel].label}</Chip>}
+          </div>
+        )}
        </div>
 
        {/* ネコへの めいれい（ネコを タップすると 出る。ひろげた 盤面の外に 出して、的を 48px に保つ） */}
@@ -1533,7 +1633,7 @@ export const BattleScene: React.FC<Props> = ({
          const nm = fam ? fam.forms[Math.max(0, getStage(ent.subType) - 1)]?.name ?? fam.displayName : '';
          return (
            <Panel strong pad={false} className="absolute z-[90] px-3 py-2 flex flex-col items-center gap-1.5 cw-enter" data-testid="order-menu"
-             style={{ top: 124, maxWidth: '96vw', ...(ent.x > GRID_W / 2 ? { left: 12 } : { right: 72 }) }}>
+             style={{ top: compact ? 68 : 124, maxWidth: '96vw', ...(ent.x > GRID_W / 2 ? { left: 12 } : { right: compact ? 12 : 72 }) }}>
              <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-fg-2)' }}>{nm} への めいれい ・ 行き先か 敵を タップでも OK</span>
              <div className="flex gap-2">
                {(
@@ -1639,8 +1739,145 @@ export const BattleScene: React.FC<Props> = ({
          );
        })()}
 
-       {/* 下の操作の列：まほう・たてる（上の段）／出撃するネコ（下の段）。的は 48px いじょう */}
+       {/* スマホ縦の 下の操作：「ネコ」「たてもの」「じゅもん」の 3つの タブ（いちどに 1つだけ 見せる）。中は 4れつの ます（1つ 60px いじょう）。
+           よく つかう「ネコ」を はじめに ひらく。⚡の 数は 各ボタンの 中に。どの タブも 同じ 高さ（切りかえで 戦場が 動かない） */}
+       {compact && (
+         <div ref={hotbarRef} className="px-2 pt-1.5 z-50 relative flex flex-col gap-1.5 flex-shrink-0" data-testid="battle-hotbar" data-guide="hotbar"
+           style={{ order: 3, paddingBottom: 'max(env(safe-area-inset-bottom), 6px)', background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong), inset 0 2px 0 var(--cw-top-light)' }}>
+           <div role="tablist" aria-label="下の そうさ" className="grid grid-cols-3 gap-1.5">
+             {([
+               { id: 'cats' as const, label: 'ネコ', icon: 'cats' as const, tone: 'cat' },
+               { id: 'build' as const, label: 'たてもの', icon: 'wall' as const, tone: 'action' },
+               { id: 'spell' as const, label: 'じゅもん', icon: 'heal' as const, tone: 'rare' },
+             ]).map(t => (
+               <button key={t.id} type="button" role="tab" aria-selected={dockTab === t.id} data-testid={`dock-tab-${t.id}`}
+                 onClick={() => { sfx.tap?.(); setDockTab(t.id); }}
+                 className={`cw-seg cw-press cw-tone-${t.tone} min-h-[44px] flex items-center justify-center gap-1.5 text-cw-14 font-extrabold`}>
+                 <Icon name={t.icon} size={22} />{t.label}
+               </button>
+             ))}
+           </div>
+           <div role="tabpanel" className="grid grid-cols-4 gap-1.5 content-start" data-testid={`dock-${dockTab}`}
+             style={{ minHeight: dockRows * 60 + (dockRows - 1) * 6 }}>
+             {dockTab === 'cats' && (<>
+               {availableTroops.map(troop => {
+                 const fam = CHARACTER_BY_ID[troop.id];
+                 const baseStage = getStage(troop.id);
+                 const tr = tempRank[troop.id] ?? 0;
+                 const formName = fam ? fam.forms[baseStage - 1].name : troop.name;
+                 const sprite = troopSpriteUrl(troop.id, baseStage) ?? `/assets/sprites/${troop.id}.png`;
+                 const cost = Math.round((runner.cfg.unitStats[localPlayer][troop.id]?.cost ?? 0) * runner.cfg.costMult[localPlayer]);
+                 const cdLeft = deployCooldownLeftMs(troop.id);
+                 const affordable = Math.floor(gold) >= cost && cdLeft <= 0;
+                 const sel = selectedTroopId === troop.id;
+                 return (
+                   <button key={troop.id} type="button" aria-pressed={sel} aria-disabled={!affordable || undefined} data-troop={troop.id}
+                     onClick={() => { setSelectedTroopId(troop.id); setSelectedSpell(null); setBuildMode(null); }}
+                     className={`cw-card cw-press cw-tone-cat relative min-h-[60px] min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${sel ? 'cw-card-on' : ''}`}
+                     style={sel ? { background: 'var(--tone-bg)' } : undefined}>
+                     <img src={sprite} alt={troop.id} style={{ width: 32, height: 32, objectFit: 'contain', imageRendering: 'crisp-edges' }} draggable={false} />
+                     <span className="text-cw-12 font-bold leading-none truncate w-full text-center" style={{ color: affordable ? 'var(--cw-fg)' : 'var(--cw-fg-3)' }}>{formName}</span>
+                     <span className="flex items-center gap-0.5 font-cw-num text-cw-12 font-black leading-none" style={{ color: affordable ? 'var(--cw-reward)' : 'var(--cw-fg-3)' }}>
+                       {cost}<Icon name="energy" size={14} />
+                     </span>
+                     {tr > 0 && (
+                       <span className="absolute top-0.5 left-0.5 text-cw-12 font-black px-1 rounded-cw-pill font-cw-num leading-[16px]" style={{ background: 'var(--cw-reward)', color: 'var(--cw-on-color)' }}>+{tr}</span>
+                     )}
+                     {baseStage > 1 && (
+                       <span className="absolute top-0.5 right-0.5 text-cw-12 font-black px-1 rounded-cw-pill leading-[16px] whitespace-nowrap"
+                         style={{ background: 'var(--cw-surface-strong)', color: fam?.accent ?? 'var(--cw-reward)', boxShadow: `inset 0 0 0 1px ${fam?.accent ?? 'var(--cw-reward)'}` }}>
+                         進化{baseStage}
+                       </span>
+                     )}
+                     {cdLeft > 0 && (
+                       <div className="absolute inset-0 rounded-cw-md flex items-center justify-center" style={{ background: 'rgba(6,10,28,0.7)' }}>
+                         <span className="font-cw-num text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{(cdLeft / 1000).toFixed(1)}</span>
+                       </div>
+                     )}
+                   </button>
+                 );
+               })}
+               {/* 一時ランクアップ（えらんだ ネコを ⚡で 強化）。ネコを えらぶまでは 押せない（場所は いつも 同じ） */}
+               {(() => {
+                 const fam = selectedTroopId ? CHARACTER_BY_ID[selectedTroopId] : undefined;
+                 const rankCost = fam && selectedTroopId ? Math.round((runner.cfg.unitStats[localPlayer][selectedTroopId]?.cost ?? fam.cost.gold) * 3) : 0;
+                 const can = !!fam && Math.floor(gold) >= rankCost;
+                 return (
+                   <button type="button" disabled={!can} data-testid="rank-up"
+                     aria-label={fam ? `${fam.displayName}を 強化（${rankCost}エナジー）` : '強化（ネコを えらぶと つかえるよ）'}
+                     onClick={() => {
+                       if (!selectedTroopId || Math.floor(gold) < rankCost) return;
+                       issue({ type: 'BUY_RANK', player: localPlayer, troopId: selectedTroopId });
+                       sfx.correct();
+                     }}
+                     className="cw-btn cw-press cw-btn-secondary cw-tone-growth flex-col !gap-0.5 min-h-[60px] min-w-0 px-0.5"
+                     style={can ? { boxShadow: 'var(--tone-lit)', background: 'var(--tone-bg)' } : undefined}>
+                     <Icon name="buff" size={26} />
+                     <span className="text-cw-12 font-bold leading-none">強化</span>
+                     <span className="flex items-center gap-0.5 font-cw-num text-cw-12 font-black leading-none">{fam ? rankCost : '—'}{fam && <Icon name="energy" size={14} />}</span>
+                   </button>
+                 );
+               })()}
+             </>)}
+             {dockTab === 'build' && (<>
+               {IN_BATTLE_BUILD_OPTIONS.map(type => {
+                 const bCost = IN_BATTLE_BUILD_COSTS[type] ?? 0;
+                 const canAfford = Math.floor(gold) >= bCost;
+                 const selected = buildMode === type;
+                 return (
+                   <button key={type} type="button" aria-pressed={selected}
+                     aria-label={`${BUILDING_STATS[type].name}を たてる（${bCost}エナジー）`}
+                     disabled={!canAfford && !selected}
+                     onClick={() => { setBuildMode(selected ? null : type); setSelectedTroopId(null); setSelectedSpell(null); }}
+                     className={`cw-card cw-press cw-tone-action min-h-[60px] min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${selected ? 'cw-card-on' : ''}`}
+                     style={selected ? { background: 'var(--tone-bg)' } : undefined}>
+                     <FacilityImg type={type} size={30} style={!canAfford && !selected ? { filter: 'grayscale(1) brightness(.8)' } : undefined} />
+                     <span className="text-cw-12 font-bold leading-none truncate w-full text-center" style={{ color: canAfford || selected ? 'var(--cw-fg)' : 'var(--cw-fg-3)' }}>{BUILDING_STATS[type].name}</span>
+                     <span className="flex items-center gap-0.5 font-cw-num text-cw-12 font-black leading-none" style={{ color: canAfford || selected ? 'var(--cw-reward)' : 'var(--cw-fg-3)' }}>
+                       {bCost}<Icon name="energy" size={14} />
+                     </span>
+                   </button>
+                 );
+               })}
+             </>)}
+             {dockTab === 'spell' && (<>
+               {([
+                 { id: 'HEAL' as const, label: 'かいふく', icon: 'heal' as const, tone: 'growth', cost: 60 },
+                 { id: 'RAGE' as const, label: 'げきおこ', icon: 'rage' as const, tone: 'cat', cost: 80 },
+               ]).map(sp => {
+                 const sel = selectedSpell === sp.id;
+                 const none = spellCounts[sp.id] <= 0;
+                 return (
+                   <button key={sp.id} type="button" aria-pressed={sel} aria-disabled={none || undefined} disabled={none} data-spell={sp.id}
+                     onClick={() => { setSelectedSpell(sp.id); setSelectedTroopId(null); setBuildMode(null); }}
+                     className={`cw-card cw-press cw-tone-${sp.tone} min-h-[60px] min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${sel ? 'cw-card-on' : ''}`}
+                     style={sel ? { background: 'var(--tone-bg)' } : undefined}>
+                     <Icon name={sp.icon} size={28} />
+                     <span className="text-cw-12 font-bold leading-none" style={{ color: none ? 'var(--cw-fg-3)' : 'var(--cw-fg)' }}>{sp.label}</span>
+                     <span className="font-cw-num text-cw-12 font-black leading-none" style={{ color: none ? 'var(--cw-fg-3)' : 'var(--cw-fg-2)' }}>のこり {spellCounts[sp.id]}</span>
+                   </button>
+                 );
+               })}
+               {([
+                 { id: 'HEAL' as const, label: 'かいふく', icon: 'heal' as const, cost: 60 },
+                 { id: 'RAGE' as const, label: 'げきおこ', icon: 'rage' as const, cost: 80 },
+               ]).map(sp => (
+                 <button key={`buy-${sp.id}`} type="button" disabled={gold < sp.cost} aria-label={`${sp.label}を ふやす（${sp.cost}エナジー）`}
+                   onClick={() => issue({ type: 'BUY_SPELL', player: localPlayer, spell: sp.id })}
+                   className="cw-btn cw-press cw-btn-secondary min-h-[60px] min-w-0 flex-col !gap-0.5 px-0.5">
+                   <span className="flex items-center gap-0.5 text-cw-12 font-bold leading-none"><span aria-hidden>＋</span><Icon name={sp.icon} size={22} /></span>
+                   <span className="text-cw-12 font-bold leading-none">ふやす</span>
+                   <span className="flex items-center gap-0.5 font-cw-num text-cw-12 font-black leading-none">{sp.cost}<Icon name="energy" size={14} /></span>
+                 </button>
+               ))}
+             </>)}
+           </div>
+         </div>
+       )}
+
+       {/* 下の操作の列：まほう・たてる（上の段）／出撃するネコ（下の段）。的は 48px いじょう（iPad・横。スマホ縦は 上の タブ） */}
        {/* iPad 横向きでは画面の高さが限られるため、2段にまとめている */}
+       {!compact && (
        <div ref={hotbarRef} className="px-3 py-2 z-50 relative flex flex-col gap-2 flex-shrink-0" data-testid="battle-hotbar" data-guide="hotbar"
          style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong), inset 0 2px 0 var(--cw-top-light)' }}>
          {/* 上の段：魔法（えらぶ・ふやす） */}
@@ -1786,6 +2023,13 @@ export const BattleScene: React.FC<Props> = ({
          </div>
 
        </div>
+       )}
+
+       {/* スマホ縦：たいきゃくは アプリの中の かくにん（window.confirm は 使わない） */}
+       <ConfirmDialog open={retreatAsk} variant="danger" title="たいきゃく する？" message="この たたかいは ここで おわるよ。"
+         confirmLabel="たいきゃく" cancelLabel="やめる"
+         onConfirm={() => { setRetreatAsk(false); onEndBattle(false, { gold: 0 }); }}
+         onCancel={() => { setRetreatAsk(false); if (!isPvp && !quizOpen) setBattlePaused(false); }} />
 
        {/* 開戦ブリーフィング（②: 戦いのタイトル・敵の背景・作戦の一言） */}
        {briefingOpen && (

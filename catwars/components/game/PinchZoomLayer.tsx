@@ -14,6 +14,11 @@ interface Props {
   /** 自動フィット時の余白（左右・上下に確保する割合） */
   fitPadding?: number;
   className?: string;
+  /**
+   * スマホ縦（2026-12-13）：＋ − の ボタンと「2本指で〜」の案内を 出さず、「ぜんたいを 見る」1つだけを すみに 小さく出す
+   * （ズームは 2本指で できる。案内は 親が 1回だけ 出す）
+   */
+  compact?: boolean;
 }
 
 function clamp(v: number, min: number, max: number) {
@@ -34,6 +39,7 @@ export const PinchZoomLayer: React.FC<Props> = ({
   contentSize,
   fitPadding = 0.98,
   className,
+  compact = false,
 }) => {
   const [t, setT] = useState({ scale: initialScale, x: 0, y: 0 });
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -159,37 +165,47 @@ export const PinchZoomLayer: React.FC<Props> = ({
         {children}
       </div>
 
-      {/* Zoom controls */}
-      <div className="absolute bottom-2 right-2 z-[80] flex flex-col gap-2 pointer-events-auto">
-        <button
-          onClick={() => zoomBy(1.25)}
-          className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
-          aria-label="ズームイン"
-        >
-          ＋
+      {compact ? (
+        // スマホ縦：全体を 見る 1つだけ（44px）。＋ − は 2本指で できるので 出さない
+        <button type="button" onClick={reset} data-testid="fit-all" aria-label="ぜんたいを 見る"
+          className="cw-btn cw-press cw-btn-secondary absolute bottom-2 right-2 z-[80] min-h-[44px] min-w-[44px] px-3 text-cw-12">
+          ぜんたいを 見る
         </button>
-        <button
-          onClick={() => zoomBy(0.8)}
-          className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
-          aria-label="ズームアウト"
-        >
-          －
-        </button>
-        <button
-          onClick={reset}
-          className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
-          aria-label="リセット"
-        >
-          ⟳
-        </button>
-      </div>
+      ) : (
+        <>
+          {/* Zoom controls */}
+          <div className="absolute bottom-2 right-2 z-[80] flex flex-col gap-2 pointer-events-auto">
+            <button
+              onClick={() => zoomBy(1.25)}
+              className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
+              aria-label="ズームイン"
+            >
+              ＋
+            </button>
+            <button
+              onClick={() => zoomBy(0.8)}
+              className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
+              aria-label="ズームアウト"
+            >
+              －
+            </button>
+            <button
+              onClick={reset}
+              className="cw-btn cw-press cw-btn-secondary w-12 h-12 !px-0 text-cw-20"
+              aria-label="リセット"
+            >
+              ⟳
+            </button>
+          </div>
 
-      {/* Hint */}
-      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[80] pointer-events-none">
-        <span className="cw-chip whitespace-nowrap" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg-2)' }}>
-          2本指でうごかす・ひろげる
-        </span>
-      </div>
+          {/* Hint */}
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[80] pointer-events-none">
+            <span className="cw-chip whitespace-nowrap" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg-2)' }}>
+              2本指でうごかす・ひろげる
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 };

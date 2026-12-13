@@ -58,6 +58,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **スキルは `data/skills.ts`（数値）と `sim/simulate.ts`（きまり）の2か所。** sim には試合開始時に開いているスキルを焼きこむ（sim の中でストアを読まない）。変えたら `npm run test:sim` と `test:balance:all`。
 - **章の開放の 学習の条件は `learn/chapterMastery.ts` の 1か所。** 数（`MASTERY_RATIO_*`・`MASTERY_ITEMS_CAP`）を変えたら `npm run test:chapters:balance` と `test:progress`。数えるのは ひらいている 単元だけ・読めないときは 閉じる・一度 ひらいた章は 閉じなおさない・新しい通信は 足さない（`docs/REBUILD_SPEC.md` §9）。
 - **放置で増える収入を作らない。** 施設は持ちつづけるが、その日に動かすには その日の学習が要る（`activeFacilityLimit`）。
+- **スマホ縦（`(orientation: portrait) and (max-width: 600px)`）の戦闘画面は `BattleScene` の `compact` で 並べかえる**（戦場を 画面の半分に・問題カードは 戦場の 下に よこ1列（`ProblemCards` の `strip`）・下の操作は 3つの タブ・知らせは 戦場の 上の 細い帯1つ・たいきゃくは 上の すみ＋確認）。**iPad・横の 見た目は 変えない。** 新しい ボタン・知らせを 足すときは かさならない場所に（`docs/UI_STYLE.md` §9・`node scripts/e2e/portrait.mjs`）。
 - **ネコを出せる場所は「コアと キャンプの まわり（半径 `DEPLOY_REACH`）の中で、かつ自陣ゾーンの中」だけ。判定は `sim/simulate.ts` の `inDeployReach` の1か所**（画面・対戦の `placeableCells`・想定プレイヤー・sim が同じ関数。ゾーンだけで判定する道を作らない）。数を変えたら `test:balance:all`・`test:versus`・`test:versus:balance`・`test:expedition:balance`。「べつの もんだい」の敵は sim の `PENALTY_SPAWN`（決定的・たおしても ⚡ なし・対戦は ⚡ が20%へる）。§7
 - 戦闘の計算（`catwars/sim/`）は決定的に保つ（乱数は `sim/rng.ts`。`Math.random` を使わない）。対戦を作り直すときに要る。
 - 他社ゲームの固有名（タウンホール・エリクサー・バーバリアンなど）を新しく足さない。残っているものは独自の名前に置きかえる。
