@@ -9,7 +9,7 @@
  * - `target` は 光る枠で 示す場所＝画面の部品に つけた `data-guide="名前"`。見つからなければ 枠なしで 文だけ 出す。
  * - 数・きまりを 書き写している文は docs/REBUILD_SPEC.md と 同じ（変えたら ここも 直す）。
  * - 絵は 先生の 4まい（`public/assets/guide/sukenyan-{smile,idea,hmm,serious}.webp`。320×320・透明背景・胸から上。`scripts/import-pop-sprites.mjs`）。
- *   読めないときは むかしの 手書き SVG（`sakunyan-<顔>.svg`。消さない）。docs/ART_LIST.md。いまの smile は serious と 同じ 絵（グッドサインの にっこり顔）。先生の 4まいめが 来たら 新しい 名前で 足して 差しかえる。
+ *   読めないときは むかしの 手書き SVG（`sakunyan-<顔>.svg`。消さない）。docs/ART_LIST.md。smile は 先生の 4まいめ（`sukenyan-smile-2.webp`・手を ふる にっこり。2026-12-14）。古い `sukenyan-smile.webp`（serious と 同じ絵）は 残してある（使わない）。
  */
 
 export const GUIDE_NAME = 'スケにゃん';
@@ -34,7 +34,9 @@ export interface GuideDef {
 export const GUIDE_ART_BASE = '/assets/guide/sukenyan';
 /** むかしの 案内役「サクにゃん」の 手書き SVG（読めないときの 控え。消さない） */
 export const GUIDE_ART_FALLBACK_BASE = '/assets/guide/sakunyan';
-export const guideArt = (face: GuideFace): string[] => [`${GUIDE_ART_BASE}-${face}.webp`, `${GUIDE_ART_FALLBACK_BASE}-${face}.svg`];
+/** にっこりだけ 先生の 4まいめ（手を ふる 絵。2026-12-14）。同じ名前で 上書きせず 新しい名前 `smile-2` で 足した。ほかの 顔は 今のまま */
+const ART_FILE: Record<GuideFace, string> = { smile: 'smile-2', idea: 'idea', hmm: 'hmm', serious: 'serious' };
+export const guideArt = (face: GuideFace): string[] => [`${GUIDE_ART_BASE}-${ART_FILE[face]}.webp`, `${GUIDE_ART_FALLBACK_BASE}-${face}.svg`];
 
 export const GUIDES: Record<GuideId, GuideDef> = {
   sortie: {

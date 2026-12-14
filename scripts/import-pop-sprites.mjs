@@ -11,6 +11,8 @@
  *   ネコ・宇宙人   <系統>-<段>（melee-1 … boss-overlord-3・alien-1）   → public/assets/sprites/pop/chars/<名前>.webp      320×320
  *   敵・章の ボス  enemy-<種類>・boss-ch1〜ch8                         → public/assets/sprites/pop/enemies/<名前>.webp    320×320
  *   案内役         guide-smile | idea | hmm | serious                   → public/assets/guide/sukenyan-<顔>.webp             320×320（胸から上。下は 切らない）
+ *                  guide-smile-2（先生の 4まいめ・手をふる にっこり。2026-12-14）   → public/assets/guide/sukenyan-smile-2.webp
+ *   施設7          fac-core|generator|barracks|camp|wall|turret|trap          → public/assets/sprites/pop/facilities/<名前>.webp  320×320（2026-12-14。`FacilityImg.tsx` が 読む）
  *
  * へんかん：ふちから つながる 白を 消す → ふちの 白い にじみを 取る → キャラの 外枠で 切りぬく → 正方形に 余白（約6%）→ 320px・品質 85・透過。
  * **向き**：ネコは 右むき・敵と ボスは 左むき（`enemySprites.ts` は 反転しない）。届いた 絵が ぎゃくの ものは FLIP の 表で 左右はんてん。
@@ -38,11 +40,13 @@ const ENEMY_NAMES = [
   ...['grunt', 'shooter', 'runner', 'brute', 'guard', 'medic', 'kamikaze', 'flyer', 'elite'].map((k) => `enemy-${k}`),
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `boss-ch${n}`),
 ];
-const GUIDE_FACES = ['smile', 'idea', 'hmm', 'serious'];
+const GUIDE_FACES = ['smile', 'idea', 'hmm', 'serious', 'smile-2'];
+const FAC_NAMES = ['fac-core', 'fac-generator', 'fac-barracks', 'fac-camp', 'fac-wall', 'fac-turret', 'fac-trap'];
 
 function slotOf(name, root) {
   if (CHAR_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/chars', `${name}.webp`), kind: 'char' };
   if (ENEMY_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/enemies', `${name}.webp`), kind: 'enemy' };
+  if (FAC_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/facilities', `${name}.webp`), kind: 'facility' };
   const g = /^guide-(.+)$/.exec(name);
   if (g && GUIDE_FACES.includes(g[1])) return { out: path.join(root, 'guide', `sukenyan-${g[1]}.webp`), kind: 'guide' };
   return null;
@@ -155,7 +159,7 @@ const force = bool('--force');
 const dir = args[0];
 if (!dir || !fs.existsSync(dir)) { console.error('使い方: node scripts/import-pop-sprites.mjs <元の絵の フォルダ> [--only a,b] [--dry] [--force]'); process.exit(1); }
 const root = path.resolve(rootOpt ?? 'public/assets');
-const names = [...CHAR_NAMES, ...ENEMY_NAMES, ...GUIDE_FACES.map((f) => `guide-${f}`)];
+const names = [...CHAR_NAMES, ...ENEMY_NAMES, ...GUIDE_FACES.map((f) => `guide-${f}`), ...FAC_NAMES];
 let done = 0, skipped = 0;
 const missing = [];
 for (const name of names) {

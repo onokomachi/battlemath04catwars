@@ -113,15 +113,19 @@ export const PopVideo: React.FC<PopVideoProps> = ({ name, loop = false, classNam
  * 読めたら 全面に 出す・「とばす」（44px）か どこかを タップで とじる・`maxMs`（既定 3000）で 自動で とじる。
  * `oncePerDay` なら その日 1回だけ（動画が 実際に 出たときに 覚える）。
  */
-export const PopVideoOverlay: React.FC<{ name: PopVideoName; maxMs?: number; oncePerDay?: boolean; onClose?: () => void; 'data-testid'?: string }> = ({ name, maxMs = 3000, oncePerDay = true, onClose, ...rest }) => {
+export const PopVideoOverlay: React.FC<{
+  name: PopVideoName; maxMs?: number; oncePerDay?: boolean; onClose?: () => void; 'data-testid'?: string;
+  /** 動画の おさめかた。既定は 全面に 広げる（cover）。横長の 動画を スマホ縦で 切りたくないときは 'contain'（まわりは `bg` の 色） */
+  fit?: 'cover' | 'contain'; bg?: string;
+}> = ({ name, maxMs = 3000, oncePerDay = true, onClose, fit = 'cover', bg = 'var(--cw-bg-0)', ...rest }) => {
   const [open, setOpen] = useState(() => popVideoAllowed() && !(oncePerDay && popVideoSeenToday(name)));
   const [ready, setReady] = useState(false);
   if (!open) return null;
   const close = () => { setOpen(false); onClose?.(); };
   return (
-    <div className="fixed inset-0 z-[400]" style={{ pointerEvents: ready ? 'auto' : 'none', background: ready ? 'var(--cw-bg-0)' : 'transparent' }}
+    <div className="fixed inset-0 z-[400]" style={{ pointerEvents: ready ? 'auto' : 'none', background: ready ? bg : 'transparent' }}
       onClick={ready ? close : undefined} data-testid={rest['data-testid'] ?? `popvideo-${name}`} data-ready={ready || undefined}>
-      <PopVideo name={name} className="w-full h-full object-cover" maxMs={maxMs}
+      <PopVideo name={name} className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`} maxMs={maxMs}
         onReady={() => { setReady(true); if (oncePerDay) markPopVideoSeen(name); }}
         onDone={close} />
       {ready && (

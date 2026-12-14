@@ -31,7 +31,7 @@ const GuideHello: React.FC<{ face: GuideFace }> = ({ face }) => {
   const [play] = useState(() => !popVideoSeenToday('guide-hello'));
   const img = <GuideFaceImg face={face} size={96} />;
   if (!play) return img;
-  return <PopVideo name="guide-hello" maxMs={8000} className="object-contain flex-shrink-0" style={{ width: 96, height: 96 }}
+  return <PopVideo name="guide-hello" maxMs={8000} className="object-cover flex-shrink-0 rounded-cw-lg" style={{ width: 96, height: 96, boxShadow: '0 0 0 3px var(--cw-ink)' }}
     fallback={img} onReady={() => markPopVideoSeen('guide-hello')} data-testid="guide-hello-video" />;
 };
 

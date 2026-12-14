@@ -175,6 +175,38 @@
 | boss:ch7 | アステロ | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch7.webp`） | 小惑星帯の破壊者。小惑星をくだいて宇宙をちらかす、あばれんぼうのネコ。岩と沼のふくざつな地形を、自分の庭のように使いこな |
 | boss:ch8 | クロマント | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch8.webp`） | 銀河皇帝。黒いマントをまとった銀河の支配者。三重の防衛線をもつ最終要塞シタデルの奥で、じっとこちらを見つめている。 |
 
+## 施設 7（2026-12-14。先生の ポップな 新しい絵）
+
+白い背景の JPEG（1376×768）を `scripts/import-pop-sprites.mjs` で 320×320 の WebP（透過）にして、**`public/assets/sprites/pop/facilities/fac-*.webp`** に 置いた。読むのは `catwars/components/ui/FacilityImg.tsx` の `FACILITY_SPRITE`（陣地づくり・戦場（`BattleScene` の 建物）・ホームの 基地カード・ステージ・なかま／対戦）。大きさ・当たり（sim）は かえていない。むかしの png（`public/assets/sprites/*.png`）は シール（`st-core` など）が 読むので 消さない。
+
+| 絵の名前 | 建物（`BuildingType`） | どんな絵か |
+|---|---|---|
+| fac-core | コア（TOWN_HALL） | ネコの 耳の ガラスの ドームと 旗の ある 本拠地 |
+| fac-generator | 発電所（GOLD_MINE） | いなずまの 電池の 形の 発電所。アンテナと ケーブル |
+| fac-barracks | 兵舎（BARRACKS） | コンテナを つんだ 部屋。バスケの ゴール・スケボーの ランプ |
+| fac-camp | キャンプ（ARMY_CAMP） | ネコ耳の テント・ラジカセ・たき火の 結晶 |
+| fac-wall | 壁（WALL） | ネオンの ふちの L字の 壁 |
+| fac-turret | 砲台（CANNON） | 紙ふぶきの クラッカーの 大砲 |
+| fac-trap | 電撃トラップ（HIDDEN_TESLA） | ゆかの 丸い 電撃の 板（けむりの 雲） |
+
+## 背景 6・しるし・カプセル（2026-12-14。先生の 新しい絵）
+
+`scripts/import-art.mjs`（`docs/UI_STYLE.md` §7）で 置いた。`bg-*` は 1376×768 の WebP（品質 82）。しるし・カプセルは 白を 消し 絵の まわりの 余白を 切って 512px に おさめた。
+
+| 名前 | 置き場所 | 絵 | 出る画面 |
+|---|---|---|---|
+| bg-home | `public/assets/bg/bg-home.webp` | 月の クルー基地の 広場（地球・コンテナ・ハーフパイプ）夜 | ホーム |
+| bg-stage | `public/assets/bg/bg-stage.webp` | 月と 小さな 星の シールの ような 地図（点線の みち） | ステージえらび |
+| bg-expedition | `public/assets/bg/bg-expedition.webp` | いん石の 帯と オーロラ（水晶の いん石） | 週がわりの 遠征 |
+| bg-collection | `public/assets/bg/bg-collection.webp` | シール屋さんの ような 部屋（ふちの 棚・まるい 窓） | あつめる |
+| bg-friend | `public/assets/bg/bg-friend.webp` | となりの クレーターの 基地を 遠くから | なかまの 基地に いく |
+| bg-versus | `public/assets/bg/bg-versus.webp` | ふたつの 側が 向かい合う 月の アリーナ | となりの 子と たいせん |
+| emblem-catwars | `public/assets/emblem/emblem-catwars.webp` | 丸い ステッカー風の バッジ（ネコの 頭・赤い バンダナ） | ホームの ロゴの 左 |
+| capsule-machine | `public/assets/capsule/capsule-machine.webp` | ロケット形の カプセルの 機械 | あつめる → カプセル |
+| capsule-open | `public/assets/capsule/capsule-open.webp` | ひらく カプセル（星と 紙ふぶき） | カプセルの 結果の 上 |
+
+動画 6本（`home-loop`・`guide-hello`・`sortie`・`victory`・`evolve`・`capsule-open`）は 共通の置き場 `learning-media`（`videos/catwars/`）。くわしくは `docs/UI_STYLE.md` §10。
+
 ## 基地の かざり（はた。6）
 
 | id | 名前 | いまの絵 | どんな絵か |
@@ -195,11 +227,12 @@
 チュートリアルの案内役。ネコ軍団 近接系1段目と 同じ ネコ「**スケにゃん**」（赤い バンダナ・オレンジの トラネコ）。設定：月の ストリートを スケボーで すべる ネコ・クルーの リーダー。はじめて 来た 子に 戦いかたを おしえる 先ぱい。一人称は「ぼく」。
 絵は 先生の 4まい。**`public/assets/guide/sukenyan-{smile,idea,hmm,serious}.webp`**（320×320・透過・胸から上。`scripts/import-pop-sprites.mjs`）。読むのは `catwars/guide/guides.ts` の `guideArt`（WebP → 読めなければ むかしの 手書き `sakunyan-<顔>.svg`。SVG は 消さない）。
 **同じ名前で 上書きしない**（端末に 古い絵が 残ることが ある）：描きなおすときは `sukenyan-smile-2.webp` のように 新しい名前で 足して、`guides.ts` の `GUIDE_ART_BASE` と `guideArt` を 書きかえる。
-**いまの smile は serious と 同じ 絵**（グッドサインの にっこり顔）。先生の 4まいめ（目を とじて わらう 顔）が 来たら 新しい 名前で 足して 差しかえる。
+**smile は 先生の 4まいめ（手を ふって 目を とじて わらう 顔）に 差しかえた（2026-12-14）**：新しい名前 **`sukenyan-smile-2.webp`** で 足し、`guides.ts` の `ART_FILE`（smile だけ `smile-2`）が 向いている。古い `sukenyan-smile.webp`（serious と 同じ グッドサインの 絵）は 残してある（使わない）。ほかの 3つの 顔は 今のまま。
+
 
 | ファイル | 表情 | 出る場面 |
 |---|---|---|
-| `sukenyan-smile.webp` | にっこり（グッドサイン） | あいさつ・ほめる・つぎへ |
+| `sukenyan-smile-2.webp`（古い `sukenyan-smile.webp` は 使わない） | にっこり（手を ふる） | あいさつ・ほめる・つぎへ |
 | `sukenyan-idea.webp` | ひらめき（電球・ゆびを 立てる） | 説明・コツ |
 | `sukenyan-hmm.webp` | うーん（あごに 手・まゆが よる） | こまったとき・「べつの もんだい」 |
 | `sukenyan-serious.webp` | きりっ（グッドサイン） | 大事なきまり・場所の せつめい |

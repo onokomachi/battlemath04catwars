@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { GameState, Troop, BuildingType, BattleEntity, GRID_W, GRID_H } from '../../types';
 import { BUILDING_STATS } from '../../constants';
-import { Button, Chip, ConfirmDialog, FacilityImg, Icon, Panel, PopVideo, StatPill, TitleBar, type IconName } from '../ui';
+import { Button, Chip, ConfirmDialog, FACILITY_SPRITE, FacilityImg, Icon, Panel, PopVideo, StatPill, TitleBar, type IconName } from '../ui';
 import { isTrial, endTrial } from 'learning-app-kit/sync';
 import { usePortraitPhone } from '../../utils/usePortraitPhone';
 import { SAVE_KEYS } from '../../portal/saveKeys';
@@ -1441,7 +1441,7 @@ export const BattleScene: React.FC<Props> = ({
                         {e.type === 'BUILDING' ? (
                           <div className="flex flex-col items-center w-full h-full relative">
                             <img
-                              src={`/assets/sprites/${(e.subType as string).toLowerCase().replace(/_/g, '-')}.png`}
+                              src={FACILITY_SPRITE[e.subType as BuildingType] ?? `/assets/sprites/${(e.subType as string).toLowerCase().replace(/_/g, '-')}.png`}
                               alt={e.subType as string}
                               style={{
                                 width: '100%', height: '100%',
@@ -1674,7 +1674,7 @@ export const BattleScene: React.FC<Props> = ({
             {win && (
                /* 動画 victory（あれば。1回・音なし・上の すみに ステッカーのように。無い・動きを減らす・データ節約・読めないなら 何も 出ない） */
                <PopVideo name="victory" maxMs={6000} data-testid="result-victory-video"
-                 className="fixed top-3 right-3 z-[170] w-24 h-24 object-cover rounded-cw-lg pointer-events-none"
+                 className="fixed top-3 right-3 z-[170] w-36 h-[81px] object-cover rounded-cw-lg pointer-events-none"
                  style={{ boxShadow: '0 0 0 3px var(--cw-ink), 0 4px 0 3px var(--cw-ink)' }} />
             )}
             {win ? (

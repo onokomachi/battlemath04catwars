@@ -186,6 +186,8 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 
 - 白消しは「**ふちから つながっている 白**」だけ（キャラの 中の 白・目・ハイライトは のこる）。入力に もともと 透明が あれば そのまま。消えた わりあいが 2% 未満 / 85% 超 のときは 注意を 出す（`--tol` で ずれの 大きさを 変える。既定 28）。
 - **同じ名前で 上書きしない**（端末に 古い絵が 1年 のこることが ある）。`--as` で 新しい 名前で 足して、`ScreenBackdrop.tsx`（背景）・`HomeEmblem`（`CatWars.tsx`）・`CollectionScreen.tsx`（カプセル）の 名前を 書きかえる。
+- **2026-12-14：先生の 新しい絵（背景6・しるし・カプセル2）を 置いた**（`bg-*.webp`＝1376×768・`emblem-catwars.webp`・`capsule-*.webp`。名前も 場所も 今までの 差しこみ口のまま＝コードは かえていない）。しるし・カプセルは 白を 消したあと **絵の まわりの 余白を 切る**（`import-art.mjs`。横長の 元絵でも 小さく ならない）。絵の 表は `docs/ART_LIST.md`。
+- **施設の 絵**（コア・発電所・兵舎・キャンプ・壁・砲台・電撃トラップ）は `import-pop-sprites.mjs` で `public/assets/sprites/pop/facilities/fac-*.webp`（320×320・透過）。読むのは `FacilityImg.tsx` の `FACILITY_SPRITE` だけ（戦場の 建物も ここを 見る）。
 - 背景は 下に むかって 暗く 重ねる（字が 読める）ので、明るい 絵でも 読める。置いたら `npm run build` と 画面を 見て 確かめる（絵が 無い 状態でも 崩れない）。
 
 ## 8. 案内役「スケにゃん」（2026-12-09 作成・2026-12-14 に「サクにゃん」から差しかえ）
@@ -229,11 +231,13 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 
 | 名前 | 場面 | 出し方 |
 |---|---|---|
-| `home-loop` | ホームの ロゴの 横（エンブレムの 差しこみ口） | ループ・小さく（56px）。出ない間は 今までの エンブレム（`HomeEmblem`） |
-| `sortie` | 出撃の関門を 通ったあと・戦闘の画面の 上に 重ねる（`CatWars.tsx` の 3つの `BattleScene` の となり） | `PopVideoOverlay`。最長 3秒・タップで とばす・**その日は 1回**（日本時間・端末にだけ `SAVE_KEYS.popVideo`。動画が 実際に 出たときに 覚える） |
-| `victory` | 勝った 結果の 画面の 上のすみ（`BattleScene`） | 1回・96px・ステッカー風の ふち |
-| `evolve` | 結果の「進化！」の 行（`LevelUpSummary`） | 進化した ネコだけ・1回・48px |
-| `capsule-open` | カプセルを まわして シールが 出る ところ（`CollectionScreen` の `CapsuleTab`） | 今の 絵の 上に 1回。無ければ 今のまま |
-| `guide-hello` | 案内役の 会話の 1こま目の 顔（`guide/GuideTour.tsx` の `GuideHello`。96px） | その日 はじめてだけ。無ければ いつもの 顔 |
+| `home-loop` | ホームの ロゴの 横（エンブレムの 差しこみ口） | ループ・小さく（56px）。出ない間は 今までの エンブレム（`HomeEmblem`）。置いた 動画：月の クルー基地（正方形に 切り・行って 帰る 16秒で つなぎめなし・480×480） |
+| `sortie` | 出撃の関門を 通ったあと・戦闘の画面の 上に 重ねる（`CatWars.tsx` の 3つの `BattleScene` の となり） | `PopVideoOverlay`（`fit="contain" bg="#f2f2f2"`＝スマホ縦でも 切れない・動画の 白っぽい 地と 同じ色）。置いた 動画は 3秒に はやおくり（960×540）。最長 3秒・タップで とばす・**その日は 1回**（日本時間・端末にだけ `SAVE_KEYS.popVideo`。動画が 実際に 出たときに 覚える） |
+| `victory` | 勝った 結果の 画面の 上のすみ（`BattleScene`） | 1回・144×81px（横長のまま。3人の ハイタッチが 切れない）・ステッカー風の ふち。動画は 640×360・5.5秒（1.8倍） |
+| `evolve` | 結果の「進化！」の 行（`LevelUpSummary`） | 進化した ネコだけ・1回・48px。動画は 正方形 360×360・5.5秒 |
+| `capsule-open` | カプセルを まわして シールが 出る ところ（`CollectionScreen` の `CapsuleTab`） | 今の 絵の 上に 1回。無ければ 今のまま。動画は 640×360・4.7秒 |
+| `guide-hello` | 案内役の 会話の 1こま目の 顔（`guide/GuideTour.tsx` の `GuideHello`。96px） | その日 はじめてだけ。無ければ いつもの 顔。動画は 正方形 320×320・7秒（白い地なので 丸い ふちと 枠線を つけた） |
+
+**置き場の ファイル（2026-12-14 に 先生の 動画6本を 置いた）**：`learning-media` の `public/videos/catwars/<name>.webm`（VP9・crf 36）と `.mp4`（H.264 main・yuv420p・faststart）。音なし。元は 1280×720・24fps・音つき。使う大きさに 切って 縮めた（ホーム・案内役・進化は 正方形）。上書きしない（変えるときは 新しい名前で足して `PopVideoName` を かえる）。
 
 確かめは `node scripts/e2e/popvideo.mjs`（Playwright。置き場を route で まねる：404／webm あり／「動きを減らす」／データ節約。とばす 44px・3秒で とじる・その日 2回目は 出ない）。
