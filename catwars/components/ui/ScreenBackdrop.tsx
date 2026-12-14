@@ -15,7 +15,7 @@ export const ScreenBackdrop: React.FC<{ name: BackdropName }> = ({ name }) => {
     <div className="cw-backdrop" aria-hidden data-testid="screen-backdrop" data-backdrop={name}>
       <img src={src} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.55 }} />
       {/* 下に向かって 暗く（字が 読める） */}
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(6,10,28,0.05) 0%, rgba(6,10,28,0.55) 55%, rgba(6,10,28,0.92) 100%)' }} />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(10,5,32,0.05) 0%, rgba(10,5,32,0.55) 55%, rgba(10,5,32,0.92) 100%)' }} />
     </div>
   );
 };

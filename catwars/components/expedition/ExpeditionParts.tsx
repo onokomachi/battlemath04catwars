@@ -70,7 +70,7 @@ export const ExpeditionScreen: React.FC<{
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-2xl w-full mx-auto space-y-3">
           {/* 主役：今週の ルール */}
-          <Panel strong className="cw-tone-rare" data-guide="expedition-rule" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-rare)' }}>
+          <Panel strong className="cw-tone-rare" data-guide="expedition-rule" style={{ boxShadow: 'var(--cw-lit-rare)' }}>
             <div className="flex items-center gap-4">
               <span className="cw-card-icon flex-shrink-0" style={{ width: 80, height: 80, borderRadius: 'var(--cw-r-lg)' }}>
                 <Icon name={iconOr(RULE_ICON, e.rule.id)} size={56} />
@@ -137,7 +137,7 @@ export const ExpeditionScreen: React.FC<{
         </div>
       </div>
       {/* 下の 出撃バー */}
-      <div className="flex-shrink-0 px-4 pt-2 pb-3 relative z-10" style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line)' }}>
+      <div className="flex-shrink-0 px-4 pt-2 pb-3 relative z-10" style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
         <div className="max-w-2xl mx-auto">
           {locked && <p className="flex items-center justify-center gap-1.5 text-cw-14 font-bold mb-2 text-center" style={{ color: 'var(--cw-danger)' }}><Icon name="lock" size={18} />{locked}</p>}
           <Button variant="primary" size="xl" fullWidth data-testid="expedition-start" locked={!!locked} onClick={onStart}>

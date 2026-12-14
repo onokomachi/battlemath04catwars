@@ -90,7 +90,7 @@ export const GuideTour: React.FC = () => {
       <div className="absolute left-0 right-0 px-3 flex justify-center pointer-events-none"
         style={lower ? { top: 'max(env(safe-area-inset-top), 12px)' } : { bottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <Panel strong className="cw-enter w-full max-w-[640px] pointer-events-auto" data-testid="guide-panel"
-          style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-action)' }}>
+          style={{ boxShadow: 'var(--cw-lit-action)' }}>
           <div className="flex items-start gap-3">
             <GuideFaceImg face={step.face} size={96} />
             <div className="min-w-0 flex-1">

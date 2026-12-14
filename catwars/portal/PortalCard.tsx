@@ -108,7 +108,7 @@ export const SortieStamina: React.FC<{
   }
   const st = sortieStamina(formation, status);
   return (
-    <Panel pad={false} className="rounded-cw-md px-3 py-2 mb-1.5" data-testid="sortie-stamina" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+    <Panel pad={false} className="rounded-cw-md px-3 py-2 mb-1.5" data-testid="sortie-stamina" style={{ boxShadow: 'var(--cw-lit-reward)' }}>
       <div className="flex items-center justify-between gap-2 flex-wrap text-cw-12">
         <span className="font-bold flex items-center gap-1" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={18} />スタミナ{st.townName ? `（『${st.townName}』の 町から）` : ''}</span>
         <span className="font-cw-num" style={{ color: 'var(--cw-fg)' }}>

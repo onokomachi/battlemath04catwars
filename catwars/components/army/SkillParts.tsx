@@ -34,7 +34,7 @@ export const SkillList: React.FC<{ familyId: string; shards: number }> = ({ fami
           return (
             <div key={s.id} data-skill={s.id} data-open={open ? '1' : '0'}
               className="cw-card cw-tone-rare flex items-start gap-2.5 p-3"
-              style={open ? { boxShadow: `var(--cw-shadow-panel), 0 0 0 1px ${fam.accent}` } : { background: 'var(--cw-surface-strong)' }}>
+              style={open ? { boxShadow: `0 0 0 3px ${fam.accent}, var(--cw-hard)` } : { background: 'var(--cw-surface-strong)' }}>
               <Icon name={open ? 'star' : 'lock'} size={26} className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold text-cw-14" style={{ color: open ? 'var(--cw-fg)' : 'var(--cw-fg-2)' }}>{s.name}</div>
@@ -69,7 +69,7 @@ export const NewSkillNotice: React.FC = () => {
   if (shown.length === 0) return null;
   return (
     <div className="cw-panel mb-3 rounded-cw-md p-3 text-left" data-testid="new-skill"
-      style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-rare)' }}>
+      style={{ boxShadow: 'var(--cw-lit-rare)' }}>
       <div className="font-black text-cw-14 mb-1 flex items-center gap-1.5" style={{ color: 'var(--cw-rare)' }}><Icon name="star" size={20} />あたらしい スキル！</div>
       {shown.map(id => {
         const s = SKILL_BY_ID[id];

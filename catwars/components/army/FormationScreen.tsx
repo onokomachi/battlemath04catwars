@@ -131,7 +131,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
             </Panel>
 
             {warnings.length > 0 && (
-              <div className="cw-panel cw-tone-reward p-3 flex flex-col gap-2" data-testid="formation-warning" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+              <div className="cw-panel cw-tone-reward p-3 flex flex-col gap-2" data-testid="formation-warning" style={{ boxShadow: 'var(--cw-lit-reward)' }}>
                 {warnings.map(w => (
                   <p key={w} className="flex items-start gap-2 text-cw-14 leading-snug" style={{ color: 'var(--cw-fg)' }}>
                     <Icon name="warn" size={22} className="mt-0.5" />{w}
@@ -177,7 +177,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                   className="cw-card cw-press flex items-center gap-2 p-2 min-h-[84px] text-left"
                   style={{
                     background: on ? `${fam.accent}26` : undefined,
-                    boxShadow: on ? `var(--cw-shadow-panel), 0 0 0 2px ${fam.accent}` : undefined,
+                    boxShadow: on ? `0 0 0 3px ${fam.accent}, var(--cw-hard)` : undefined,
                     opacity: open ? 1 : 0.8,
                   }}>
                   <div className="relative flex-shrink-0">
@@ -205,7 +205,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
       </div>
 
       <div className="flex-shrink-0 px-4 pt-3 relative z-10"
-        style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
+        style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <div className="mx-auto max-w-[980px]">
           <Button variant="primary" size="xl" fullWidth disabled={formation.length === 0} data-testid="formation-proceed"
             onClick={() => { if (formation.length > 0) { setFormation(formation); sfx.select(); onProceed(); } }}>

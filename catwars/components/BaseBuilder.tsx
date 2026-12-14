@@ -28,7 +28,7 @@ function effectNote(type: BuildingType, level: number, count: number): string {
 }
 
 const TERRAIN_BG: Record<string, string> = {
-  GRASS: 'rgba(6,10,28,0.5)',
+  GRASS: 'rgba(10,5,32,0.5)',
   WATER: 'linear-gradient(180deg, #1e40af 0%, #1d4ed8 45%, #1e3a8a 100%)',
   BRIDGE: '#92400e',
   ROCK: '#475569',
@@ -281,7 +281,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
 
       {msg && (
         <div role="status" className="cw-panel cw-panel-strong cw-enter fixed top-[72px] left-1/2 -translate-x-1/2 z-40 text-cw-14 font-bold px-5 py-2 rounded-cw-pill max-w-[92vw] text-center"
-          style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-action)' }}>
+          style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-lit-action)' }}>
           {msg}
         </div>
       )}
@@ -351,7 +351,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
             left: zone.xMin * CELL, top: zone.yMin * CELL,
             width: (zone.xMax - zone.xMin + 1) * CELL, height: (zone.yMax - zone.yMin + 1) * CELL,
             border: '3px solid var(--cw-action)', borderRadius: 6,
-            boxShadow: '0 0 0 1px rgba(6,10,28,.8), 0 0 22px -4px var(--cw-action), inset 0 0 22px -8px var(--cw-action)',
+            boxShadow: '0 0 0 1px rgba(10,5,32,.8), 0 0 22px -4px var(--cw-action), inset 0 0 22px -8px var(--cw-action)',
           }} />
           <span className="absolute font-bold rounded-cw-sm" style={{
             left: zone.xMin * CELL + 4, top: zone.yMin * CELL + 4, fontSize: 12, lineHeight: '18px', padding: '0 8px',
@@ -362,7 +362,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
 
       {/* 施設のカード・出撃 */}
       <div className="flex-shrink-0 px-3 pt-2 min-[900px]:flex min-[900px]:gap-2 min-[900px]:items-stretch"
-        style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong)', paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
+        style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)', paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}>
         <div className="min-w-0 flex-1" data-guide="base-shop">
           <ScrollFade className="flex gap-2 pb-2">
             <FacilityCard type={BuildingType.TOWN_HALL} />

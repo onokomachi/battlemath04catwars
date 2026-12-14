@@ -31,7 +31,7 @@ export const Card: React.FC<CardProps> = ({ icon, media, children, title, sub, r
     <>
       {media ?? (icon !== undefined && <span className="cw-card-icon">{typeof icon === 'string' ? <Icon name={icon as IconName} size={38} /> : icon}</span>)}
       <span className="min-w-0 flex-1">
-        <span className="block text-cw-16 font-extrabold leading-tight" style={{ color: off ? 'var(--cw-fg-2)' : 'var(--cw-fg)' }}>{title}</span>
+        <span className="block text-cw-16 font-cw-pop leading-tight" style={{ color: off ? 'var(--cw-fg-2)' : 'var(--cw-fg)' }}>{title}</span>
         {(sub || lockReason) && (
           <span className="block text-cw-12 mt-0.5" style={{ color: 'var(--cw-fg-3)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {lockReason ? <><Icon name="lock" size={14} className="inline-block align-[-2px] mr-1" />{lockReason}</> : sub}

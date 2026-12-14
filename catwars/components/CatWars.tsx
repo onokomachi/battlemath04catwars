@@ -544,7 +544,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         <NewBadgeNotice />
 
         {homeNotice && (
-          <div role="status" className="cw-panel cw-tone-danger cw-enter mt-3 p-3 flex items-center gap-3" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-danger)' }}>
+          <div role="status" className="cw-panel cw-tone-danger cw-enter mt-3 p-3 flex items-center gap-3" style={{ boxShadow: 'var(--cw-lit-danger)' }}>
             <Icon name="warn" size={28} />
             <p className="flex-1 text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{homeNotice}</p>
             <Button variant="secondary" size="sm" onClick={() => setHomeNotice(null)}>とじる</Button>
@@ -566,7 +566,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           </span>
           {nextBoss && !allCleared && (
             <img src={nextBoss} alt="" draggable={false} className="w-[76px] h-[76px] object-contain flex-shrink-0"
-              style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(6,10,28,.45))' }} />
+              style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(10,5,32,.45))' }} />
           )}
         </Button>
 
