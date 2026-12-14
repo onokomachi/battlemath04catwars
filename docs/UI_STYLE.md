@@ -1,62 +1,83 @@
-# 画面の見た目のきまり「ムーンベース・ポップ」
+# 画面の見た目のきまり「スペース・ストリート・ポップ」
 
-2026-11-23（画面のデザイン刷新 第1段）。**新しい画面・直す画面は、ここの部品とトークンだけで作る。**
-世界観：宇宙のネコ軍団の月の基地。黒一色をやめて、**深い紺の宇宙**にすりガラスのパネル。かわいいネコの絵（つや・パステル）が主役で、
-UI は静かに引き立てる。ネオンの光は「数字・状態・いま押すボタン」にだけ使い、飾りには使わない。
+2026-12-14（画面ぜんたいの 刷新。前は 2026-11-23 の「ムーンベース・ポップ」）。**新しい画面・直す画面は、ここの部品とトークンだけで作る。**
+世界観：**宇宙の まま、ポップに**。月の基地・星・いん石は のこし、色と形を ストリート・ポップ（ステッカー・グラフィティ・Y2K の「太い輪郭＋ベタ塗り＋かたい影」）に そろえた。
+先生が キャラの絵を 太い黒の線・パキッとした塗り・高彩度の色（スニーカー・フード・ヘッドホン・ステッカー・ワッペン）に 作り直したので、画面も それに合わせる。
+**並び・操作の場所・ゲームのきまり・文の中身は かえない（見た目だけ）。** 単元アプリの 紙（`.app-paper`）の 中は さわらない。
 
 - トークンは `index.css` の `:root`（CSS 変数 `--cw-*`）。Tailwind からも同じ名前で使える（`tailwind.config.js`）。
 - 部品は `catwars/components/ui/`（`import { Button, Card, ... } from './ui'`）。アイコンは `ui/icons/`。
 - 手描き SVG の絵柄は `docs/ART_STYLE.md`（シール・バッジと同じ）。
+- 見た目の 3つの 型：**面＝ベタぬり＋3px の 濃い輪郭＋下に かたい影（ぼかさない）**／**光＝役目の色の 3px 輪郭＋かたい影（ネオンの にじみは 使わない。「いま押す」ものだけ）**／**動き＝ポン（はねて 入る）**。
 
 ## 1. トークン
 
 | 種類 | 名前 | 値・使いどころ |
 |---|---|---|
-| 地 | `--cw-bg-0` / `-1` / `-2` | `#060a1c`（いちばん奥）/ `#0b1230` / `#141c44`。画面の地は 紺→藍の縦グラデ＋CSS の星（`body::before/after`。`prefers-reduced-motion` では瞬かない） |
-| 面 | `--cw-surface` | `rgba(20,30,70,.62)` ＋ blur 14px のすりガラス（`.cw-panel`・`.cw-card`） |
-| 面（濃） | `--cw-surface-strong` | `rgba(24,36,84,.86)`。上の帯・下の出撃バー・押せない面 |
-| 線 | `--cw-line` / `--cw-line-strong` | `rgba(148,170,255,.18)` / `.34`。上辺の光は `--cw-top-light` |
-| 文字 | `--cw-fg` / `--cw-fg-2` / `--cw-fg-3` | `#eef2ff` / `#c3cbe6` / `#93a0c8`。**3段だけ**。面の上で 5.8:1 以上（計算ずみ） |
-| **色の役目** | `--cw-action` | シアン `#38bdf8`：**行動**（いま押す・出撃・すすむ） |
-| | `--cw-reward` | ゴールド `#facc15`：**ごほうび・星・コイン** |
-| | `--cw-growth` | ミント `#6ee7b7`：**成長・学習・正解** |
-| | `--cw-rare` | バイオレット `#a78bfa`：**めずらしい・スキル** |
-| | `--cw-danger` | コーラル `#f87171`：**注意・危険・敵** |
-| | `--cw-cat` | オレンジ `#fb923c`：**ネコの側** |
-| 対戦だけ | `--cw-opp` | ピンク `#f472b6`：**対戦の「あいて」**（自分＝`--cw-action` のシアンと 対。**同時対戦の画面（`VersusParts`）の中だけ**。ほかの画面の色分けには 使わない。`cw-tone-opp`・`--cw-lit-opp`・`Tone` の `'opp'`） |
-| 字の族 | `--cw-font` / `--cw-font-num` | 日本語は **M PLUS Rounded 1c**（`index.html` で 500/700/800 を読みこむ）。**Orbitron は ロゴ・数字・英字の小見出しだけ**（`font-cw-num`） |
+| 地 | `--cw-bg-0` / `-1` / `-2` | `#120a2e`（いちばん奥）/ `#1d1150` / `#2a1670`。深い むらさき〜紺の 縦グラデ。`body::before/after` に 4つ角の きらきら（シアン・ピンク・イエロー）と うすい ハーフトーンの 点。`prefers-reduced-motion` では 動かさない |
+| 面 | `--cw-surface` | `rgba(37,26,92,.96)`（`#251a5c`）。**ベタぬり**（すりガラス・blur は やめた）。`.cw-panel`・`.cw-card` |
+| 面（濃） | `--cw-surface-strong` | `rgba(26,17,69,.97)`（`#1a1145`）。上の帯・下の出撃バー・押せない面 |
+| 輪郭・影 | `--cw-ink` / `--cw-hard` / `--cw-shadow-panel` | `#0a0520`／`0 5px 0 3px var(--cw-ink)`（かたい影）／`0 0 0 3px ink, var(--cw-hard)`（3px の 輪郭＋かたい影）。上辺の 2px の ハイライト＝`--cw-top-light`（`inset 0 2px 0`）。**輪郭は box-shadow の ひろがりで 描く（レイアウトの 大きさは かわらない）** |
+| 線（区切り） | `--cw-line` / `--cw-line-strong` | `rgba(192,150,255,.28)` / `.5`。面の中の 区切りだけ（面の 輪郭には 使わない） |
+| 文字 | `--cw-fg` / `--cw-fg-2` / `--cw-fg-3` | `#f7f3ff` / `#d9cffa` / `#b3a6e0`。**3段だけ**。面の上の 比（計算ずみ・下の表）：fg 13.9〜17.3／fg-2 9.9〜12.9／fg-3 6.5〜8.5 |
+| **色の役目** | `--cw-action` | シアン `#22e1ff`：**行動**（いま押す・出撃・すすむ） |
+| | `--cw-reward` | イエロー `#ffd23f`：**ごほうび・星・コイン** |
+| | `--cw-growth` | ミント `#5cf2a6`：**成長・学習・正解** |
+| | `--cw-rare` | バイオレット `#c096ff`：**めずらしい・スキル** |
+| | `--cw-danger` | コーラル `#ff6b80`：**注意・危険・敵** |
+| | `--cw-cat` | オレンジ `#ff8a2b`：**ネコの側** |
+| 役目の色の上の字 | `--cw-on-color` | `#14082e`。役目の色の ベタぬり（ボタン・チップ）の上の 字。どの役目の色の上でも 6.4:1 いじょう |
+| 対戦だけ | `--cw-opp` | ピンク `#ff66c6`：**対戦の「あいて」**（自分＝`--cw-action` のシアンと 対。**同時対戦の画面（`VersusParts`）の中だけ**。ほかの画面の色分けには 使わない。`cw-tone-opp`・`--cw-lit-opp`・`Tone` の `'opp'`） |
+| 字の族 | `--cw-font` / `--cw-font-pop` / `--cw-font-num` | 本文＝**M PLUS Rounded 1c**（500/700/800）／**見出し（h1〜h4）・ボタン・タイトル・カードの題＝Mochiy Pop One**（太い ポップ体。**1つの太さだけ**なので `font-synthesis: none`・太字の クラスは 効かない）／**数字・英字の ロゴ＝Bungee**（`font-cw-num`・`.cw-logo`。Orbitron は やめた）。`index.html` で `display=swap`。`.app-paper` の中の 見出しは かえない |
 | 字の大きさ | `text-cw-12/14/16/20/28/40` | **6段だけ**。12＝注記（最小）・14＝本文・16＝強めの本文・ボタン・20＝見出し小・28＝見出し・40＝ロゴ・大きな数字。**12px 未満は使わない**。数字は `tabular-nums`（body に設定ずみ） |
-| 角 | `rounded-cw-sm/md/lg/pill` | 8（チップ・小さな札）/ 14（ボタン・カード）/ 22（大きなパネル）/ 999（ピル） |
-| 影 | `shadow-cw-panel` | `0 10px 30px -12px rgba(0,0,0,.6)` ＋ 内側 1px 線 |
-| 光 | `shadow-cw-lit-<役目>` | 役目の色でだけ。`0 0 0 1px` の線 ＋ `0 0 24px -8px` のにじみ の 1種類 |
-| 動き | `.cw-press` / `.cw-enter` / `.cw-reward-pop` | 押す＝`scale(.97)` 0.12s／画面に入る＝下から 8px＋フェード 0.22s `cubic-bezier(.16,1,.3,1)`／ごほうび＝ゴールドの光がふくらむ 0.5s。`prefers-reduced-motion` では 止める（フェードだけ のこす） |
+| 角 | `rounded-cw-sm/md/lg/pill` | 10（チップ・小さな札）/ 16（ボタン・カード）/ 24（大きなパネル）/ 999（ピル） |
+| 影 | `shadow-cw-panel` | 3px の 輪郭＋かたい影（ぼかさない） |
+| 光 | `shadow-cw-lit-<役目>`（`--tone-lit`） | 役目の色の **3px の 輪郭＋かたい影**（`0 0 0 3px 色, var(--cw-hard)`）。ネオンの にじみは なし。「いま押す」ものだけ強調する。**面の 影と 重ねない**（`boxShadow` に `var(--cw-lit-…)`／`var(--tone-lit)` だけ 渡す。`var(--cw-shadow-panel), …` と 並べると 光が 輪郭の 下に かくれる） |
+| 動き | `.cw-press` / `.cw-enter` / `.cw-reward-pop` | 押す＝`translateY(3px)`・影が 2px（0.08s）／**入る＝ポン**（`scale(.92)→1`・`cubic-bezier(.34,1.56,.64,1)` 0.28s）／ごほうび＝ステッカーが はねる（0.6s。光らせない）。**点滅しない**。`prefers-reduced-motion` では 止める（フェードだけ のこす） |
 
-役目の色を 部品に渡すクラス `cw-tone-<action|reward|growth|rare|danger|cat|neutral>`（`--tone`・`--tone-bg`・`--tone-lit` が決まる）。
+役目の色を 部品に渡すクラス `cw-tone-<action|reward|growth|rare|danger|cat|opp|neutral>`（`--tone`・`--tone-bg`（12% のうすい面）・`--tone-lit` が決まる）。
+
+### 字の コントラスト（2026-12-14 計算。WCAG の 相対輝度。4.5:1 いじょう）
+
+| 組み合わせ | 比 |
+|---|---|
+| `--cw-on-color` `#14082e` ＋ 役目の色（action／reward／growth／rare／danger／cat／opp） | 12.0／13.2／13.3／8.2／6.9／8.1／7.2 |
+| fg / fg-2 / fg-3 ＋ `--cw-surface` `#251a5c` | 13.9 / 10.3 / 6.8 |
+| fg / fg-2 / fg-3 ＋ `--cw-surface-strong` `#1a1145` | 15.9 / 11.8 / 7.8 |
+| fg / fg-2 / fg-3 ＋ `--cw-bg-2` `#2a1670`（いちばん明るい地） | 13.3 / 9.9 / 6.5 |
+| 役目の色の 字 ＋ `--cw-surface`（action／reward／growth／rare／danger／cat／opp） | 9.6／10.5／10.7／6.6／5.6／6.5／5.8 |
+| 役目の色の 字 ＋ `--tone-bg`（12%）を 面の上に のせた 色（上と同じ順） | 7.5／8.2／8.2／5.3／4.7／5.5／4.8（濃い面の上は 5.0〜9.5） |
+
+danger `#ff5d73`・opp `#ff4fb8`・rare `#b98aff` では 4.5:1 に 足りない組み合わせが あったので、`#ff6b80`・`#ff66c6`・`#c096ff` に 少しだけ 明るくした。
+**チップ・ボタンは 役目の色の ベタぬり＋濃い字**（上の 1行目）なので、`--tone-bg` の上に 役目の色の 字を のせるのは「うすい面の 見出し・選んだ札」だけ。
+
+役目の色の 使い分けは 下の「色の役目」。
 
 ### 色の役目（画面ごとに変えない）
 
-行動＝シアン／ごほうび・星・コイン＝ゴールド／成長・学習・正解＝ミント／めずらしい・スキル＝バイオレット／注意・危険・敵＝コーラル／ネコの側＝オレンジ。
+行動＝シアン／ごほうび・星・コイン＝イエロー／成長・学習・正解＝ミント／めずらしい・スキル＝バイオレット／注意・危険・敵＝コーラル／ネコの側＝オレンジ。
 **ほかの色は 系統色（ネコ 8系統の `accent`）と、シール・バッジ・施設・ネコ・ボスの絵の中だけ。** 枠の色で 画面の項目を 色分けしない
-（枠は線。アイコンの色だけ 役目の色）。
+（枠は 濃い輪郭。アイコンの色と「いま押す」の 光だけ 役目の色）。
 
 ## 2. 部品（`catwars/components/ui/`）
 
 | 部品 | 使い方 |
 |---|---|
-| `Button` | `variant`＝primary（いま押す）・reward（ごほうび）・danger・secondary・ghost・success。`size`＝sm/md(48)/lg(56)/xl(64)/hero(96)。**最小 44px**。押せないときは `lockReason`（鍵＋わけの文）か `locked`。`disabled` は押せない（onClick を止める） |
-| `Panel` | すりガラスの 1枚（角 22）。`strong` で濃く |
-| `Card` | 押せるカード（角 14）。左に 絵（`icon="cats"` などのアイコン名か 絵）・題・説明（2行まで）・右に 状態（`right`）。`lockReason` で 🔒。`media`＝下地なしの 大きな 図（基地の ちいさな ず など）・`children`＝題と 説明の 下に ならべる 中身（押せないカードの ときだけ ボタンを 入れてよい） |
-| `TitleBar` | 画面の上の帯。**もどる（44px 以上の的）＋題＋右に数**。全部の画面で これを使う |
-| `StatPill` | 💠⚡🪙🔥 の数。アイコン＋Orbitron の数字 |
-| `Chip` | 小さな札（角 8・12px）。`tone` で 役目の色 |
-| `SectionTitle` | 小見出し（14px）。左に 色のたて線 |
-| `ProgressBar` | 進み具合（太さ 8）。0〜1 |
-| `Segmented` | 横ならびの えらぶボタン（ラジオ。56px 以上） |
+| `Button` | `variant`＝primary（いま押す）・reward（ごほうび）・danger・secondary・ghost・success。`size`＝sm/md(48)/lg(56)/xl(64)/hero(96)。**最小 44px**。**役目の色の ベタぬり＋3px の 濃い輪郭＋下に かたい影（5px）**。押すと 3px 沈む。secondary／ghost は 面の色＋輪郭。`hero` は 斜めの ハイライト（ステッカー風）を 1本（`.cw-btn-hero::after`。うごかない）。押せないときは `lockReason`（鍵＋わけの文）か `locked`。`disabled` は押せない（onClick を止める） |
+| `Panel` | ベタぬり＋輪郭＋かたい影の 1枚（角 24）。`strong` で濃く |
+| `Card` | 押せるカード（角 16）。左に 絵（`icon="cats"` などのアイコン名か 絵。輪郭つきの 札）・題（ポップ体）・説明（2行まで）・右に 状態（`right`）。`lockReason` で 🔒。`media`＝下地なしの 大きな 図・`children`＝題と 説明の 下に ならべる 中身。押すと 3px 沈む |
+| `TitleBar` | 画面の上の帯（濃い面＋下に 太い 輪郭とかたい影）。**もどる（44px 以上の的）＋題＋右に数**。全部の画面で これを使う |
+| `StatPill` | 💠⚡🪙🔥 の数。ステッカー（輪郭 2px・かたい影）。アイコン＋Bungee の数字 |
+| `Chip` | **ステッカー**（角 10・輪郭 2px・役目の色の ベタぬり・濃い字・かたい影 2px・12px）。`tone` で 役目の色。`neutral` だけ 濃い面＋明るい字 |
+| `SectionTitle` | 小見出し（14px・ポップ体）。左の たて線は やめて、**太い 下線（4px・役目の色の マーカー線）** |
+| `ProgressBar` | 進み具合（中の 太さ 8＋ふちどり 2px・上に ハイライト）。0〜1 |
+| `Segmented` | 横ならびの えらぶボタン（ラジオ。56px 以上）。えらんだ札は 役目の色の 3px 輪郭 |
 | `Disclosure` | たためる枠。見出し（52px）を押すとひらく。情報が多い画面は これで減らす。**長い説明文は ここに たたむ** |
 | `Notice` | ひとことの お知らせ（めやす・注意・ひらけない わけ）。左に アイコン・文は 14px いじょう。色は 役目の色（`tone`） |
 | `ScrollFade` | 横に ながす 列。はみだした ぶんが あるあいだ 右はし（左はし）に フェードを 出す（全部 入るときは 出ない）。陣地づくりの 施設カードの 列 |
 | `ConfirmDialog` | 確認モーダル。`variant`＝primary・reward・danger |
 | `ScreenBackdrop` | 画面のうしろの絵の差しこみ口（下を見よ） |
+| `PopVideo`・`PopVideoOverlay` | **動画の 差しこみ口**（§10）。無くても 動く |
 | `FacilityImg` | 施設の PNG（`public/assets/sprites/`）。施設を出す所は 絵文字でなく これ |
 | `Icon` | 手描きアイコン。`<Icon name="sortie" size={32} />` |
 
@@ -68,12 +89,12 @@ wings・cloud・swarm・wall・shield・tower・bow・power・helmet・boot・or
 
 ### 背景・エンブレム・カプセルの差しこみ口（絵は あとから 足す）
 
-絵が無いときは 地（グラデ＋星）だけで きれいに出る。**同じ名前で上書きしない**（新しい名前で足して `ScreenBackdrop.tsx` などを書きかえる）。
+絵が無いときは 地（グラデ＋きらきら）だけで きれいに出る。**同じ名前で上書きしない**（新しい名前で足して `ScreenBackdrop.tsx` などを書きかえる）。
 
 | もの | 置き場所（`.webp` が先・無ければ `.png`） | 出る所 |
 |---|---|---|
 | 背景 | `public/assets/bg/bg-<home\|stage\|expedition\|collection\|friend\|versus>.webp` | `<ScreenBackdrop name="..." />`。opacity .55・下に向かって暗くなる重ね |
-| エンブレム | `public/assets/emblem/emblem-catwars.webp` | ホームのロゴの左（無ければ 出撃のアイコン） |
+| エンブレム | `public/assets/emblem/emblem-catwars.webp` | ホームのロゴの左（無ければ 出撃のアイコン。動画 `home-loop` が あれば 動画が 先） |
 | カプセルの機械 | `public/assets/capsule/capsule-machine.webp` | あつめる → カプセル（無ければ カプセルのアイコン） |
 
 ## 3. 使い方の例
@@ -96,17 +117,19 @@ wings・cloud・swarm・wall・shield・tower・bow・power・helmet・boot・or
 
 ```tsx
 <span className="text-[10px] text-white/40">…</span>          // 12px 未満・white/NN の文字色
+<div style={{ boxShadow: '0 0 24px -8px #38bdf8' }}>…          // ネオンの にじみ・16進の光（輪郭＋かたい影の トークンを使う）
 <div style={{ background: '#1f2937', border: '2px solid #ef4444', color: '#9ca3af' }}>…  // 16進の直指定・役目のない色
 <button className="px-2 py-1 text-xs rounded">…</button>         // 的が 44px 未満・角が 4段の外
 <button>← もどる</button>                                      // 上の帯は TitleBar を使う
 <span>⚔️ 出撃</span>                                           // 画面の絵文字は Icon か 絵に（文の中の小さな絵文字は よい）
-<div className="bg-black/85">                                    // 黒一色の面。すりガラス（Panel・Card）を使う
+<div className="bg-black/85">                                    // 黒一色の面。ベタぬり＋輪郭の Panel・Card を使う
 ```
 
 ## 4. 点検（直したら）
 
 - 12px 未満の文字が 0・ボタンやリンクが 44×44px 以上・文字が面の上で 4.5:1 以上（大きい文字は 3:1。押せない表示だけ 例外）。
   Playwright で DOM を数える（1024×768 と 768×1024 の両方）。第1段の画面（ホーム・範囲えらび・ステージえらび・出撃メンバー・あつめる）・第2段の画面（陣地づくり・戦闘・解答画面の入れもの・結果）・第3段の画面（遠征・なかまの基地・対戦・ネコ部隊・バフ・なかまをよぶ）は 全部 0（解答画面の白い紙の中＝`apps/` と、盤面の 地形の 絵文字は 数えない）。
+- 写真と 数えは `node scripts/e2e/popui.mjs`（`TAG=before|after`・`docs/shots/pop-ui-<TAG>-*.png`。ホーム・ネコ部隊・あつめる・遠征・範囲・ステージ・出撃メンバー・戦闘を iPad 横 1180×820 と スマホ縦 390×844 で。12px 未満の字・44px 未満の的を 数える）と `node scripts/e2e/portrait.mjs`。
 - 背景の絵が無い状態で崩れないこと（いまは 無い）。仮の絵（単色の png）を置いて 差しこみ口が効くことも 確かめる（仮の絵は コミットしない）。
 - `npm run check`。数値は 変えないので balance 系は 流さない（`npm run test:progress` だけ）。
 
@@ -188,3 +211,26 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 - **下の操作は タブ**「ネコ」「たてもの」「じゅもん」（いちどに 1つだけ。はじめは「ネコ」）。中は 4れつの ます（1つ 60px いじょう）。⚡の数は 各ボタンの 中に。えらんだ ネコは `cw-card-on` の わく。「強化」は ネコの タブの 最後（ネコを えらぶまでは 押せない）。
   ネコ・たてもの・じゅもんは **どの タブも 同じ高さ**（`dockRows`＝（ネコの数＋強化）÷4 の 切り上げ）。切りかえで 戦場の 大きさが かわって 盤面が 動かない。
 - 12px 未満の文字 0・押せるものは 44px いじょう・コントラストは 今までどおり。確かめは `scripts/e2e/portrait.mjs`（Playwright。iPhone 13・375×667・iPad 横。体験版で 第1章。使いかたは ファイルの先頭）。
+
+## 10. 動画の 差しこみ口（2026-12-14）
+
+先生が 動画生成で 作った 短い動画を **あとから 置く**。置き場は 共通の `learning-media`（`https://learning-media-snowy.vercel.app/videos/catwars/<name>.webm`（先）→ `.mp4`）。
+`MEDIA_BASE` は `ui/media.ts` の 1か所。**`public/` に 動画を 入れない**（直すたびに 保存されて Vercel の容量を 使う）。置き場の ファイルは 上書きせず、変えるときは 新しい名前で足して `name` を かえる。
+**動画が 無くても 今までどおり 動く**（読めなければ 何も 出さない）。
+
+きまり（`ui/PopVideo.tsx`）：
+- 音なし（`muted`）・`playsInline`・`loop` は 指定の ときだけ・`preload="none"`（その場面に なってから 読む）。
+- **「動きを減らす」か データ節約（`navigator.connection.saveData`）なら 出さない**（取りにも いかない。代わりの絵 `fallback` か 何も 出さない）。
+- **読めない（404・エラー・4秒 はじまらない）なら すぐ 消えて 今までの 画面**。読めるまでは 場所を とらず 押せるものを ふさがない。
+- **動画を 待って 先に すすめない 作りに しない**。全面に 重ねる ものは `PopVideoOverlay`：読めるまでは 見えない・「とばす」（44px）か タップで とじる・最長 3秒で 自動で とじる。
+- 初回の JS に 重く しない（`PopVideo` は 小さな 1部品。動画の 中身は 通信で あとから）。
+
+| 名前 | 場面 | 出し方 |
+|---|---|---|
+| `home-loop` | ホームの ロゴの 横（エンブレムの 差しこみ口） | ループ・小さく（56px）。出ない間は 今までの エンブレム（`HomeEmblem`） |
+| `sortie` | 出撃の関門を 通ったあと・戦闘の画面の 上に 重ねる（`CatWars.tsx` の 3つの `BattleScene` の となり） | `PopVideoOverlay`。最長 3秒・タップで とばす・**その日は 1回**（日本時間・端末にだけ `SAVE_KEYS.popVideo`。動画が 実際に 出たときに 覚える） |
+| `victory` | 勝った 結果の 画面の 上のすみ（`BattleScene`） | 1回・96px・ステッカー風の ふち |
+| `evolve` | 結果の「進化！」の 行（`LevelUpSummary`） | 進化した ネコだけ・1回・48px |
+| `capsule-open` | カプセルを まわして シールが 出る ところ（`CollectionScreen` の `CapsuleTab`） | 今の 絵の 上に 1回。無ければ 今のまま |
+
+確かめは `node scripts/e2e/popvideo.mjs`（Playwright。置き場を route で まねる：404／webm あり／「動きを減らす」／データ節約。とばす 44px・3秒で とじる・その日 2回目は 出ない）。
