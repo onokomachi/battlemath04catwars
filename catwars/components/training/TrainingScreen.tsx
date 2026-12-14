@@ -13,10 +13,18 @@
  * - 判定は 1回目の まちがいで × ＝ スタミナに ならない（まちがえても ヒントで さいごまで 解けて、記録は のこる）。速さは 見ない。
  * - おためし・体験版（名乗っていない）は「端末だけモード」：サーバに 何も 送らない・読まない。スタミナは つかわない・たまらない。
  * - デモは 使えない。
+ * - **道場（2026-12-14）**：単元の中に タブが 3つ：**れんしゅう**（今までの 項目・ふくしゅう）／**ほんばんテスト**（apps/<id>/sanmonTest.tsx＝単元アプリと 同じ 本番テスト）／
+ *   **じつりょくの かいだん**（apps/<id>/components/modules/TrialModule.tsx＝kit の 実力の階段）。ムシカードバトルの ムシ道場と 同じ作り。
+ *   名乗っている子：テストは 単元アプリと 同じ detail で test_result・階段は kit の saveTrial が その単元アプリの app_id で trial_result（区画の 条件は サーバの sanmon_status が 数える）。
+ *   おためし・体験：端末だけ（通信 0件）。同じ4つを 端末の記録から 数える（portal/townLedger.ts・territory/status.ts）。測る場面（テスト・階段）の 入口で forceSolo()。
+ *   記録の道は 戦闘の問題（app_id `catwars`）と まぜない。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staminaForTown, SANMON_RULES } from 'learning-app-kit/sanmon';
-import type { MySkillRow, DueKind } from 'learning-app-kit/sync';
+import { forceSolo, type MySkillRow, type DueKind } from 'learning-app-kit/sync';
+import type { AppTestDef } from '../../../apps/types';
+import type { TrialModuleProps } from '../../../apps/trialLoaders';
+import { loadAppTests, loadAppTrial, testsOfUnit } from '../../learn/appModules';
 import { loadPack, PACK_UNITS, type PackRound, type RoundRegistry } from '../../learn/gradePack';
 import { AppRoundHost } from '../../learn/AppRoundHost';
 import { setDojoSink, clearDojoSink, type DojoSink } from '../../../apps/_shims/progressStore';
@@ -26,7 +34,7 @@ import { useDue, dueKey, dueInScope, markDone, FORGETTING_LABEL, WEAK_LABEL } fr
 import { jitter, backoffDelay } from '../../portal/netPolicy';
 import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
 import {
-  trainingItems, remainingToday, isMasteredItem, provisionalGain, localMastered, TOWN_CAP,
+  trainingItems, remainingToday, isMasteredItem, provisionalGain, localMastered, TOWN_CAP, TEST_ITEM_SUFFIX,
   type TrainingItem, type TrainingRecord, type TrainingToday,
 } from '../../training/core';
 import { useFirstVisitGuide } from '../../guide/useGuide';
@@ -35,9 +43,17 @@ import { Button, Card, Chip, Icon, Notice, Panel, ScreenBackdrop, SectionTitle, 
 
 interface Props {
   onBack: () => void;
+  /** 区画（月の ちず）から 来たとき：この単元の 道場を 開く */
+  initialUnit?: string;
+  /** はじめに 開く タブ（区画の「ひらく」ボタンから） */
+  initialMain?: Main;
 }
 
+/** 単元の中の タブ（れんしゅう／ほんばんテスト／じつりょくの かいだん） */
+export type Main = 'practice' | 'test' | 'trial';
+const MAIN_LABEL: Record<Main, string> = { practice: 'れんしゅう', test: 'ほんばんテスト', trial: 'じつりょくの かいだん' };
 type Tab = 'practice' | 'review';
+interface TestRun { app: string; def: AppTestDef }
 interface Playing { item: TrainingItem; omakase: boolean; review: boolean }
 type LoadState = 'loading' | 'ok' | 'failed';
 
@@ -58,7 +74,7 @@ const packRoundOf = (it: TrainingItem, unitKey: string): PackRound => ({
   unitKey, appId: it.app, regKey: it.regApp, round: it.round, skillId: it.level, label: it.label, moduleTitle: it.moduleTitle, difficulty: 3,
 });
 
-export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
+export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMain }) => {
   useFirstVisitGuide('training');
   const mode = training.mode();
   const classMode = mode === 'class';
@@ -115,9 +131,39 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
     return () => { alive = false; };
   }, []);
 
-  const [unitKey, setUnitKey] = useState<string | null>(null);
+  const [unitKey, setUnitKey] = useState<string | null>(initialUnit ?? null);
   const unit = unitKey ? PACK_UNITS.find((u) => u.key === unitKey) ?? null : null;
   const [tab, setTab] = useState<Tab>('practice');
+  const [main, setMain] = useState<Main>(initialMain ?? 'practice');
+  // 先生が閉じた単元の 道場には 入れない（範囲が 読めたあとで 見る。月の ちずから 来たときも おなじ）
+  useEffect(() => {
+    if (scopeReady && unitKey && !openUnits.some((u) => u.key === unitKey)) setUnitKey(null);
+  }, [scopeReady, unitKey, openUnits]);
+
+  /* ---------- ほんばんテスト・じつりょくの かいだん ---------- */
+  const [tests, setTests] = useState<AppTestDef[] | null>(null);
+  const [testRun, setTestRun] = useState<TestRun | null>(null);
+  const testRunRef = useRef<TestRun | null>(null); testRunRef.current = testRun;
+  /** テストを 閉じたあとに 来る「とちゅうでやめた」記録も その テストの 記録に つける */
+  const lastTestRef = useRef<TestRun | null>(null);
+  if (testRun) lastTestRef.current = testRun;
+  const [TrialMod, setTrialMod] = useState<React.ComponentType<TrialModuleProps> | null | 'none'>(null);
+  const [trialRun, setTrialRun] = useState(false);
+  const unitApp = unit?.appId ?? null;
+  useEffect(() => {
+    let live = true;
+    setTests(null);
+    if (!unitKey || !unitApp) { setTests([]); return; }
+    void loadAppTests(unitApp).then((all) => { if (live) setTests(testsOfUnit(all, unitKey)); });
+    return () => { live = false; };
+  }, [unitKey, unitApp]);
+  useEffect(() => {
+    let live = true;
+    setTrialMod(null);
+    if (!unitApp) { setTrialMod('none'); return; }
+    void loadAppTrial(unitApp).then((m) => { if (live) setTrialMod(() => m ?? 'none'); });
+    return () => { live = false; };
+  }, [unitApp]);
   const items = useMemo(() => (registry && unitKey ? trainingItems(registry, unitKey, training.learned()) : null), [registry, unitKey]);
 
   /* ---------- きょうの分・じぶんの記録（サーバ。おためしは 読まない） ---------- */
@@ -231,6 +277,9 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
   useEffect(() => {
     const mine: DojoSink = {
       recordResult: (r) => {
+        // 本番テストを といているあいだ（閉じた直後を ふくむ）は テストの記録。れんしゅうを といているときは れんしゅうの記録
+        const tr = testRunRef.current ?? (playingRef.current ? null : lastTestRef.current);
+        if (tr) { training.record(tr.app, tr.app + TEST_ITEM_SUFFIX, r as TrainingRecord); return; }
         const p = playingRef.current ?? lastPlayingRef.current;
         if (!p) return;
         const rec = r as TrainingRecord;
@@ -249,8 +298,8 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
           }
         }
       },
-      getMasteryStreak: (sk) => { const a = (playingRef.current ?? lastPlayingRef.current)?.item.app; return a ? training.masteryStreak(a, sk) : 0; },
-      getTodaySkillCount: (sk) => { const a = (playingRef.current ?? lastPlayingRef.current)?.item.app; return a ? training.todayCount(a, sk) : 0; },
+      getMasteryStreak: (sk) => { const a = testRunRef.current?.app ?? (playingRef.current ?? lastPlayingRef.current)?.item.app; return a ? training.masteryStreak(a, sk) : 0; },
+      getTodaySkillCount: (sk) => { const a = testRunRef.current?.app ?? (playingRef.current ?? lastPlayingRef.current)?.item.app; return a ? training.todayCount(a, sk) : 0; },
     };
     setDojoSink(mine);
     return () => { setTimeout(() => clearDojoSink(mine), 50); };
@@ -322,6 +371,43 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
         <ScreenBackdrop name="home" />
         <TitleBar title="くんれんじょう" onBack={onBack} />
         <div className="flex-1 p-4"><div className="max-w-xl mx-auto"><Notice tone="neutral" icon="lock">デモでは くんれんじょうは つかえないよ（きろくを どこにも おくらないため）。</Notice></div></div>
+      </div>
+    );
+  }
+
+  /* ---------- ほんばんテストを といているところ ---------- */
+  if (testRun) {
+    const exitTest = () => {
+      setTestRun(null);
+      // テストの 点数で たまる スタミナ（サーバが 数える）を 少し あとに 読みなおす。きょうの分も 読みなおす
+      scheduleReread();
+      if (classMode && Date.now() - lastTodayAt.current >= READ_GAP_MS) void rereadToday();
+    };
+    const { Module } = testRun.def;
+    return (
+      <div className="fixed inset-0 z-[140] flex flex-col" data-testid="training-test-run" data-app={testRun.app}
+        style={{ fontFamily: 'var(--cw-font)', color: 'var(--cw-fg)', background: 'linear-gradient(180deg, var(--cw-bg-0), var(--cw-bg-1))' }}>
+        <TitleBar title={testRun.def.title} subtitle="ほんばんテスト" onBack={() => { sfx.tap(); exitTest(); }} backLabel="やめる" backTestId="training-test-exit" />
+        <div className="shrink-0 px-3 py-2">
+          <Notice tone="reward" icon="bulb" className="max-w-3xl mx-auto">
+            {classMode
+              ? 'テストが おわると、てんすうに おうじて スタミナが たまるよ（すこし まって 入るよ）。8わり いじょうの 日が 3日で 区画が ひらく じょうけんの ひとつに なるよ'
+              : 'おためしでは スタミナは たまらないよ。8わり いじょうの 日が 3日で 区画が ひらく じょうけんの ひとつに なるよ（きろくは この たんまつにだけ のこるよ）'}
+          </Notice>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto cw-scroll p-2 sm:p-4">
+          <div className="app-paper rounded-2xl text-left max-w-3xl mx-auto"><Module onExit={exitTest} onPractice={() => { exitTest(); setMain('practice'); }} /></div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------- じつりょくの かいだんを のぼっているところ ---------- */
+  if (trialRun && TrialMod && TrialMod !== 'none') {
+    const exitTrial = () => { setTrialRun(false); scheduleReread(); };
+    return (
+      <div className="fixed inset-0 z-[140] overflow-y-auto" style={{ background: "var(--cw-bg-0)" }} data-testid="training-trial-run" data-app={unitApp ?? ""}>
+        <TrialMod onExit={exitTrial} onPractice={() => { exitTrial(); setMain('practice'); }} />
       </div>
     );
   }
@@ -403,7 +489,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
       <TitleBar
         title="くんれんじょう"
         subtitle={unit ? unit.name : '単元アプリと おなじ もんだいで スタミナを ためよう'}
-        onBack={() => { sfx.tap(); if (unitKey) { setUnitKey(null); setTab('practice'); } else onBack(); }}
+        onBack={() => { sfx.tap(); if (unitKey) { setUnitKey(null); setTab('practice'); setMain('practice'); } else onBack(); }}
         backTestId="training-back"
         help="training"
         right={classMode ? <StatPill icon="energy" value={loaded ? common : '…'} label="共通スタミナ" data-testid="training-common" /> : undefined}
@@ -463,7 +549,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
                           {classMode && loaded && <Chip tone="reward"><Icon name="energy" size={16} />町 {t}/{TOWN_CAP}</Chip>}
                         </span>
                       ) : undefined}
-                      onClick={() => { sfx.select(); setUnitKey(u.key); setTab('practice'); }} />
+                      onClick={() => { sfx.select(); setUnitKey(u.key); setTab('practice'); setMain('practice'); }} />
                   );
                 })}
               </div>
@@ -479,13 +565,55 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
               {classMode && (todayState === 'failed' || rowsState === 'failed') && (
                 <Notice tone="reward" icon="warn">つうしんが よわいみたい。きょうの のこりは あとで でるよ</Notice>
               )}
-              <Segmented<Tab> label="れんしゅう・ふくしゅう" value={tab} onChange={setTab}
-                options={[
-                  { value: 'practice', label: 'れんしゅう', tone: 'action' },
-                  { value: 'review', label: `ふくしゅう${due.length ? `（${due.length}）` : ''}`, tone: 'growth' },
-                ]} />
+              <div data-testid="training-main-tabs">
+                <Segmented<Main> label="れんしゅう・ほんばんテスト・じつりょくの かいだん" value={main} onChange={(m) => { sfx.select(); setMain(m); }}
+                  options={(['practice', 'test', 'trial'] as const).map((k) => ({ value: k, label: MAIN_LABEL[k], tone: k === 'practice' ? 'action' as const : k === 'test' ? 'reward' as const : 'growth' as const }))} />
+              </div>
 
-              {tab === 'practice' && (
+              {main === 'test' && (
+                <Panel data-testid="training-test">
+                  <p className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-reward)' }}>ほんばんテスト</p>
+                  <p className="text-cw-14 mt-1 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>
+                    単元アプリの 本番テストと おなじ もんだい・おなじ 点数で ちょうせん。8わり いじょうの 日が ちがう 日に 3日で、区画が ひらく じょうけんの ひとつに なるよ。ひとりで やる ばめんなので、ペアの 時間には ならないよ。
+                    {classMode ? ' 点数が 高いほど スタミナも たまるよ。' : ' おためしでは スタミナは たまらないよ。'}
+                  </p>
+                  {!tests && <p className="mt-2 text-cw-14 font-bold" style={{ color: 'var(--cw-fg-2)' }}>よみこみちゅう…</p>}
+                  {tests && tests.length === 0 && <Notice tone="neutral" icon="bulb" className="mt-2" data-testid="training-test-none">この 単元の 本番テストは まだ ないよ</Notice>}
+                  <div className="mt-2 grid grid-cols-1 gap-2">
+                    {tests?.map((t) => (
+                      <Card key={t.key} icon="check" tone="reward" title={t.title} sub={t.desc} data-testid={`training-test-${t.key}`}
+                        right={<Chip tone="reward">ちょうせん</Chip>}
+                        onClick={() => { sfx.select(); forceSolo(); setTestRun({ app: t.app, def: t }); }} />
+                    ))}
+                  </div>
+                </Panel>
+              )}
+
+              {main === 'trial' && (
+                <Panel data-testid="training-trial">
+                  <p className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-growth)' }}>じつりょくの かいだん</p>
+                  <p className="text-cw-14 mt-1 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>
+                    単元アプリと おなじ 階段。やさしい 段から のぼって、同じ 段で 2回 まちがえると とまるよ。ひとりで はんぶんの 段まで のぼると、区画が ひらく じょうけんの ひとつに なるよ。ペアの 時間には ならないよ。
+                  </p>
+                  {TrialMod === null && <p className="mt-2 text-cw-14 font-bold" style={{ color: 'var(--cw-fg-2)' }}>よみこみちゅう…</p>}
+                  {TrialMod === 'none' && <Notice tone="neutral" icon="bulb" className="mt-2" data-testid="training-trial-none">この 単元の 階段は まだ ないよ</Notice>}
+                  {TrialMod && TrialMod !== 'none' && (
+                    <div className="mt-2">
+                      <Button variant="primary" size="lg" data-testid="training-trial-start" onClick={() => { sfx.select(); forceSolo(); setTrialRun(true); }}>かいだんに ちょうせん</Button>
+                    </div>
+                  )}
+                </Panel>
+              )}
+
+              {main === 'practice' && (
+                <Segmented<Tab> label="れんしゅう・ふくしゅう" value={tab} onChange={setTab}
+                  options={[
+                    { value: 'practice', label: 'れんしゅう', tone: 'action' },
+                    { value: 'review', label: `ふくしゅう${due.length ? `（${due.length}）` : ''}`, tone: 'growth' },
+                  ]} />
+              )}
+
+              {main === 'practice' && tab === 'practice' && (
                 <>
                   <Card icon="target" tone="reward" title="おまかせ" data-testid="training-omakase"
                     sub={!classMode ? 'にがてそうな じゅんに 出すよ'
@@ -514,7 +642,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
                 </>
               )}
 
-              {tab === 'review' && (
+              {main === 'practice' && tab === 'review' && (
                 <div className="flex flex-col gap-2">
                   <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>まえに といた もんだいを、わすれかけた ころに もう一度。単元アプリで といた もんだいも ここに 出るよ。</p>
                   {due.length === 0 && (

@@ -24,6 +24,8 @@ import type { AppRoundDef } from '../../apps/types';
 
 /** 熟達＝5問れんぞくノーミス（単元アプリの progressStore と同じ） */
 export const MASTERY_STREAK = 5;
+/** 本番テストの記録に付ける項目の名前の おわり（練習の「項目」とは 別。練習の「きょう あと いくつ」に 混ぜない。SANMON の services/dojo.ts と同じ） */
+export const TEST_ITEM_SUFFIX = '/__test';
 /**
  * 1日に 1項目で たまる スタミナの上限の 見こみ（画面の「きょう あと いくつ」の計算用）。**決めるのは サーバ**：
  * サーバの sanmon_dojo_today が `cap` を 返すので、読めたら それを 使う（`TrainingToday.cap`）。これは 読めるまでの 見こみだけ。

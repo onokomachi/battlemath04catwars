@@ -266,6 +266,8 @@ interface Props {
      */
     label?: string; kicker?: string; winLabel?: string; loseNote?: string; hideBoss?: boolean;
     loot?: (win: boolean, quiz: { answered: number; perfect: number }) => number;
+    /** 月の ちずの 主：はじめの説明・結果画面に 出す 敵の絵（大きさ px → 絵）。あれば hideBoss より 先 */
+    enemyArt?: (size: number) => React.ReactNode;
   };
   /** 試合の前に SimConfig を書きかえる（遠征のルール。sim の外で1回だけ。決定的な関数を わたす） */
   tuneConfig?: (cfg: SimConfig) => SimConfig;
@@ -1696,7 +1698,8 @@ export const BattleScene: React.FC<Props> = ({
                      </div>
                    )}
                    <div className="flex items-center gap-3 mb-3 text-left">
-                     {!isPvp && !expedition?.hideBoss && bossSprite(chapter.id) && (
+                     {!isPvp && expedition?.enemyArt && expedition.enemyArt(52)}
+                     {!isPvp && !expedition?.enemyArt && !expedition?.hideBoss && bossSprite(chapter.id) && (
                        <img src={bossSprite(chapter.id)} alt={chapter.enemyName} draggable={false} data-testid="result-boss"
                          style={{ width: 52, height: 52, objectFit: 'contain', flexShrink: 0, opacity: 0.9 }} />
                      )}
@@ -2050,7 +2053,9 @@ export const BattleScene: React.FC<Props> = ({
                <h2 className="text-cw-28 font-extrabold mt-0.5 mb-3 leading-tight" style={{ color: 'var(--cw-fg)' }}>{chapter.title}</h2>
 
                <div className="cw-tone-danger flex items-start gap-3 p-3 rounded-cw-md mb-3" style={{ background: 'var(--tone-bg)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)' }}>
-                 {bossSprite(chapter.id) && !expedition?.hideBoss
+                 {expedition?.enemyArt
+                   ? expedition.enemyArt(72)
+                   : bossSprite(chapter.id) && !expedition?.hideBoss
                    ? <img src={bossSprite(chapter.id)} alt="" draggable={false} data-testid="briefing-boss"
                        style={{ width: 72, height: 72, objectFit: 'contain', flexShrink: 0, filter: 'drop-shadow(0 0 4px rgba(248,113,113,0.6))' }} />
                    : <Icon name={expedition?.hideBoss ? expedition.ruleIcon : 'enemy'} size={56} />}

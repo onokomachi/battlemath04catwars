@@ -57,6 +57,13 @@ export const FriendCard: React.FC<{ locked?: string | null; onOpen: () => void }
     lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
 );
 
+/** ホームの 月の ちずの カード（15区画。ひらく・戦う・主に ちょうせん・旗） */
+export const TerritoryCard: React.FC<{ flags: number; locked?: string | null; onOpen: () => void }> = ({ flags, locked, onOpen }) => (
+  <Card icon="ribbon" tone="growth" title="月の ちず" data-testid="territory-card"
+    sub={flags > 0 ? `制圧の 旗 ${flags}/15。15の 区画を 制圧しよう` : '15の 区画。くんれんじょうで ひらいて 制圧しよう'}
+    lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
+);
+
 export const VersusCard: React.FC<{ locked?: string | null; onOpen: () => void }> = ({ locked, onOpen }) => (
   <Card icon="versus" title="となりの 子と たいせん" data-testid="versus-card"
     sub="2人で 同時に。コンピュータとの れんしゅうも できる"

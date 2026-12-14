@@ -22,8 +22,9 @@ import { createSyncedStorage, fetchMyProgress, getStudent, isTrial, type MySkill
 import { PORTAL, isPortalConfigured } from './config';
 import { isDemo } from './demoMode';
 import { TRAINING_KEY_PREFIX, TRAINING_LEARNED_KEY } from './saveKeys';
+import { noteLocalRecord } from './townLedger';
 import {
-  applyRecord, emptyState, masteryStreak, todayCorrectCount, dueItems,
+  applyRecord, emptyState, masteryStreak, todayCorrectCount, dueItems, TEST_ITEM_SUFFIX, MASTERY_STREAK,
   LOGS_CAP_CLASS, LOGS_CAP_LOCAL,
   type TrainingItem, type TrainingRecord, type TrainingState, type TrainingToday,
 } from '../training/core';
@@ -152,13 +153,18 @@ export function createTraining(deps: TrainingDeps) {
      */
     record(app: string, itemKey: string, rec: TrainingRecord): boolean {
       if (!available()) return false;
-      learn(itemKey, rec.skillId);
+      // 本番テストの記録（項目の名前が TEST_ITEM_SUFFIX で終わる）は「練習の項目」に 混ぜない
+      if (!itemKey.endsWith(TEST_ITEM_SUFFIX)) learn(itemKey, rec.skillId);
       const cap = mode() === 'class' ? LOGS_CAP_CLASS : LOGS_CAP_LOCAL;
       writeState(app, applyRecord(app, readState(app), rec, { id: deps.uuid(), ts: deps.now(), cap }, seeds));
+      // おためし・体験：区画の 4つの 条件の 台帳（本番テストの 8わりの 日・練習した 日）に 足す。通信 0件。学級は サーバが 数える
+      if (mode() === 'local') noteLocalRecord(app, { moduleId: rec.moduleId, skillId: rec.skillId, abandoned: rec.abandoned, detail: rec.detail }, deps.now(), deps.store());
       return true;
     },
 
     stateOf: readState,
+    /** この単元アプリで 熟達した 記録の名前（端末の記録。5もん れんぞく ノーミスに 届いたもの）。おためし・体験の 区画の 条件に 使う */
+    masteredSkills: (app: string): string[] => Object.entries(readState(app).mastery).filter(([, m]) => (m.perfectStreak ?? 0) >= MASTERY_STREAK).map(([k]) => k),
     masteryStreak: (app: string, skillId: string): number => masteryStreak(readState(app), skillId, seeds.get(`${app}|${skillId}`)),
     todayCount: (app: string, skillId: string): number => todayCorrectCount(readState(app), skillId, new Date(deps.now())),
     dueItems: (items: readonly TrainingItem[], rows: readonly MySkillRow[]): TrainingItem[] => dueItems(items, rows, readState, deps.now()),

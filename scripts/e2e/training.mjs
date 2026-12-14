@@ -17,7 +17,7 @@
  *   [2] 学級（スマホ縦）：同じ流れ・写真
  *   [3] おためし（名乗っていない）：端末だけ。サーバに 記録を 送らない・読まない（通信 0件）。出す単元は 体験に出している単元だけ
  *   [4] デモ：つかえない（鍵つきの入口）
- *   [5] 出題の範囲：先生が 閉じた単元は 出ない・ぜんぶ 閉じていれば 案内
+ *   [5] 出題の範囲：先生が 閉じた単元は 出ない・ぜんぶ 閉じても alwaysOpen の 3単元は のこる
  *   [6] スタミナが たりないとき 陣地づくりから くんれんじょうへ → もどる
  *   画面の きまり：12px 未満の文字 0・押せる所 44px いじょう（解答画面の白い紙は 数えない）
  */
@@ -191,7 +191,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
       await dlg.waitFor({ state: 'detached' });
     }
     await tid(page, 'training-units').waitFor();
-    assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 12, '12単元');
+    assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 15, '15単元');
     assert.equal((await text(page, 'training-stamina-n')).replace(/\s/g, ''), '20/100');
     assert.match(await text(page, 'training-unit-fraction'), /町 10\/50/);
     await uiRules(page, `${tag} 単元の一覧`);
@@ -335,15 +335,16 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
     await tid(page, 'hub-training').click({ force: true });
     await tid(page, 'training-units').waitFor();
     assert.equal(await page.locator('[data-testid="training-unit-fraction"]').count(), 0);
-    assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 11);
+    assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 14);
     await ctx.close();
   });
-  await step('[範囲] ぜんぶ 閉じていれば「せんせいが たんげんを ひらくまで まってね」', async () => {
+  await step('[範囲] ぜんぶ 閉じても alwaysOpen の 3単元（大きい数・折れ線グラフ・角）は のこる（先生が 閉じられない）', async () => {
     const server = makeServer({ closed: ALL_APPS });
     const { ctx, page } = await newPage({ width: 1024, height: 768 }, { server });
     await tid(page, 'hub-training').click({ force: true });
-    await tid(page, 'training-no-units').waitFor();
-    assert.match(await text(page, 'training-no-units'), /せんせいが たんげんを ひらくまで まってね/);
+    await tid(page, 'training-units').waitFor();
+    assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 3);
+    for (const k of ['bignum', 'graph', 'angle']) assert.equal(await page.locator(`[data-testid="training-unit-${k}"]`).count(), 1, k);
     await ctx.close();
   });
 }
