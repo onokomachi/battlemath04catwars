@@ -46,7 +46,7 @@ import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
 import { lazyScreen } from './lazyScreen';
 import {
-  Button, Card, Chip, FacilityImg, Icon, Panel, ProgressBar, ScreenBackdrop, StatPill, TitleBar, useOptionalImage, RULE_ICON, iconOr,
+  Button, Card, Chip, FacilityImg, Icon, Panel, PopVideo, PopVideoOverlay, ProgressBar, ScreenBackdrop, StatPill, TitleBar, useOptionalImage, RULE_ICON, iconOr,
 } from './ui';
 
 const font = { fontFamily: 'var(--cw-font)' };
@@ -380,6 +380,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const facilityMults: Partial<Record<BuildingType, number>> = {};
     for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
     return (
+      <>
       <BattleScene
         attackerState={gameState}
         defenderBuildings={su.enemyBase}
@@ -404,6 +405,9 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />
+      {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
+      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      </>
     );
   }
 
@@ -414,6 +418,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const facilityMults: Partial<Record<BuildingType, number>> = {};
     for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
     return (
+      <>
       <BattleScene
         attackerState={gameState}
         defenderBuildings={expeditionEnemyBase(e)}
@@ -436,6 +441,9 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />
+      {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
+      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      </>
     );
   }
 
@@ -453,6 +461,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const facilityMults: Partial<Record<BuildingType, number>> = {};
     for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
     return (
+      <>
       <BattleScene
         attackerState={gameState}
         defenderBuildings={tierEnemyBase(map, activeTier)}
@@ -472,6 +481,9 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />
+      {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
+      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      </>
     );
   }
 
@@ -544,7 +556,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         <NewBadgeNotice />
 
         {homeNotice && (
-          <div role="status" className="cw-panel cw-tone-danger cw-enter mt-3 p-3 flex items-center gap-3" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-danger)' }}>
+          <div role="status" className="cw-panel cw-tone-danger cw-enter mt-3 p-3 flex items-center gap-3" style={{ boxShadow: 'var(--cw-lit-danger)' }}>
             <Icon name="warn" size={28} />
             <p className="flex-1 text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{homeNotice}</p>
             <Button variant="secondary" size="sm" onClick={() => setHomeNotice(null)}>とじる</Button>
@@ -566,7 +578,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           </span>
           {nextBoss && !allCleared && (
             <img src={nextBoss} alt="" draggable={false} className="w-[76px] h-[76px] object-contain flex-shrink-0"
-              style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(6,10,28,.45))' }} />
+              style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(10,5,32,.45))' }} />
           )}
         </Button>
 
@@ -688,9 +700,11 @@ export function topFamiliesAvgLevel(army: Record<string, { level: number }>): nu
 /** ホームの ロゴの となり：エンブレムの絵（あれば）。無ければ 出撃の アイコン */
 const HomeEmblem: React.FC = () => {
   const src = useOptionalImage(['/assets/emblem/emblem-catwars.webp', '/assets/emblem/emblem-catwars.png']);
-  return src
+  const still = src
     ? <img src={src} alt="" draggable={false} className="w-14 h-14 object-contain flex-shrink-0" data-testid="home-emblem" />
     : <Icon name="sortie" size={52} />;
+  // 動画 home-loop（あれば。ロゴの 横で ループ・小さく）。無い・動きを減らす・データ節約なら 今までの 絵
+  return <PopVideo name="home-loop" loop className="w-14 h-14 object-contain flex-shrink-0" fallback={still} data-testid="home-loop-video" />;
 };
 
 const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (

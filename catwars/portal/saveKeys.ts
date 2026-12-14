@@ -39,10 +39,15 @@ export const SAVE_KEYS = {
    * **端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。学級／おためし の入れかえには 入る（その子の きょうの分）
    */
   today: 'catwars-today-v1',
+  /**
+   * 動画の 差しこみ口（ui/PopVideo）の「その日は もう 見せた」覚え（2026-12-14。出撃の動画 `sortie` が 1日1回）。
+   * 日本時間の日付が かわったら 捨てる。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。
+   */
+  popVideo: 'catwars-popvideo-v1',
 } as const;
 
 /** ストアではない鍵（学級／おためし の入れかえには入るが、サーバに送るセーブ＝saveBundle には入れない） */
-export const NON_STORE_KEYS = ['outbox', 'sentHash', 'guide', 'pinchHint', 'today'] as const;
+export const NON_STORE_KEYS = ['outbox', 'sentHash', 'guide', 'pinchHint', 'today', 'popVideo'] as const;
 
 /** zustand の persist で しまっている ストアの id（saveBundle が まとめる） */
 export type SaveStoreId = Exclude<keyof typeof SAVE_KEYS, (typeof NON_STORE_KEYS)[number]>;

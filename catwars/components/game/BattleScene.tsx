@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { GameState, Troop, BuildingType, BattleEntity, GRID_W, GRID_H } from '../../types';
 import { BUILDING_STATS } from '../../constants';
-import { Button, Chip, ConfirmDialog, FacilityImg, Icon, Panel, StatPill, TitleBar, type IconName } from '../ui';
+import { Button, Chip, ConfirmDialog, FacilityImg, Icon, Panel, PopVideo, StatPill, TitleBar, type IconName } from '../ui';
 import { isTrial, endTrial } from 'learning-app-kit/sync';
 import { usePortraitPhone } from '../../utils/usePortraitPhone';
 import { SAVE_KEYS } from '../../portal/saveKeys';
@@ -1001,7 +1001,7 @@ export const BattleScene: React.FC<Props> = ({
        {/* 戦闘中の ひとこと通知 */}
        {!compact && triggerMessage && (
          <div role="status" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
-           style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+           style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-lit-reward)' }}>
            {triggerMessage}
          </div>
        )}
@@ -1010,8 +1010,8 @@ export const BattleScene: React.FC<Props> = ({
            ロックステップは相手待ちで画面が止まる。無言のフリーズは
            いちばん悪い体験なので、何が起きているかを必ず言葉で出す。 */}
        {isPvp && netStatusRef.current.kind !== 'RUNNING' && (
-         <div className="absolute inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(6,10,28,0.78)' }}>
-           <Panel strong className="text-center max-w-sm w-full" style={{ boxShadow: `var(--cw-shadow-panel), ${netStatusRef.current.kind === 'WAITING' ? 'var(--cw-lit-reward)' : 'var(--cw-lit-danger)'}` }}>
+         <div className="absolute inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(10,5,32,0.78)' }}>
+           <Panel strong className="text-center max-w-sm w-full" style={{ boxShadow: `${netStatusRef.current.kind === 'WAITING' ? 'var(--cw-lit-reward)' : 'var(--cw-lit-danger)'}` }}>
              {netStatusRef.current.kind === 'WAITING' && (
                <>
                  <div className="text-cw-20 font-extrabold mb-1" style={{ color: 'var(--cw-reward)' }}>あいてを まっています…</div>
@@ -1543,7 +1543,7 @@ export const BattleScene: React.FC<Props> = ({
                         {/* HPバー・しるし：拡大した絵の 上にそろえる（箱は 動かさない） */}
                         <div className="absolute left-0 w-full pointer-events-none" style={{ top: -lift, height: 0 }}>
                           <div className="absolute -top-4 left-0 w-full h-1.5 rounded-full overflow-hidden"
-                            style={{ background: 'rgba(6,10,28,0.85)', boxShadow: '0 0 0 1px rgba(6,10,28,0.9)' }}>
+                            style={{ background: 'rgba(10,5,32,0.85)', boxShadow: '0 0 0 1px rgba(10,5,32,0.9)' }}>
                             <div
                               className="h-full transition-all duration-150"
                               style={{
@@ -1591,7 +1591,7 @@ export const BattleScene: React.FC<Props> = ({
             {!battleStarted && (
                <div className="absolute inset-0 pointer-events-none flex items-center justify-center iso-item" style={{ border: '3px dashed rgba(110,231,183,0.45)' }}>
                   {!compact && (
-                  <span className="cw-panel cw-panel-strong text-cw-16 font-bold py-3 px-6 rounded-cw-pill " style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
+                  <span className="cw-panel cw-panel-strong text-cw-16 font-bold py-3 px-6 rounded-cw-pill " style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-lit-growth)' }}>
                      ネコは 水色の ところ（コアと キャンプの まわり）を タップして 出そう
                   </span>
                   )}
@@ -1609,7 +1609,7 @@ export const BattleScene: React.FC<Props> = ({
           return note ? (
             <div role="status" data-testid="battle-notice" className="cw-enter absolute left-2 right-2 top-2 z-[85] pointer-events-none flex justify-center">
               <span className="cw-panel cw-panel-strong text-cw-14 font-bold px-3 py-1 rounded-cw-pill text-center leading-snug text-balance"
-                style={{ color: triggerMessage ? 'var(--cw-fg)' : 'var(--cw-action)', boxShadow: `var(--cw-shadow-panel), ${triggerMessage ? 'var(--cw-lit-reward)' : 'var(--cw-lit-action)'}` }}>
+                style={{ color: triggerMessage ? 'var(--cw-fg)' : 'var(--cw-action)', boxShadow: `${triggerMessage ? 'var(--cw-lit-reward)' : 'var(--cw-lit-action)'}` }}>
                 {note}
               </span>
             </div>
@@ -1670,9 +1670,15 @@ export const BattleScene: React.FC<Props> = ({
          // fixed + z-[160] にして、下部のキャラ出撃バー(z-50)より確実に手前へ出す。
          // 以前は両方 z-50 の兄弟要素で、DOM順が後のバーがリザルトを覆っていた。
          return (
-         <div className="fixed inset-0 z-[160] flex flex-col items-center justify-center p-4 cw-enter" data-testid="battle-result" style={{ background: 'rgba(6,10,28,0.88)' }}>
+         <div className="fixed inset-0 z-[160] flex flex-col items-center justify-center p-4 cw-enter" data-testid="battle-result" style={{ background: 'rgba(10,5,32,0.88)' }}>
+            {win && (
+               /* 動画 victory（あれば。1回・音なし・上の すみに ステッカーのように。無い・動きを減らす・データ節約・読めないなら 何も 出ない） */
+               <PopVideo name="victory" maxMs={6000} data-testid="result-victory-video"
+                 className="fixed top-3 right-3 z-[170] w-24 h-24 object-cover rounded-cw-lg pointer-events-none"
+                 style={{ boxShadow: '0 0 0 3px var(--cw-ink), 0 4px 0 3px var(--cw-ink)' }} />
+            )}
             {win ? (
-               <Panel strong pad={false} className="cw-reward-pop text-center max-w-md w-full max-h-[94dvh] flex flex-col" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+               <Panel strong pad={false} className="cw-reward-pop text-center max-w-md w-full max-h-[94dvh] flex flex-col" style={{ boxShadow: 'var(--cw-lit-reward)' }}>
                  <div className="min-h-0 flex-1 overflow-y-auto cw-scroll p-5 pb-3">
                    <div className="flex items-center justify-center gap-2 mb-1" style={{ color: 'var(--cw-reward)' }}>
                      <Icon name="crown" size={36} />
@@ -1744,7 +1750,7 @@ export const BattleScene: React.FC<Props> = ({
            よく つかう「ネコ」を はじめに ひらく。⚡の 数は 各ボタンの 中に。どの タブも 同じ 高さ（切りかえで 戦場が 動かない） */}
        {compact && (
          <div ref={hotbarRef} className="px-2 pt-1.5 z-50 relative flex flex-col gap-1.5 flex-shrink-0" data-testid="battle-hotbar" data-guide="hotbar"
-           style={{ order: 3, paddingBottom: 'max(env(safe-area-inset-bottom), 6px)', background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong), inset 0 2px 0 var(--cw-top-light)' }}>
+           style={{ order: 3, paddingBottom: 'max(env(safe-area-inset-bottom), 6px)', background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
            <div role="tablist" aria-label="下の そうさ" className="grid grid-cols-3 gap-1.5">
              {([
                { id: 'cats' as const, label: 'ネコ', icon: 'cats' as const, tone: 'cat' },
@@ -1791,7 +1797,7 @@ export const BattleScene: React.FC<Props> = ({
                        </span>
                      )}
                      {cdLeft > 0 && (
-                       <div className="absolute inset-0 rounded-cw-md flex items-center justify-center" style={{ background: 'rgba(6,10,28,0.7)' }}>
+                       <div className="absolute inset-0 rounded-cw-md flex items-center justify-center" style={{ background: 'rgba(10,5,32,0.7)' }}>
                          <span className="font-cw-num text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{(cdLeft / 1000).toFixed(1)}</span>
                        </div>
                      )}
@@ -1880,7 +1886,7 @@ export const BattleScene: React.FC<Props> = ({
        {/* iPad 横向きでは画面の高さが限られるため、2段にまとめている */}
        {!compact && (
        <div ref={hotbarRef} className="px-3 py-2 z-50 relative flex flex-col gap-2 flex-shrink-0" data-testid="battle-hotbar" data-guide="hotbar"
-         style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong), inset 0 2px 0 var(--cw-top-light)' }}>
+         style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
          {/* 上の段：魔法（えらぶ・ふやす） */}
          <div className="flex gap-2 items-center justify-center flex-wrap">
            {([
@@ -1911,7 +1917,7 @@ export const BattleScene: React.FC<Props> = ({
          </div>
          {buildMode && (
            <span role="status" className="cw-panel cw-panel-strong absolute -top-12 left-1/2 -translate-x-1/2 text-cw-14 font-bold px-4 py-2 rounded-cw-pill whitespace-nowrap"
-             style={{ color: 'var(--cw-action)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-action)' }}>
+             style={{ color: 'var(--cw-action)', boxShadow: 'var(--cw-lit-action)' }}>
              配置する場所を タップ
            </span>
          )}
@@ -1961,7 +1967,7 @@ export const BattleScene: React.FC<Props> = ({
                        </span>
                      )}
                      {cdLeft > 0 && (
-                       <div className="absolute inset-0 rounded-cw-md flex items-center justify-center" style={{ background: 'rgba(6,10,28,0.7)' }}>
+                       <div className="absolute inset-0 rounded-cw-md flex items-center justify-center" style={{ background: 'rgba(10,5,32,0.7)' }}>
                          <span className="font-cw-num text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{(cdLeft/1000).toFixed(1)}</span>
                        </div>
                      )}
@@ -2035,7 +2041,7 @@ export const BattleScene: React.FC<Props> = ({
        {/* 開戦ブリーフィング（②: 戦いのタイトル・敵の背景・作戦の一言） */}
        {briefingOpen && (
          <div className="absolute inset-0 z-[130] flex items-center justify-center p-4"
-           style={{ background: 'rgba(6,10,28,0.9)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)' }}>
+           style={{ background: 'rgba(10,5,32,0.9)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)' }}>
            <Panel strong pad={false} className="cw-enter w-full max-w-md max-h-[94dvh] flex flex-col" data-testid="briefing">
              <div className="min-h-0 flex-1 overflow-y-auto cw-scroll p-5 pb-3">
                <div className="font-cw-num text-cw-12 font-bold tracking-widest" style={{ color: 'var(--cw-action)' }}>
@@ -2135,6 +2141,8 @@ const LevelUpSummary: React.FC<{ events: import('../../store/useArmyStore').Leve
                 Lv{ev.fromLevel} → Lv{ev.toLevel}{ev.evolved && ' ・ あたらしいすがた！'}
               </div>
             </div>
+            {/* 動画 evolve（あれば。進化した ネコだけ・1回。無ければ 何も 出ない） */}
+            {ev.evolved && <PopVideo name="evolve" maxMs={6000} className="w-12 h-12 object-cover rounded-cw-md flex-shrink-0" />}
           </div>
         );
       })}

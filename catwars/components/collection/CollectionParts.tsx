@@ -103,7 +103,7 @@ export const GainsSummary: React.FC<{ gains: Gains | null }> = ({ gains }) => {
   const empty = gains.coins <= 0 && gains.badges.length === 0 && gains.dex.length === 0;
   if (empty) return null;
   return (
-    <Panel pad={false} className="mb-3 p-3 text-left rounded-cw-md" data-testid="gains" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+    <Panel pad={false} className="mb-3 p-3 text-left rounded-cw-md" data-testid="gains" style={{ boxShadow: 'var(--cw-lit-reward)' }}>
       <div className="font-black text-cw-14 mb-1.5" style={{ color: 'var(--cw-reward)' }}>あたらしく 手に入れたもの</div>
       {gains.badges.map((b) => {
         const def = BADGE_BY_ID[b.id];
@@ -157,7 +157,7 @@ export const NewBadgeNotice: React.FC = () => {
   }, [badges, seen, markSeen]);
   if (shown.length === 0) return null;
   return (
-    <div className="cw-panel cw-enter cw-reward-pop mt-3 p-3" data-testid="new-badge" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' }}>
+    <div className="cw-panel cw-enter cw-reward-pop mt-3 p-3" data-testid="new-badge" style={{ boxShadow: 'var(--cw-lit-reward)' }}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-cw-14 font-extrabold" style={{ color: 'var(--cw-reward)' }}><Icon name="medal" size={24} />あたらしい バッジ！</span>
         <Button variant="secondary" size="sm" onClick={() => setShown([])}>とじる</Button>

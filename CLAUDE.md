@@ -19,7 +19,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 ```
 
 ## 構成
-- `catwars/components/ui/` … 共通の部品（Button・Panel・Card・TitleBar・StatPill など）・手描きアイコン（`ui/icons/`）・画面のトークン（`index.css` の `--cw-*`。Tailwind にも `cw-*` で登録）。**新しい画面は ここの部品とトークンだけを使う**（きまり・使い方・よい例わるい例は `docs/UI_STYLE.md`）
+- `catwars/components/ui/` … 共通の部品（Button・Panel・Card・TitleBar・StatPill など）・手描きアイコン（`ui/icons/`）・画面のトークン（`index.css` の `--cw-*`。Tailwind にも `cw-*` で登録。見た目は「スペース・ストリート・ポップ」＝ベタぬり＋太い輪郭＋かたい影）。**新しい画面は ここの部品とトークンだけを使う**（きまり・使い方・よい例わるい例は `docs/UI_STYLE.md`）
 - `scripts/import-art.mjs` … 持ち主の絵（背景・しるし・カプセル）を 差しこみ口の 大きさに して 置く（使い方は `docs/UI_STYLE.md` 第7節）
 - `scripts/import-pop-sprites.mjs` … 先生の ポップな 新しい絵（ネコ33体・宇宙人・敵・章のボス・案内役。白い背景の JPEG）を 320×320 の WebP に して `public/assets/sprites/pop/chars|enemies/`・`public/assets/guide/sukenyan-*.webp` に 置く（向きの 直しも ここ。**同じ名前で 上書きしない**＝`--force` なしは とばす）。読む所は `data/characters.ts`（`charSpriteByName`）・`data/enemySprites.ts`・`guide/guides.ts`。絵と名前の 表は `docs/ART_LIST.md`
 - `index.tsx` … 入口（CAT-WARS だけ）
@@ -78,6 +78,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **`vercel.json` の `/assets/([^/]+)`（直下＝ビルドが作る版つきの名前）だけ 1年 immutable。`public/assets/` の絵・音（`/assets/<フォルダ>/…`）は 1日＋stale-while-revalidate**（版の入らない名前なので 1年にしない。絵は 同じ名前で上書きせず 新しい名前で足す）。
 - **ホームに要らない画面は `lazyScreen`（`components/lazyScreen.tsx`）で遅れ読みこみ**（戦闘・基地・収集・遠征・なかま・対戦・くんれんじょう）。ホームに出す小さな カードは `components/home/HomeCards.tsx` に置き、画面（重い部品）を 静的に import しない。問題の部品（`apps/registry`）は `loadPack()` の動的 import だけで読む。
 - **わすれかけ（kit の `useDueSkills`）は `CatWars.tsx` の 1か所で 読み `portal/due.ts` に 置く。「読めたか」は `at > 0` で 決める（`ok` だけで 決めない）・出題の 範囲の 中だけ・記録の 道は かえない**（`docs/PORTAL.md`・`npm run test:due`）。
+- **動画は 差しこみ口（`ui/PopVideo`・`ui/media.ts`）だけで 出す。`public/` に 動画を 入れない・無くても 動く（読めなければ 何も 出さない・「動きを減らす」「データ節約」では 出さない）・動画を 待たせて 先に すすめない作りに しない**（とばす 44px・最長3秒）。`docs/UI_STYLE.md` §10・`node scripts/e2e/popvideo.mjs`。
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
 

@@ -205,7 +205,7 @@ export const ProblemCards: React.FC<Props> = ({
       {strip ? (
       /* 手札（スマホ縦）：戦場の 下に 流れの中で よこ1列。かさならない。ひとことの 札（といて⚡／れんぞく／のこり）は 戦場の すみに うかべる（高さを とらない） */
       <div className="relative flex-shrink-0 px-2 pt-1.5 pb-1.5 z-[60]" data-testid="hand" data-guide="cards"
-        style={{ order: 2, background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line-strong)' }}>
+        style={{ order: 2, background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
         <div className="absolute left-2 bottom-full mb-1 flex items-center gap-1.5 pointer-events-none z-[70]">
           <span className="cw-chip" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
             といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
@@ -312,9 +312,9 @@ export const ProblemCards: React.FC<Props> = ({
 
       {/* 解く画面（戦闘は止まっている） */}
       {item && pack && (
-        <div className="fixed inset-0 z-[140] flex flex-col" data-testid="quiz-overlay" style={{ background: 'rgba(6,10,28,0.5)', backdropFilter: 'blur(2px)' }}>
+        <div className="fixed inset-0 z-[140] flex flex-col" data-testid="quiz-overlay" style={{ background: 'rgba(10,5,32,0.5)', backdropFilter: 'blur(2px)' }}>
           <div className="flex items-center gap-2 px-3 py-2 flex-wrap" data-testid="quiz-header"
-            style={{ background: 'var(--cw-surface-strong)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', boxShadow: 'inset 0 -1px 0 var(--cw-line), inset 0 1px 0 var(--cw-top-light)' }}>
+            style={{ background: 'var(--cw-surface-strong)', borderBottom: '3px solid var(--cw-ink)', boxShadow: '0 4px 0 var(--cw-ink)' }}>
             {isShield
               ? <span className="font-extrabold text-cw-16 flex items-center gap-1.5" style={{ color: 'var(--cw-action)' }}><Icon name="target" size={24} />シールドブレイク</span>
               : <span className="font-extrabold text-cw-16 flex items-center gap-1.5" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={24} />エナジーチャージ</span>}
@@ -341,7 +341,7 @@ export const ProblemCards: React.FC<Props> = ({
               )}
               {result === 'perfect' && (
                 <Panel strong pad={false} className="cw-reward-pop text-center mb-2 rounded-cw-md py-2 px-3 font-black text-cw-16" role="status"
-                  style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
+                  style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-lit-growth)' }}>
                   <Icon name="check" size={24} className="inline-block align-[-6px] mr-1" />せいかい！ {isShield ? 'シールドが われた！ ' : ''}+{gained}⚡{combo >= 2 ? `　${combo}れんぞく ×${comboMultiplier(combo).toFixed(1)}` : ''}
                 </Panel>
               )}

@@ -165,7 +165,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
             {/* ボス */}
             <div className="flex items-start gap-3 p-3 rounded-cw-md cw-tone-danger" style={{ background: 'var(--tone-bg)', boxShadow: 'inset 0 0 0 1px var(--cw-line)' }}>
               {bossSprite(selected.id)
-                ? <img src={bossSprite(selected.id)} alt="" draggable={false} data-testid="intro-boss" className="w-[96px] h-[96px] object-contain flex-shrink-0" style={{ filter: 'drop-shadow(0 4px 8px rgba(6,10,28,.5))' }} />
+                ? <img src={bossSprite(selected.id)} alt="" draggable={false} data-testid="intro-boss" className="w-[96px] h-[96px] object-contain flex-shrink-0" style={{ filter: 'drop-shadow(0 4px 8px rgba(10,5,32,.5))' }} />
                 : <Icon name="enemy" size={72} />}
               <div className="min-w-0">
                 <div className="text-cw-16 font-extrabold" style={{ color: 'var(--cw-danger)' }}>{selected.enemyName}</div>
@@ -258,7 +258,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
 
       {/* Launch */}
       <div className="flex-shrink-0 px-4 pt-3 relative z-10"
-        style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 1px 0 var(--cw-line)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
+        style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <div className="mx-auto max-w-[980px]">
           <Button variant="primary" size="xl" fullWidth data-testid="stage-launch"
             lockReason={unlocked ? undefined : tierNote(tier)} locked={!unlocked}
@@ -278,7 +278,7 @@ const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: Chap
   const pct = m.total > 0 ? Math.round((m.need / m.total) * 100) : 0;
   return (
     <div className="cw-panel cw-tone-growth p-3 flex flex-col gap-2" data-testid="mastery-lock"
-      style={{ boxShadow: 'var(--cw-shadow-panel), var(--tone-lit)' }}>
+      style={{ boxShadow: 'var(--tone-lit)' }}>
       <div className="flex items-start gap-3">
         <Icon name="lock" size={30} />
         <div className="min-w-0">
@@ -308,7 +308,7 @@ const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: Chap
 
 /** 注意・お知らせの 1枚（アイコン＋題＋本文）。色は 役目の色 */
 const Notice: React.FC<{ tone: Tone; icon: IconName; title: React.ReactNode; children: React.ReactNode; 'data-testid'?: string }> = ({ tone, icon, title, children, ...rest }) => (
-  <div className={`cw-panel cw-tone-${tone} p-3 flex items-start gap-3`} style={{ boxShadow: 'var(--cw-shadow-panel), var(--tone-lit)' }} {...rest}>
+  <div className={`cw-panel cw-tone-${tone} p-3 flex items-start gap-3`} style={{ boxShadow: 'var(--tone-lit)' }} {...rest}>
     <Icon name={icon} size={30} />
     <div className="min-w-0">
       <div className="text-cw-14 font-extrabold" style={{ color: 'var(--tone)' }}>{title}</div>

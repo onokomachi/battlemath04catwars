@@ -35,7 +35,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       type="button"
-      className={`cw-btn cw-press cw-btn-${variant} ${SIZE[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`cw-btn cw-press cw-btn-${variant} ${size === 'hero' ? 'cw-btn-hero' : ''} ${SIZE[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       disabled={disabled}
       aria-disabled={off || undefined}
       {...props}
@@ -43,7 +43,7 @@ export const Button: React.FC<ButtonProps> = ({
       {lockReason ? (
         <span className="flex flex-col items-center gap-0.5">
           <span className="flex items-center gap-1.5"><Icon name="lock" size={20} />{children}</span>
-          <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-fg-3)' }}>{lockReason}</span>
+          <span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>{lockReason}</span>
         </span>
       ) : children}
     </button>

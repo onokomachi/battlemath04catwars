@@ -15,7 +15,7 @@ import { TIER_INFO, TIER_ORDER } from '../../data/campaign';
 import { refreshCollection, buildBadgeInput } from '../../collection/record';
 import { ArtImg, BadgeMedal, DecorFlag, StickerView } from './CollectionParts';
 import { sfx } from '../../utils/audioEngine';
-import { Button, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar, useOptionalImage, type IconName } from '../ui';
+import { Button, Icon, Panel, PopVideo, ScreenBackdrop, SectionTitle, TitleBar, useOptionalImage, type IconName } from '../ui';
 
 /**
  * あつめる（2026-11-16 CW-4c）：図鑑（ネコ・敵）・バッジ・カプセル・アルバム・称号とかざり。docs/REBUILD_SPEC.md §3d。
@@ -123,7 +123,7 @@ const CatDex: React.FC<{ found: string[] }> = ({ found }) => (
             const form = fam.forms[st - 1];
             return (
               <div key={st} className="flex items-center gap-2 p-2 rounded-cw-md min-w-0" data-found={ok ? '1' : '0'}
-                style={{ background: ok ? 'rgba(148,170,255,0.1)' : 'rgba(6,10,28,0.45)' }}>
+                style={{ background: ok ? 'rgba(148,170,255,0.1)' : 'rgba(10,5,32,0.45)' }}>
                 <img src={getCharacterSprite(fam.spriteFamily, st)} alt="" draggable={false}
                   style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0, filter: ok ? undefined : 'brightness(0) opacity(0.5)' }} />
                 <div className="min-w-0">
@@ -152,7 +152,7 @@ const EnemyPic: React.FC<{ e: EnemyDexEntry; ok: boolean; size?: number }> = ({ 
   }
   return (
     <div className="flex items-center justify-center rounded-full shrink-0"
-      style={{ width: size, height: size, background: ok ? 'rgba(248,113,113,0.16)' : 'rgba(6,10,28,0.5)', boxShadow: 'inset 0 0 0 2px rgba(248,113,113,0.5)', fontSize: size * 0.5 }}>
+      style={{ width: size, height: size, background: ok ? 'rgba(248,113,113,0.16)' : 'rgba(10,5,32,0.5)', boxShadow: 'inset 0 0 0 2px rgba(248,113,113,0.5)', fontSize: size * 0.5 }}>
       {ok ? e.emoji : '？'}
     </div>
   );
@@ -170,7 +170,7 @@ const EnemyDex: React.FC = () => {
           const ok = seen.includes(e.key);
           return (
             <div key={e.key} className="cw-card flex gap-3 p-3" data-found={ok ? '1' : '0'}
-              style={{ boxShadow: ok ? 'var(--cw-shadow-panel), 0 0 0 1px rgba(248,113,113,0.45)' : undefined, background: ok ? undefined : 'rgba(6,10,28,0.45)' }}>
+              style={{ boxShadow: ok ? '0 0 0 3px var(--cw-danger), var(--cw-hard)' : undefined, background: ok ? undefined : 'rgba(10,5,32,0.45)' }}>
               <EnemyPic e={e} ok={ok} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -228,7 +228,7 @@ const BadgesTab: React.FC = () => {
               const next = b.tiers[tier];
               return (
                 <div key={b.id} className="cw-card flex items-center gap-3 p-3" data-badge={b.id} data-tier={tier}
-                  style={{ boxShadow: tier > 0 ? `var(--cw-shadow-panel), 0 0 0 1px ${tierColor(b, tier)}88` : undefined }}>
+                  style={{ boxShadow: tier > 0 ? `0 0 0 3px ${tierColor(b, tier)}, var(--cw-hard)` : undefined }}>
                   <BadgeMedal id={b.id} tier={tier} locked={locked} size={56} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -304,6 +304,8 @@ const CapsuleTab: React.FC<{ onAlbum: () => void }> = ({ onAlbum }) => {
         <div className="flex flex-col items-center justify-center rounded-cw-lg py-4 mb-3" style={{ minHeight: 220, background: 'radial-gradient(circle, rgba(56,189,248,0.14), transparent 70%)' }}>
           {opening ? capsulePic : last ? (
             <div className="flex flex-col items-center gap-1.5 cw-enter cw-reward-pop rounded-cw-lg p-2" data-testid="pull-result">
+              {/* 動画 capsule-open（あれば。今の絵の上に 1回。無い・動きを減らす・データ節約・読めないなら 今のまま） */}
+              <PopVideo name="capsule-open" maxMs={5000} className="h-[120px] w-auto max-w-full object-contain rounded-cw-md" data-testid="capsule-open-video" />
               {openPic && <img src={openPic} alt="" draggable={false} data-testid="capsule-open" className="h-[72px] w-auto object-contain" />}
               <StickerView s={last.sticker} size={104} />
               <div className="text-cw-16 font-extrabold" style={{ color: 'var(--cw-fg)' }}>{last.sticker.name}</div>
@@ -424,9 +426,9 @@ const AlbumTab: React.FC = () => {
         </div>
       ))}
       {sel && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(6,10,28,0.78)' }} onClick={() => setSel(null)}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(10,5,32,0.78)' }} onClick={() => setSel(null)}>
           <div className="cw-panel cw-panel-strong cw-enter p-5 max-w-xs w-full flex flex-col items-center gap-2" onClick={(e) => e.stopPropagation()}
-            style={{ boxShadow: `var(--cw-shadow-panel), 0 0 0 2px ${sel.frame}` }}>
+            style={{ boxShadow: `0 0 0 3px ${sel.frame}, var(--cw-hard)` }}>
             <StickerView s={sel} size={128} />
             <div className="text-cw-20 font-extrabold" style={{ color: 'var(--cw-fg)' }}>{sel.name}</div>
             <div className="text-cw-14 font-black" style={{ color: RARITY_INFO[sel.rarity].color }}>{RARITY_INFO[sel.rarity].stars} {RARITY_INFO[sel.rarity].label}</div>

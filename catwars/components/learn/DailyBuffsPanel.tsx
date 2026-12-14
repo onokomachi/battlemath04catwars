@@ -145,7 +145,7 @@ export const DailyBuffsPanel: React.FC<Props> = ({ compact }) => {
                   return (
                     <div key={type} className={`cw-card cw-tone-${lv > 0 ? LEVEL_TONE[lv as 1 | 2 | 3] : TIER_TONE[tier]} flex items-center gap-3 p-3`}
                       aria-disabled={!unlocked || undefined}
-                      style={lv >= 3 ? { boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-reward)' } : undefined}>
+                      style={lv >= 3 ? { boxShadow: 'var(--cw-lit-reward)' } : undefined}>
                       <span className="cw-card-icon"><Icon name={iconOr(BUFF_ICON, type)} size={34} /></span>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">

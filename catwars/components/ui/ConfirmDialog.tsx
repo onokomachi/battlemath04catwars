@@ -19,7 +19,7 @@ export const ConfirmDialog: React.FC<Props> = ({
 }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(6,10,28,0.78)', fontFamily: 'var(--cw-font)' }} onClick={onCancel}>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(10,5,32,0.78)', fontFamily: 'var(--cw-font)' }} onClick={onCancel}>
       <div role="dialog" aria-modal="true" aria-label={title} className="cw-panel cw-panel-strong cw-enter w-full max-w-sm p-5 text-center" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-cw-20 font-extrabold mb-2" style={{ color: 'var(--cw-fg)' }}>{title}</h3>
         <div className="text-cw-14 mb-5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>{message}</div>
