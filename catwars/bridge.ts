@@ -16,7 +16,8 @@ import { useProgressStore } from './store/useProgressStore';
 import { useArmyStore } from './store/useArmyStore';
 import { useStudyStore } from './store/useStudyStore';
 import { difficultyFactor } from './data/problemWeights';
-import { CREDIT_PER_CORRECT, ENERGY_PER_CORRECT, STUDY_XP_PER_CORRECT } from './data/rewards';
+import { CREDIT_PER_CORRECT, ENERGY_PER_CORRECT, STUDY_XP_PER_CORRECT, DUE_REVIEW_BONUS_ENERGY } from './data/rewards';
+import { markDone } from './portal/due';
 import { recordCollectionAnswer } from './collection/record';
 import type { LogLike } from 'learning-app-kit/sync';
 import { getStudent } from 'learning-app-kit/sync';
@@ -120,7 +121,11 @@ export function grantStudyReward(
   try { recordCollectionAnswer({ unitKey: item.unitKey, skillId: item.skillId, difficulty: item.difficulty, perfect }); } catch { /* noop */ }
   // 学級ポータルへの記録（名乗っているときだけ。上の sendAnswerToPortal）
   try { sendAnswerToPortal({ unitKey: item.unitKey, skillId: item.skillId, appId: item.appId, label: item.label, perfect, difficulty: item.difficulty, ts: Date.now() }); } catch { /* noop */ }
+  // わすれかけ・にがて（復習の期限が来た項目）：1問 答えたら しるしを 消す（サーバの「つぎの日」は ふつうの記録で 進む）。
+  // まちがえずに といたときだけ すこし ⚡。名乗っていない子は しるしが 無いので 何も 起きない
+  const dueKind = markDone(item.appId ?? PACK_UNITS.find((u) => u.key === item.unitKey)?.appId, item.skillId);
   if (!perfect) return;
+  if (dueKind) progress.addDailyStars(DUE_REVIEW_BONUS_ENERGY);
 
   const m = studyMultiplier(item.difficulty ?? 3);
   usePlayerStore.getState().addResources(Math.round(CREDIT_PER_CORRECT * m));

@@ -4,6 +4,7 @@ import { loadPack, rewardWeight, PACK_UNITS, type PackRound, type RoundRegistry 
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
 import { swapEnemyCount } from '../../learn/swap';
+import { useDue, dueKey, FORGETTING_LABEL, WEAK_LABEL } from '../../portal/due';
 import { Button, Chip, Icon, Panel, PhraseText } from '../ui';
 import type { Tone } from '../ui';
 
@@ -22,6 +23,9 @@ import type { Tone } from '../ui';
  * - げきむず だけ、1戦で引ける カードの まいすうに上限がある（cardLimit。2026-11-15 CW-4b）。答えを出した カードを1まい と数える
  *  （「やめて もどる」で答えずに閉じたものは数えない。シールドの カードは数えない）。まちがえずに解くほど ⚡ が多く入る＝正確さへの ごほうび。
  *   使いきると 手札は出なくなり、のこりの ⚡ と 盤上のネコで たたかう
+ * - **「🍂 ひさしぶり」**（2026-12-14。kit 0.47.0・portal/due.ts）：名乗っている子で、復習の期限が来た項目（わすれかけ）の カードには しるし。
+ *   手札を 引くとき、えらんだ 単元の中に 期限が来た項目が あれば すこし（`DUE_PICK_RATE`）そちらへ よせる。**問題の 作り方・記録の道・⚡の数は 変えない**
+ *   （戦闘の記録は app_id catwars のまま）。解いたら しるしは 消える（bridge.ts の grantStudyReward → markDone）。
  * - **「べつの もんだい」**（2026-12-09。learn/swap.ts）：ひらいた 問題が 解けないとき、答えを出す前なら 何度でも べつの 問題に 入れかえられる。
  *   まちがいには 数えない・記録も 送らない。ペナルティは 敵が すこし 出ること（1回め 1たい・2回めから 2たい）。出すのは 戦闘の sim（onSwap）
  */
@@ -64,6 +68,8 @@ const BANDS: { band: Band; label: string; tone: Tone; match: (d: number) => bool
 ];
 const UNIT_NAME: Record<string, string> = Object.fromEntries(PACK_UNITS.map((u) => [u.key, u.name]));
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+/** 手札を 引くとき、期限が来た項目が 候補に あれば そちらを えらぶ 割合（すこしだけ よせる） */
+export const DUE_PICK_RATE = 0.4;
 /** 連続でまちがえずに解くと増える。上限 ×2.0 */
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
@@ -80,13 +86,25 @@ export const ProblemCards: React.FC<Props> = ({
   useEffect(() => { let on = true; void loadPack().then((p) => { if (on) setPack(p); }); return () => { on = false; }; }, []);
 
   const pool = useMemo(() => (pack ? pack.rounds.filter((r) => unitKeys.includes(r.unitKey)) : []), [pack, unitKeys]);
+  /** 期限が来た項目（わすれかけ・にがて）。名乗っていない子は 空。解いたら 消える */
+  const dueKinds = useDue((s) => s.kinds);
+  const dueRef = useRef(dueKinds);
+  dueRef.current = dueKinds;
+  const dueOf = (r: PackRound): 'forgetting' | 'weak' | null => dueKinds[dueKey(r.appId, r.skillId)] ?? null;
   /** その帯のカードを1枚引く（いま手札にある項目は さける。帯に無ければ全体から） */
   const draw = useCallback((band: Band, avoid: PackRound[]): PackRound | null => {
     if (pool.length === 0) return null;
     const def = BANDS.find((b) => b.band === band)!;
     const fresh = pool.filter((r) => !avoid.some((a) => a.unitKey === r.unitKey && a.skillId === r.skillId));
     const inBand = fresh.filter((r) => def.match(r.difficulty));
-    return pick(inBand.length ? inBand : fresh.length ? fresh : pool);
+    const cand = inBand.length ? inBand : fresh.length ? fresh : pool;
+    // 期限が来た項目（わすれかけ → にがて）が あれば すこし よせる（無ければ いつもどおり）
+    const kinds = dueRef.current;
+    const dueC = cand.filter((r) => kinds[dueKey(r.appId, r.skillId)] === 'forgetting');
+    const dueW = cand.filter((r) => kinds[dueKey(r.appId, r.skillId)] === 'weak');
+    const dueAll = dueC.length ? dueC : dueW;
+    if (dueAll.length && Math.random() < DUE_PICK_RATE) return pick(dueAll);
+    return pick(cand);
   }, [pool]);
 
   const [hand, setHand] = useState<(PackRound | null)[]>([null, null, null]);
@@ -226,6 +244,7 @@ export const ProblemCards: React.FC<Props> = ({
                 {/* 上の 色つきの 横長ラベル（むずかしさ。横書き 1行） */}
                 <span className="block w-full px-1 py-1 text-cw-12 font-extrabold text-center whitespace-nowrap"
                   style={{ background: 'var(--tone-bg)', color: 'var(--tone)', boxShadow: 'inset 0 -1px 0 var(--cw-line)' }}>{BANDS[i].label}</span>
+                {dueOf(c) && <DueChip kind={dueOf(c)!} className="w-full justify-center !rounded-none" />}
                 {/* ⚡の数は 大きく */}
                 <span className="flex items-center justify-center gap-0.5 font-cw-num text-cw-20 font-black pt-1 whitespace-nowrap" style={{ color: 'var(--cw-reward)' }}>
                   +{Math.round(rewardOf(c) * comboMultiplier(combo + 1))}<Icon name="energy" size={20} />
@@ -278,6 +297,7 @@ export const ProblemCards: React.FC<Props> = ({
               className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} text-left px-3 py-1.5 min-h-[60px] flex-1 min-w-0 max-w-[260px]`}>
               <span className="flex items-center justify-between gap-2">
                 <span className="text-cw-12 font-extrabold" style={{ color: 'var(--tone)' }}>{BANDS[i].label}</span>
+                {dueOf(c) && <DueChip kind={dueOf(c)!} />}
                 <span className="flex items-center gap-0.5 font-cw-num text-cw-14 font-black" style={{ color: 'var(--cw-reward)' }}>
                   +{Math.round(rewardOf(c) * comboMultiplier(combo + 1))}<Icon name="energy" size={16} />
                 </span>
@@ -345,6 +365,13 @@ export const ProblemCards: React.FC<Props> = ({
     </>
   );
 };
+
+/** 期限が来た項目の しるし（戦闘の問題カード）。12px・色は ネコの側（オレンジ） */
+const DueChip: React.FC<{ kind: 'forgetting' | 'weak'; className?: string }> = ({ kind, className = '' }) => (
+  <span className={`cw-chip cw-tone-cat ${className}`} data-testid="due-chip" data-kind={kind} style={{ padding: '2px 8px' }}>
+    {kind === 'forgetting' ? FORGETTING_LABEL : WEAK_LABEL}
+  </span>
+);
 
 /** 星（★1〜3）は data/rewards.ts（進み方の計算と同じもの） */
 export { starsFor } from '../../data/rewards';

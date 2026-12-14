@@ -8,18 +8,21 @@
  * - 出す単元は 先生が SOL で 開けた単元だけ（portal/scope.ts。出撃と同じ範囲）。
  * - 「きょう あと いくつ たまるか」は サーバの sanmon_dojo_today。解いたら 少し あとに 読みなおして スタミナの数も 見せる
  *   （サーバが 数えなおすまでは「さっき +n」を 画面の中だけで 足して見せる）。
+ * - **🍂 わすれかけ**（2026-12-14。kit 0.47.0・portal/due.ts）：復習の期限が来た項目に しるし。単元の 一覧では わすれかけの ある単元が 先に・項目の 一覧では
+ *   わすれかけの項目が いちばん上（「🍂 わすれかけ」の まとまり）。解くと しるしが 消える（記録は 今までどおり 単元アプリの app_id。新しい通信は 足さない）。
  * - 判定は 1回目の まちがいで × ＝ スタミナに ならない（まちがえても ヒントで さいごまで 解けて、記録は のこる）。速さは 見ない。
  * - おためし・体験版（名乗っていない）は「端末だけモード」：サーバに 何も 送らない・読まない。スタミナは つかわない・たまらない。
  * - デモは 使えない。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staminaForTown, SANMON_RULES } from 'learning-app-kit/sanmon';
-import type { MySkillRow } from 'learning-app-kit/sync';
+import type { MySkillRow, DueKind } from 'learning-app-kit/sync';
 import { loadPack, PACK_UNITS, type PackRound, type RoundRegistry } from '../../learn/gradePack';
 import { AppRoundHost } from '../../learn/AppRoundHost';
 import { setDojoSink, clearDojoSink, type DojoSink } from '../../../apps/_shims/progressStore';
 import { training } from '../../portal/training';
 import { usePortal, beginScope, refreshStatus } from '../../portal/usePortal';
+import { useDue, dueKey, dueInScope, markDone, FORGETTING_LABEL, WEAK_LABEL } from '../../portal/due';
 import { jitter, backoffDelay } from '../../portal/netPolicy';
 import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
 import {
@@ -74,10 +77,34 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
     void beginScope().then(() => { if (alive) setScopeReady(true); });
     return () => { alive = false; };
   }, []);
-  const units = useMemo(
+  const openUnits = useMemo(
     () => (scopeUnavailable ? [] : PACK_UNITS.filter((u) => !scopeOpen || scopeOpen.includes(u.key))),
     [scopeOpen, scopeUnavailable],
   );
+  /** 期限が来た項目（わすれかけ・にがて）。名乗っていない子は 空。解くと 消える */
+  const dueItems = useDue((s) => s.items);
+  const dueKinds = useDue((s) => s.kinds);
+  /** 単元ごとの わすれかけの数（出題の範囲の中だけ） */
+  const forgettingBy = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const u of openUnits) m[u.key] = dueInScope(dueItems, [u.key]).filter((d) => d.kind === 'forgetting').length;
+    return m;
+  }, [dueItems, openUnits]);
+  /** わすれかけの ある単元を 先に（あとは もとの 順） */
+  const units = useMemo(
+    () => [...openUnits].sort((a, b) => Number((forgettingBy[b.key] ?? 0) > 0) - Number((forgettingBy[a.key] ?? 0) > 0)),
+    [openUnits, forgettingBy],
+  );
+  /** 項目の しるし（記録の名前の どれかが 期限切れ。わすれかけが 先） */
+  const dueKindOfItem = useCallback((it: TrainingItem): DueKind | null => {
+    let kind: DueKind | null = null;
+    for (const sk of it.skills) {
+      const k = dueKinds[dueKey(it.app, sk)];
+      if (k === 'forgetting') return 'forgetting';
+      if (k) kind = k;
+    }
+    return kind;
+  }, [dueKinds]);
 
   /* ---------- 問題の一覧（アプリの解答画面） ---------- */
   const [registry, setRegistry] = useState<RoundRegistry | null>(null);
@@ -208,6 +235,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
         if (!p) return;
         const rec = r as TrainingRecord;
         if (!training.record(p.item.app, p.item.key, rec)) return;
+        if (!rec.abandoned) markDone(p.item.app, rec.skillId);   // わすれかけの しるしを 消す（とちゅうで やめた記録は 消さない）
         if (classMode && rec.correct && !rec.abandoned) {
           // サーバが 数えなおすまで 見せる分（数え方は サーバと同じ。決めるのは サーバ）
           const add = provisionalGain(p.item, rec.skillId, todayRef.current, pendingItemsRef.current);
@@ -274,14 +302,17 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, rows, reviewDone, playing],
   );
+  /** いちばん上：わすれかけの項目（単元の 中の 順） */
+  const forgettingTop = useMemo(() => (items ?? []).filter((it) => dueKindOfItem(it) === 'forgetting'), [items, dueKindOfItem]);
   const groups = useMemo(() => {
     const m = new Map<string, TrainingItem[]>();
     for (const it of items ?? []) {
+      if (dueKindOfItem(it) === 'forgetting') continue;
       const g = it.moduleTitle || 'そのほか';
       m.set(g, [...(m.get(g) ?? []), it]);
     }
     return [...m.entries()];
-  }, [items]);
+  }, [items, dueKindOfItem]);
   const openCount = items?.filter((it) => remaining(it) > 0).length ?? 0;
 
   /* ---------- つかえない ---------- */
@@ -426,7 +457,12 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
                   return (
                     <Card key={u.key} icon="target" title={u.name} data-testid={`training-unit-${u.key}`}
                       sub={classMode ? undefined : 'れんしゅう・ふくしゅう'}
-                      right={classMode && loaded ? <Chip tone="reward"><Icon name="energy" size={16} />町 {t}/{TOWN_CAP}</Chip> : undefined}
+                      right={(classMode && loaded) || (forgettingBy[u.key] ?? 0) > 0 ? (
+                        <span className="flex flex-col items-end gap-1">
+                          {(forgettingBy[u.key] ?? 0) > 0 && <Chip tone="cat"><span data-testid={`training-unit-due-${u.key}`}>{FORGETTING_LABEL} {forgettingBy[u.key]}</span></Chip>}
+                          {classMode && loaded && <Chip tone="reward"><Icon name="energy" size={16} />町 {t}/{TOWN_CAP}</Chip>}
+                        </span>
+                      ) : undefined}
                       onClick={() => { sfx.select(); setUnitKey(u.key); setTab('practice'); }} />
                   );
                 })}
@@ -458,11 +494,19 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
                       : 'きょうは どの もんだいも まんタン。れんしゅうは できるよ'}
                     locked={!items.length}
                     onClick={() => { const it = pickOmakase(); if (it) start(it, true); }} />
+                  {forgettingTop.length > 0 && (
+                    <div className="flex flex-col gap-2" data-testid="training-forgetting">
+                      <SectionTitle tone="cat">{FORGETTING_LABEL}（まえに できた もんだい）</SectionTitle>
+                      <div className="grid grid-cols-1 min-[640px]:grid-cols-2 gap-2">
+                        {forgettingTop.map((it) => <ItemCard key={it.key} it={it} dueKind="forgetting" classMode={classMode} today={todayState} left={remaining(it)} mastered={mastered(it) || localStars.has(`${it.app}|${it.skills[0]}`)} townFull={townFull} onStart={() => start(it, false)} />)}
+                      </div>
+                    </div>
+                  )}
                   {groups.map(([title, its]) => (
                     <div key={title} className="flex flex-col gap-2">
                       <SectionTitle tone="growth">{title}</SectionTitle>
                       <div className="grid grid-cols-1 min-[640px]:grid-cols-2 gap-2">
-                        {its.map((it) => <ItemCard key={it.key} it={it} classMode={classMode} today={todayState} left={remaining(it)} mastered={mastered(it) || localStars.has(`${it.app}|${it.skills[0]}`)} townFull={townFull} onStart={() => start(it, false)} />)}
+                        {its.map((it) => <ItemCard key={it.key} it={it} dueKind={dueKindOfItem(it)} classMode={classMode} today={todayState} left={remaining(it)} mastered={mastered(it) || localStars.has(`${it.app}|${it.skills[0]}`)} townFull={townFull} onStart={() => start(it, false)} />)}
                       </div>
                     </div>
                   ))}
@@ -501,12 +545,17 @@ export const TrainingScreen: React.FC<Props> = ({ onBack }) => {
 
 /** 項目の カード：きょう あと いくつ たまるか・熟達 */
 const ItemCard: React.FC<{
-  it: TrainingItem; classMode: boolean; today: LoadState; left: number; mastered: boolean; townFull: boolean; onStart: () => void;
-}> = ({ it, classMode, today, left, mastered, townFull, onStart }) => {
+  it: TrainingItem; dueKind?: DueKind | null; classMode: boolean; today: LoadState; left: number; mastered: boolean; townFull: boolean; onStart: () => void;
+}> = ({ it, dueKind, classMode, today, left, mastered, townFull, onStart }) => {
   const open = classMode && (left > 0 || today === 'loading') && !townFull;
   return (
     <Card icon={open ? 'energy' : 'check'} title={it.label} data-testid="training-item" onClick={onStart}
-      sub={mastered ? <><Icon name="star" size={14} className="inline-block align-[-2px] mr-1" />熟達</> : undefined}
+      sub={dueKind || mastered ? (
+        <>
+          {dueKind && <span className="cw-chip cw-tone-cat mr-1.5" data-testid="item-due-chip" data-kind={dueKind} style={{ padding: '1px 8px' }}>{dueKind === 'forgetting' ? FORGETTING_LABEL : WEAK_LABEL}</span>}
+          {mastered && <><Icon name="star" size={14} className="inline-block align-[-2px] mr-1" />熟達</>}
+        </>
+      ) : undefined}
       right={!classMode ? undefined
         : today === 'loading' ? <span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>…</span>
         : left > 0 && !townFull ? <Chip tone="reward"><span data-testid="training-item-left">きょう あと {fmt(left)}</span></Chip>

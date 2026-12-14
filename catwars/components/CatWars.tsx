@@ -22,7 +22,7 @@ import { useCollectionStore } from '../store/useCollectionStore';
 import { refreshCollection } from '../collection/record';
 import { CAPSULE_RULES } from '../collection/stickers';
 import { sfx } from '../utils/audioEngine';
-import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope } from '../portal/usePortal';
+import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope, ensureScope } from '../portal/usePortal';
 import { narrowToScope } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
 import { training } from '../portal/training';
@@ -34,6 +34,11 @@ import {
   currentExpedition, expeditionForWeek, expeditionChapter, expeditionDifficulty, expeditionEnemyBase, expeditionEnemyLevel, tuneExpeditionConfig,
 } from '../expedition/expedition';
 import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard } from './home/HomeCards';
+import { TodayThree, ClassGoalPanel } from './home/TodayParts';
+import { useDueSkills } from 'learning-app-kit/react';
+import { PORTAL } from '../portal/config';
+import { setDue } from '../portal/due';
+import type { Today3Go } from '../portal/today3';
 import { settleExpedition } from '../utils/settleExpedition';
 import { friendSetup, type FriendTarget } from '../friend/friendAttack';
 import { noteLayoutEdited, flushShare } from '../portal/friendSync';
@@ -121,6 +126,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const portalStudent = usePortal((s) => s.student);
   const portalModes = usePortal((s) => s.modes);
   const portalStatus = usePortal((s) => s.status);
+  // わすれかけ（kit 0.47.0 の 覚え。30分は 通信しない。名乗っていない・体験・デモは 空で 通信 0件）→ portal/due.ts に わたす
+  const dueStudentId = portalStudent?.studentId ?? null;
+  const dueRes = useDueSkills(PORTAL, dueStudentId);
+  useEffect(() => { setDue(dueStudentId, dueRes); }, [dueStudentId, dueRes.due, dueRes.at, dueRes.ok]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // ホームの「きょうの 3つ」が 出題の範囲（先生が閉じた単元は のぞく）を 使うので、名乗っている子は ホームで 1回 読む（kit の 覚え。10分は 読みなおさない）
+  useEffect(() => { if (dueStudentId && view === 'home') void ensureScope(); }, [dueStudentId, view]);
   /** 出撃が閉じているときの文（名乗っている子だけ。おためしは閉じない） */
   const homeLock = portalStudent ? sortieLock(portalModes) : null;
   const [homeNotice, setHomeNotice] = useState<string | null>(null);
@@ -473,6 +484,31 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const sortieLocked = !!homeLock || !trialOpen('sortie');
   const sortieSub = homeLock ?? (!trialOpen('sortie') ? TRIAL_LOCKED : allCleared ? '全章クリア！ 好きな章に再挑戦' : `第${nextChapter.no}章「${nextChapter.title}」へ`);
 
+  /** 出撃（ホームの「出撃！」・きょうの 3つ から）。閉じていても 押せる形のまま。押すと わけを出す（SANMON と同じ） */
+  const goSortie = () => {
+    sfx.select();
+    if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
+    if (!trialOpen('sortie')) return;
+    void beginScope();
+    setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setView('range');
+  };
+  /** くんれんじょう（ホームの カード・きょうの 3つ から） */
+  const goTraining = () => {
+    sfx.select();
+    if (training.mode() === 'demo') return;
+    if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
+    if (!trialOpen('sortie')) return;
+    void beginScope();
+    setHomeNotice(null); setTrainingFrom('home'); setView('training');
+  };
+  /** きょうの 3つ：押した先へ（どれも ホームの カードと おなじ道。関門・鍵は そのまま） */
+  const goToday = (go: Today3Go) => {
+    if (go === 'sortie') goSortie();
+    else if (go === 'training') goTraining();
+    else if (go === 'expedition') { sfx.select(); if (!trialOpen('sortie')) return; setHomeNotice(null); setView('expedition'); }
+    else { sfx.select(); if (!trialOpen('collection')) return; setView('collection'); }
+  };
+
   return (
     <div className="cw-screen cw-scroll min-h-[100dvh] h-[100dvh] overflow-y-auto" data-testid="home">
       <ScreenBackdrop name="home" />
@@ -515,16 +551,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           </div>
         )}
 
+        {/* きょうの 3つ（名乗っている子だけ。わすれかけ・次の章・シール。端末の中だけで 決める） */}
+        <TodayThree clearedChapters={clearedCount} totalChapters={CAMPAIGN.length} nextChapterNo={nextChapter.no} nextChapterTitle={nextChapter.title} onGo={goToday} />
+
         {/* 出撃！（いちばん押したい） */}
         <Button variant="primary" size="hero" fullWidth locked={sortieLocked} className="mt-4 !justify-between gap-4" data-testid="hub-sortie"
-          onClick={() => {
-            sfx.select();
-            // 閉じていても 押せる形のまま。押すと わけを出す（SANMON と同じ）
-            if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
-            if (!trialOpen('sortie')) return;
-            void beginScope();
-            setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setView('range');
-          }}>
+          onClick={goSortie}>
           <Icon name="sortie" size={64} />
           <span className="flex-1 text-left min-w-0">
             <span className="block text-cw-28 font-black leading-tight">出撃！</span>
@@ -547,15 +579,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
               sub={tm === 'class' ? '単元の もんだいを とくと スタミナが たまるよ（出撃に つかう）' : 'れんしゅう・ふくしゅう（おためしでは スタミナは たまらないよ）'}
               lockReason={reason}
               right={tm === 'class' && !reason && portalStatus ? <StatPill icon="energy" value={portalStatus.stamina} label="共通スタミナ" /> : undefined}
-              onClick={() => {
-                sfx.select();
-                if (tm === 'demo') return;
-                // 閉じていても 押せる形のまま。押すと わけを出す（出撃と同じ）
-                if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
-                if (!trialOpen('sortie')) return;
-                void beginScope();
-                setHomeNotice(null); setTrainingFrom('home'); setView('training');
-              }} />
+              onClick={goTraining} />
           );
         })()}
 
@@ -587,6 +611,9 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
 
         {/* 学級ポータル：名乗りの入口・スタミナ（つないでいないビルドでは出さない） */}
         <PortalCard />
+
+        {/* 学級みんなの 今週の もくひょう（名乗っている子だけ。週がわりの 遠征の 星とは べつ） */}
+        <ClassGoalPanel />
 
         {/* きょうの がくしゅう・ストーリー ／ 基地のようす */}
         <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-3 mt-3">
