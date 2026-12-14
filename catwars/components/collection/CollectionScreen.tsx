@@ -15,7 +15,7 @@ import { TIER_INFO, TIER_ORDER } from '../../data/campaign';
 import { refreshCollection, buildBadgeInput } from '../../collection/record';
 import { ArtImg, BadgeMedal, DecorFlag, StickerView } from './CollectionParts';
 import { sfx } from '../../utils/audioEngine';
-import { Button, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar, useOptionalImage, type IconName } from '../ui';
+import { Button, Icon, Panel, PopVideo, ScreenBackdrop, SectionTitle, TitleBar, useOptionalImage, type IconName } from '../ui';
 
 /**
  * あつめる（2026-11-16 CW-4c）：図鑑（ネコ・敵）・バッジ・カプセル・アルバム・称号とかざり。docs/REBUILD_SPEC.md §3d。
@@ -304,6 +304,8 @@ const CapsuleTab: React.FC<{ onAlbum: () => void }> = ({ onAlbum }) => {
         <div className="flex flex-col items-center justify-center rounded-cw-lg py-4 mb-3" style={{ minHeight: 220, background: 'radial-gradient(circle, rgba(56,189,248,0.14), transparent 70%)' }}>
           {opening ? capsulePic : last ? (
             <div className="flex flex-col items-center gap-1.5 cw-enter cw-reward-pop rounded-cw-lg p-2" data-testid="pull-result">
+              {/* 動画 capsule-open（あれば。今の絵の上に 1回。無い・動きを減らす・データ節約・読めないなら 今のまま） */}
+              <PopVideo name="capsule-open" maxMs={5000} className="h-[120px] w-auto max-w-full object-contain rounded-cw-md" data-testid="capsule-open-video" />
               {openPic && <img src={openPic} alt="" draggable={false} data-testid="capsule-open" className="h-[72px] w-auto object-contain" />}
               <StickerView s={last.sticker} size={104} />
               <div className="text-cw-16 font-extrabold" style={{ color: 'var(--cw-fg)' }}>{last.sticker.name}</div>
