@@ -7,8 +7,8 @@
  *
  * 名前（置き場所）：
  *   bg-home | bg-stage | bg-expedition | bg-collection | bg-friend | bg-versus   → public/assets/bg/<名前>.webp        横 1600px・品質 82
- *   emblem-catwars                                                            → public/assets/emblem/<名前>.webp    512px・白い背景を 消す
- *   capsule-machine | capsule-open                                            → public/assets/capsule/<名前>.webp   512px・白い背景を 消す
+ *   emblem-catwars                                                            → public/assets/emblem/<名前>.webp    512px・白い背景を 消す（絵の まわりの 余白は 切る）
+ *   capsule-machine | capsule-open                                            → public/assets/capsule/<名前>.webp   512px・白い背景を 消す（絵の まわりの 余白は 切る）
  *
  * しるし・カプセルは「ふちから つながっている 白」だけを 透明に する（キャラの中の 白＝ハイライト・目 は のこす）。
  * 入力に もともと 透明が あるときは そのまま つかう。背景は 拡大しない（1600px より 小さければ そのまま）。
@@ -90,11 +90,19 @@ async function convert(file, name) {
     ({ data: buf, info } = await pipeline.toBuffer({ resolveWithObject: true }));
     console.log(`✓ ${name}: ${meta.width}x${meta.height} → ${info.width}x${info.height}  ${(buf.length / 1024).toFixed(0)}KB`);
   } else {
-    const { data, info: ri } = await src.ensureAlpha().resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: false }).raw().toBuffer({ resolveWithObject: true });
-    const hadAlpha = meta.hasAlpha && (() => { for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true; return false; })();
+    // 元の 大きさの まま 白を 消し → 絵の 外枠で 切りぬき（まわりの 余白を 取る）→ 512px に おさめる（2026-12-14：横長の 元絵で 絵が 小さく ならないように）
+    const { data: full, info: fi } = await src.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const hadAlpha = meta.hasAlpha && (() => { for (let i = 3; i < full.length; i += 4) if (full[i] < 250) return true; return false; })();
     let removed = 0;
-    if (!hadAlpha) removed = cutOutWhite(data, ri.width, ri.height, tol);
-    if (dry) { console.log(`(dry) ${name}: ${meta.width}x${meta.height} → ${ri.width}x${ri.height}・${hadAlpha ? 'もともと 透明あり' : `白を 消す ${(100 * removed / (ri.width * ri.height)).toFixed(0)}%`} → ${out}`); return; }
+    if (!hadAlpha) removed = cutOutWhite(full, fi.width, fi.height, tol);
+    let x0 = fi.width, y0 = fi.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < fi.height; y++) for (let x = 0; x < fi.width; x++) if (full[(y * fi.width + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) fail(`${name}: 絵が 見つからない`);
+    const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+    const box = { left: Math.max(0, x0 - pad), top: Math.max(0, y0 - pad) };
+    box.width = Math.min(fi.width, x1 + pad + 1) - box.left; box.height = Math.min(fi.height, y1 + pad + 1) - box.top;
+    const { data, info: ri } = await sharp(full, { raw: { width: fi.width, height: fi.height, channels: 4 } }).extract(box).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: false }).raw().toBuffer({ resolveWithObject: true });
+    removed = removed * (ri.width * ri.height) / (fi.width * fi.height);
     ({ data: buf, info } = await sharp(data, { raw: { width: ri.width, height: ri.height, channels: 4 } }).webp({ quality: 90, alphaQuality: 100, effort: 5 }).toBuffer({ resolveWithObject: true }));
     console.log(`✓ ${name}: ${meta.width}x${meta.height} → ${info.width}x${info.height}・${hadAlpha ? 'もともと 透明あり' : `白を 消した ${(100 * removed / (ri.width * ri.height)).toFixed(0)}%`}  ${(buf.length / 1024).toFixed(0)}KB`);
     if (!hadAlpha && removed / (ri.width * ri.height) < 0.02) console.log(`  ! ほとんど 消えなかったよ。背景が 白じゃ ないか、ふちに 白が つながって いない かも（--tol を 大きく）`);

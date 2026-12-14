@@ -51,7 +51,8 @@ console.log('[2] 絵');
   check(GUIDE_ART_BASE === '/assets/guide/sukenyan', '絵の 置き場は public/assets/guide/sukenyan-<顔>.webp');
   for (const f of FACES) {
     const urls = guideArt(f);
-    check(urls[0].endsWith(`-${f}.webp`) && urls[1].endsWith(`-${f}.svg`), `${f}：新しい WebP が 先・読めないときは むかしの SVG`);
+    const artName = f === 'smile' ? 'smile-2' : f;   // にっこりは 4まいめ（2026-12-14）
+    check(urls[0].endsWith(`-${artName}.webp`) && urls[1].endsWith(`-${f}.svg`), `${f}：新しい WebP（${artName}）が 先・読めないときは むかしの SVG`);
     const w = join(root, 'public', urls[0]);
     check(existsSync(w) && statSync(w).size > 2000 && statSync(w).size <= 80 * 1024, `${f}：新しい WebP が ある・80KB いか（${urls[0]}）`);
     if (existsSync(w)) {

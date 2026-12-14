@@ -406,7 +406,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onEndBattle={handleEndBattle}
       />
       {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
-      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      <PopVideoOverlay key={battleTicket.id} name="sortie" fit="contain" bg="#f2f2f2" />
       </>
     );
   }
@@ -442,7 +442,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onEndBattle={handleEndBattle}
       />
       {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
-      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      <PopVideoOverlay key={battleTicket.id} name="sortie" fit="contain" bg="#f2f2f2" />
       </>
     );
   }
@@ -482,7 +482,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onEndBattle={handleEndBattle}
       />
       {/* 動画 sortie（あれば。出撃の関門を 通ったあと・戦闘の前に 重ねる。最長3秒・タップで とばす・その日は 1回） */}
-      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      <PopVideoOverlay key={battleTicket.id} name="sortie" fit="contain" bg="#f2f2f2" />
       </>
     );
   }
