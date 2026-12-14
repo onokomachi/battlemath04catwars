@@ -358,7 +358,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     return (
       <VsShell title="たいせんの へや" onBack={toMenu} testid="versus-lobby" help="versus">
         {session.room?.role === 'host' && (
-          <Panel strong className="cw-tone-opp text-center" style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-opp)' }}>
+          <Panel strong className="cw-tone-opp text-center" style={{ boxShadow: 'var(--cw-lit-opp)' }}>
             <div className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>この きごうを となりの 子に つたえてね（同じ学級の 子だけ はいれるよ）</div>
             <div className="font-cw-num font-black mt-2 leading-none" style={{ fontSize: 56, letterSpacing: '0.3em', paddingLeft: '0.3em', color: 'var(--cw-fg)' }} data-testid="room-code">{session.room.code}</div>
           </Panel>
@@ -578,7 +578,7 @@ const PlayView: React.FC<{ session: Session; formation: string[]; onExit: () => 
       </div>
 
       {askLeave && (
-        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4" style={{ background: 'rgba(6,10,28,0.78)' }} data-testid="leave-confirm">
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4" style={{ background: 'rgba(10,5,32,0.78)' }} data-testid="leave-confirm">
           <Panel strong className="cw-enter w-full max-w-sm text-center">
             <p className="text-cw-20 font-extrabold mb-1" style={{ color: 'var(--cw-fg)' }}>たいせんを やめる？</p>
             <p className="text-cw-14 mb-4 leading-snug" style={{ color: 'var(--cw-fg-2)' }}>{session.kind === 'room' ? 'あいてには「でた」と つたわるよ。使った スタミナは もどらないよ。' : '使った スタミナは もどらないよ。'}</p>
@@ -687,8 +687,8 @@ const SolvePanel: React.FC<{
       {!finished && match.remoteDoneSolving() && <p className="text-center text-cw-14" style={{ color: 'var(--cw-growth)' }} data-testid="opp-solved">あいては もう おわったよ。ゆっくりで いいよ。</p>}
 
       {open !== null && item && (
-        <div className="fixed inset-0 z-[140] flex flex-col" style={{ background: 'rgba(6,10,28,0.62)' }} data-testid="solve-modal">
-          <div className="flex items-center gap-3 px-4 py-2 flex-wrap relative z-10" style={{ background: 'var(--cw-surface-strong)', boxShadow: 'inset 0 -1px 0 var(--cw-line)' }}>
+        <div className="fixed inset-0 z-[140] flex flex-col" style={{ background: 'rgba(10,5,32,0.62)' }} data-testid="solve-modal">
+          <div className="flex items-center gap-3 px-4 py-2 flex-wrap relative z-10" style={{ background: 'var(--cw-surface-strong)', borderBottom: '3px solid var(--cw-ink)', boxShadow: '0 4px 0 var(--cw-ink)' }}>
             <span className="flex items-center gap-1.5 text-cw-14 font-extrabold" style={{ color: 'var(--cw-reward)' }}><Icon name="energy" size={24} />エナジーチャージ</span>
             <Chip tone="action">{item.label}</Chip>
             <Chip tone="reward" className="font-cw-num" data-testid="solve-reward">+{rewardAt(open)}</Chip>
@@ -705,7 +705,7 @@ const SolvePanel: React.FC<{
           <div className="flex-1 overflow-y-auto p-3 flex flex-col items-center">
             <div className="w-full max-w-2xl">
               {result === 'perfect' && (
-                <Panel strong pad={false} className="cw-tone-growth mb-2 py-2 px-3 flex items-center justify-center gap-2 text-cw-16 font-extrabold" style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-growth)' }}>
+                <Panel strong pad={false} className="cw-tone-growth mb-2 py-2 px-3 flex items-center justify-center gap-2 text-cw-16 font-extrabold" style={{ color: 'var(--cw-growth)', boxShadow: 'var(--cw-lit-growth)' }}>
                   <Icon name="check" size={26} />せいかい！ <span className="font-cw-num">+{rewardAt(open)}</span><Icon name="energy" size={22} />
                 </Panel>
               )}
@@ -903,7 +903,7 @@ const RoundResultOverlay: React.FC<{ match: VersusMatch; round: number; side: Si
   if (!r) return null;
   const mine = r.score[side], theirs = r.score[oppSide];
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4" style={{ background: 'rgba(6,10,28,0.78)' }} data-testid="round-result">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4" style={{ background: 'rgba(10,5,32,0.78)' }} data-testid="round-result">
       <Panel strong className="cw-enter w-full max-w-md cw-tone-opp">
         <h3 className="text-center text-cw-20 font-extrabold mb-3 font-cw-num" style={{ color: 'var(--cw-fg)' }}>ラウンド {round + 1} の けっか</h3>
         <ScoreBar label="きみが あいての コアを けずった" v={mine} tone="action" />
@@ -948,7 +948,7 @@ const EndPanel: React.FC<{
   const tone = info?.tone ?? 'neutral';
   return (
     <div className="max-w-md w-full mx-auto p-4 space-y-3 cw-enter" data-testid="end-panel" data-result={result ?? end?.kind}>
-      <Panel strong className={`cw-tone-${tone} text-center ${result === 'win' ? 'cw-reward-pop' : ''}`} style={{ boxShadow: 'var(--cw-shadow-panel), var(--tone-lit)' }}>
+      <Panel strong className={`cw-tone-${tone} text-center ${result === 'win' ? 'cw-reward-pop' : ''}`} style={{ boxShadow: 'var(--tone-lit)' }}>
         <div className="flex justify-center"><Icon name={info?.icon ?? 'check'} size={64} /></div>
         <div className="font-extrabold text-cw-28 mt-1" style={{ color: 'var(--tone)' }} data-testid="end-big">{info ? info.big : (end?.kind === 'desync' ? 'ひきわけ' : 'おしまい')}</div>
         <div className="text-cw-14 mt-1" style={{ color: 'var(--cw-fg-2)' }}>{info ? info.sub : reason[end?.kind ?? 'cancel']}</div>

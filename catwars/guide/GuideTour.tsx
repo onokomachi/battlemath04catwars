@@ -4,17 +4,18 @@ import { Button } from '../components/ui/Button';
 import { Panel } from '../components/ui/Panel';
 import { Icon } from '../components/ui/icons';
 import { useOptionalImage } from '../components/ui/useOptionalImage';
+import { PopVideo, popVideoSeenToday, markPopVideoSeen } from '../components/ui/PopVideo';
 import { GUIDES, GUIDE_NAME, guideArt, type GuideFace, type GuideId } from './guides';
 import { useGuideStore, openGuide } from './useGuide';
 
 /**
- * 案内役（サクにゃん）の 短い会話と、押すところを 示す 光る枠（2026-12-09）。アプリの いちばん上に 1つだけ 出す（index.tsx）。
+ * 案内役（スケにゃん）の 短い会話と、押すところを 示す 光る枠（2026-12-09）。アプリの いちばん上に 1つだけ 出す（index.tsx）。
  *
  * - 1画面 3〜6こま。「つぎへ」「もどる」「とばす」。どれも 44px いじょう。Esc で とばす。
  * - 光る枠は 画面の部品の `data-guide="名前"`（guide/guides.ts の target）。まわりを うす暗くして 枠だけ 見せる。点滅しない（動くのは 枠が 次の場所へ うつるときだけ。
  *   「動きを 減らす」設定では うつりも 止める＝index.css の .cw-guide-ring）。
  * - 会話の パネルは 枠の 反対がわ（枠が 下半分なら 上・それ以外は 下）に 出す＝押す場所を かくさない。
- * - 絵は 4まい（smile・idea・hmm・serious）。先生の PNG が あれば そちら・無ければ 手書きの SVG（guide/guides.ts の guideArt）。
+ * - 絵は 4まい（smile・idea・hmm・serious）。先生の WebP（sukenyan-<顔>）・読めないときは むかしの 手書き SVG（guide/guides.ts の guideArt）。
  */
 
 /** 案内役の 顔（絵が まだ 読めないあいだは 場所だけ とっておく） */
@@ -23,6 +24,15 @@ export const GuideFaceImg: React.FC<{ face: GuideFace; size?: number; className?
   return src
     ? <img src={src} alt="" draggable={false} width={size} height={size} className={`object-contain flex-shrink-0 ${className}`} style={{ width: size, height: size }} data-testid="guide-face" data-face={face} />
     : <span aria-hidden className={`flex-shrink-0 ${className}`} style={{ width: size, height: size }} />;
+};
+
+/** 1こま目の 顔：その日 はじめてなら あいさつの 動画（guide-hello）。無い・動きを減らす・2回目は いつもの 顔（docs/UI_STYLE.md §10） */
+const GuideHello: React.FC<{ face: GuideFace }> = ({ face }) => {
+  const [play] = useState(() => !popVideoSeenToday('guide-hello'));
+  const img = <GuideFaceImg face={face} size={96} />;
+  if (!play) return img;
+  return <PopVideo name="guide-hello" maxMs={8000} className="object-contain flex-shrink-0" style={{ width: 96, height: 96 }}
+    fallback={img} onReady={() => markPopVideoSeen('guide-hello')} data-testid="guide-hello-video" />;
 };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -90,9 +100,9 @@ export const GuideTour: React.FC = () => {
       <div className="absolute left-0 right-0 px-3 flex justify-center pointer-events-none"
         style={lower ? { top: 'max(env(safe-area-inset-top), 12px)' } : { bottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <Panel strong className="cw-enter w-full max-w-[640px] pointer-events-auto" data-testid="guide-panel"
-          style={{ boxShadow: 'var(--cw-shadow-panel), var(--cw-lit-action)' }}>
+          style={{ boxShadow: 'var(--cw-lit-action)' }}>
           <div className="flex items-start gap-3">
-            <GuideFaceImg face={step.face} size={96} />
+            {active.step === 0 ? <GuideHello key={def.id} face={step.face} /> : <GuideFaceImg face={step.face} size={96} />}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-action)' }}>{GUIDE_NAME}</span>

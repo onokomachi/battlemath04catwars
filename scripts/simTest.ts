@@ -630,7 +630,7 @@ console.log('\n[9] レベルの倍率・施設のレベル・自爆ロボのダ�
       `コア ${core(a).maxHp} → ${core(z).maxHp}・砲台 こうげき ${cannon(a).damage} → ${cannon(z).damage}`);
   }
 
-  // 自爆ロボ：1回のダメージは ENEMY_UNIT_STATS.kamikaze.damage のまま（ネコの ぼむにゃー の ×4 が掛からない）
+  // 自爆ロボ：1回のダメージは ENEMY_UNIT_STATS.kamikaze.damage のまま（ネコの クラッカーにゃん の ×4 が掛からない）
   {
     const r = new SimRunner(c1, {
       defenderBuildings: [{ type: BuildingType.TOWN_HALL, x: 26, y: 1 }],

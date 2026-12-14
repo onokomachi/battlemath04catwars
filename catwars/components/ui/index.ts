@@ -23,3 +23,7 @@ export { Icon, ICON_NAMES } from './icons';
 export type { IconName } from './icons';
 export { useOptionalImage } from './useOptionalImage';
 export { RULE_ICON, BUFF_ICON, TRAIT_ICON, iconOr } from './iconMap';
+export { PopVideo, PopVideoOverlay, popVideoAllowed, popVideoSeenToday, markPopVideoSeen } from './PopVideo';
+export type { PopVideoEnd } from './PopVideo';
+export { MEDIA_BASE, popVideoUrls } from './media';
+export type { PopVideoName } from './media';

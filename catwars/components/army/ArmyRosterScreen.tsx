@@ -63,8 +63,9 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
                   className="cw-card cw-press flex flex-col items-center p-3 text-center" style={famTone(fam.accent)}>
                   <div className="relative">
                     <img src={getCharacterSprite(fam.spriteFamily, stage)} alt={form.name}
-                      style={{ width: 72, height: 72, objectFit: 'contain' }} draggable={false} />
-                    <span className="cw-chip font-cw-num absolute -top-1 -right-3" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', boxShadow: `inset 0 0 0 1.5px ${fam.accent}` }}>Lv{entry.level}</span>
+                      style={{ width: 80, height: 80, objectFit: 'contain' }} draggable={false} />
+                    {/* Lv の しるしは 絵の すぐ そと（新しい絵は 背が高く、右上に ボードや 武器が くるため 絵に かさねない） */}
+                    <span className="cw-chip font-cw-num absolute -top-1 -right-11" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', boxShadow: `inset 0 0 0 1.5px ${fam.accent}` }}>Lv{entry.level}</span>
                   </div>
                   <div className="font-extrabold text-cw-16 mt-1 leading-tight" style={{ color: 'var(--cw-fg)' }}>{form.name}</div>
                   <div className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>{fam.displayName}・進化{stage}</div>
@@ -121,9 +122,9 @@ const DetailModal: React.FC<{
 }> = ({ fam, entry, info, onClose }) => {
   const curStage = stageForLevel(entry.level);
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-3" style={{ background: 'rgba(6,10,28,0.78)' }} onClick={onClose} data-testid="army-detail">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-3" style={{ background: 'rgba(10,5,32,0.78)' }} onClick={onClose} data-testid="army-detail">
       <Panel strong className="cw-enter w-full max-w-md max-h-[88dvh] overflow-y-auto cw-scroll"
-        style={{ boxShadow: `var(--cw-shadow-panel), 0 0 0 1px ${fam.accent}`, ...famTone(fam.accent) }}
+        style={{ boxShadow: `0 0 0 3px ${fam.accent}, var(--cw-hard)`, ...famTone(fam.accent) }}
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="min-w-0">
@@ -170,7 +171,7 @@ const DetailModal: React.FC<{
             const mult = levelMult(form.minLevel);
             return (
               <div key={form.stage} className="cw-card flex items-center gap-3 p-2.5"
-                style={isCurrent ? { boxShadow: `var(--cw-shadow-panel), 0 0 0 1px ${fam.accent}` } : unlocked ? undefined : { background: 'var(--cw-surface-strong)' }}>
+                style={isCurrent ? { boxShadow: `0 0 0 3px ${fam.accent}, var(--cw-hard)` } : unlocked ? undefined : { background: 'var(--cw-surface-strong)' }}>
                 <img src={getCharacterSprite(fam.spriteFamily, form.stage)} alt={form.name}
                   style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0, filter: unlocked ? undefined : 'grayscale(1) brightness(0.6)' }}
                   draggable={false} />
@@ -209,7 +210,7 @@ const DetailModal: React.FC<{
         </div>
         <div className="text-cw-12 mt-2 leading-relaxed" style={{ color: 'var(--cw-fg-3)' }}>
           ※ 敵の砲台は しゃてい4.5で とても 長い。とどかない ネコは、タンク系に うけてもらうか、
-          たてものに つよい ネコ（ぼむにゃー ×4.0）で こわそう。
+          たてものに つよい ネコ（クラッカーにゃん ×4.0）で こわそう。
         </div>
       </Panel>
     </div>

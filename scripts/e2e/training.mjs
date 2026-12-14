@@ -13,7 +13,7 @@
  *   [1] 学級（iPad 横）：ホームの入口 → 単元 → 項目 → とく。1回目の まちがい → もう1問 ノーミス。
  *       記録が **単元アプリの app_id（bunsuu4）** で 名乗りの子として 送られる（catwars では 送られない）・skill_id は 解答画面の名前
  *       スタミナの表示：「きょう あと」が へる・町のスタミナが ふえる（解いた直後は「さっき」・サーバを 読みなおすと サーバの数）
- *       案内役サクにゃん（はじめて来たとき自動）
+ *       案内役スケにゃん（はじめて来たとき自動）
  *   [2] 学級（スマホ縦）：同じ流れ・写真
  *   [3] おためし（名乗っていない）：端末だけ。サーバに 記録を 送らない・読まない（通信 0件）。出す単元は 体験に出している単元だけ
  *   [4] デモ：つかえない（鍵つきの入口）
@@ -182,7 +182,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
     await tid(page, 'hub-training').click({ force: true });
     await tid(page, 'training-screen').waitFor();
     if (tag === 'ipad') {
-      // 案内役サクにゃん：はじめて来たとき 自動で 出る
+      // 案内役スケにゃん：はじめて来たとき 自動で 出る
       const dlg = page.getByRole('dialog');
       await dlg.waitFor({ timeout: 4000 });
       assert.match(await dlg.innerText(), /くんれんじょう/);

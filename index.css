@@ -3,53 +3,59 @@
 @tailwind utilities;
 
 /* ─────────────────────────────────────────────────────────────
-   ムーンベース・ポップ：画面の見た目の きまり（トークン）。docs/UI_STYLE.md
+   スペース・ストリート・ポップ：画面の見た目の きまり（トークン）。docs/UI_STYLE.md
+   宇宙の まま、色と形を ステッカー風に：太い 輪郭 ＋ ベタぬり ＋ かたい影（ぼかさない）。
    色・字・角・影・動きは ここの変数だけを使う（Tailwind からも cw-* の名前で使える＝tailwind.config.js）。
    ───────────────────────────────────────────────────────────── */
 :root {
-  /* 地：深い紺の宇宙 */
-  --cw-bg-0: #060a1c;
-  --cw-bg-1: #0b1230;
-  --cw-bg-2: #141c44;
-  /* 面：すりガラス */
-  --cw-surface: rgba(20, 30, 70, 0.62);
-  --cw-surface-strong: rgba(24, 36, 84, 0.86);
-  --cw-line: rgba(148, 170, 255, 0.18);
-  --cw-line-strong: rgba(148, 170, 255, 0.34);
-  --cw-top-light: rgba(255, 255, 255, 0.1);
-  /* 文字は 3段だけ（面の上で 4.5:1 いじょう） */
-  --cw-fg: #eef2ff;
-  --cw-fg-2: #c3cbe6;
-  --cw-fg-3: #93a0c8;
-  /* 色の役目（画面ごとに変えない） */
-  --cw-action: #38bdf8;   /* 行動：いま押す・出撃・すすむ */
-  --cw-reward: #facc15;   /* ごほうび・星・コイン */
-  --cw-growth: #6ee7b7;   /* 成長・学習・正解 */
-  --cw-rare: #a78bfa;     /* めずらしい・スキル */
-  --cw-danger: #f87171;   /* 注意・危険・敵 */
-  --cw-cat: #fb923c;      /* ネコの側 */
-  --cw-on-color: #0b1230; /* 役目の色の上に のせる字 */
+  /* 地：深い むらさき〜紺の 宇宙 */
+  --cw-bg-0: #120a2e;
+  --cw-bg-1: #1d1150;
+  --cw-bg-2: #2a1670;
+  /* 面：ベタぬり（ステッカー）。すりガラスは つかわない */
+  --cw-surface: rgba(37, 26, 92, 0.96);
+  --cw-surface-strong: rgba(26, 17, 69, 0.97);
+  --cw-ink: #0a0520;                           /* 輪郭と かたい影の 色 */
+  --cw-line: rgba(192, 150, 255, 0.28);        /* 区切りの うすい線 */
+  --cw-line-strong: rgba(192, 150, 255, 0.5);
+  --cw-top-light: rgba(255, 255, 255, 0.14);   /* 上辺の 2px の ハイライト */
+  /* 文字は 3段だけ（面の上で 4.5:1 いじょう。計算ずみ：docs/UI_STYLE.md） */
+  --cw-fg: #f7f3ff;
+  --cw-fg-2: #d9cffa;
+  --cw-fg-3: #b3a6e0;
+  /* 色の役目（画面ごとに変えない）。あざやか */
+  --cw-action: #22e1ff;   /* 行動：いま押す・出撃・すすむ */
+  --cw-reward: #ffd23f;   /* ごほうび・星・コイン */
+  --cw-growth: #5cf2a6;   /* 成長・学習・正解 */
+  --cw-rare: #c096ff;     /* めずらしい・スキル */
+  --cw-danger: #ff6b80;   /* 注意・危険・敵 */
+  --cw-cat: #ff8a2b;      /* ネコの側 */
+  --cw-on-color: #14082e; /* 役目の色の上に のせる字（どの役目の色の上でも 6.4:1 いじょう） */
   /* 対戦の「あいて」（この画面だけの役目。自分＝action と対にする。docs/UI_STYLE.md） */
-  --cw-opp: #f472b6;
-  /* 字 */
+  --cw-opp: #ff66c6;
+  /* 字：見出し・ボタン＝Mochiy Pop One／本文＝M PLUS Rounded 1c／数字・英字の ロゴ＝Bungee */
   --cw-font: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", system-ui, sans-serif;
-  --cw-font-num: Orbitron, "M PLUS Rounded 1c", system-ui, sans-serif;
+  --cw-font-pop: "Mochiy Pop One", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --cw-font-num: Bungee, "M PLUS Rounded 1c", system-ui, sans-serif;
   /* 角は 4だん */
-  --cw-r-sm: 8px;
-  --cw-r-md: 14px;
-  --cw-r-lg: 22px;
+  --cw-r-sm: 10px;
+  --cw-r-md: 16px;
+  --cw-r-lg: 24px;
   --cw-r-pill: 999px;
-  /* 影・光（光は 役目の色でだけ。線 1px ＋ にじみ の 1種類） */
-  --cw-shadow-panel: 0 10px 30px -12px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--cw-line);
-  --cw-lit-action: 0 0 0 1px var(--cw-action), 0 0 24px -8px var(--cw-action);
-  --cw-lit-reward: 0 0 0 1px var(--cw-reward), 0 0 24px -8px var(--cw-reward);
-  --cw-lit-growth: 0 0 0 1px var(--cw-growth), 0 0 24px -8px var(--cw-growth);
-  --cw-lit-rare: 0 0 0 1px var(--cw-rare), 0 0 24px -8px var(--cw-rare);
-  --cw-lit-danger: 0 0 0 1px var(--cw-danger), 0 0 24px -8px var(--cw-danger);
-  --cw-lit-cat: 0 0 0 1px var(--cw-cat), 0 0 24px -8px var(--cw-cat);
-  --cw-lit-opp: 0 0 0 1px var(--cw-opp), 0 0 24px -8px var(--cw-opp);
-  /* 動き */
+  /* 影：ぼかさない。輪郭（3px）＋ 下に かたい影 */
+  --cw-hard: 0 5px 0 3px var(--cw-ink);
+  --cw-shadow-panel: 0 0 0 3px var(--cw-ink), var(--cw-hard);
+  /* 光＝役目の色の 3px 輪郭 ＋ かたい影（ネオンの にじみは つかわない）。「いま押す」ものだけ */
+  --cw-lit-action: 0 0 0 3px var(--cw-action), var(--cw-hard);
+  --cw-lit-reward: 0 0 0 3px var(--cw-reward), var(--cw-hard);
+  --cw-lit-growth: 0 0 0 3px var(--cw-growth), var(--cw-hard);
+  --cw-lit-rare: 0 0 0 3px var(--cw-rare), var(--cw-hard);
+  --cw-lit-danger: 0 0 0 3px var(--cw-danger), var(--cw-hard);
+  --cw-lit-cat: 0 0 0 3px var(--cw-cat), var(--cw-hard);
+  --cw-lit-opp: 0 0 0 3px var(--cw-opp), var(--cw-hard);
+  /* 動き：入る＝ポン */
   --cw-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --cw-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 html, body { background: var(--cw-bg-0); }
@@ -61,102 +67,130 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
 }
+/* 見出し・ボタン・タイトルは 太い ポップ体（1つの太さしか 無いので 太字の まねは しない）。単元アプリの 紙の中は かえない */
+h1, h2, h3, h4 { font-family: var(--cw-font-pop); font-weight: 400; font-synthesis: none; }
+.app-paper h1, .app-paper h2, .app-paper h3, .app-paper h4 { font-family: inherit; font-weight: inherit; font-synthesis: auto; }
+.font-cw-num { font-synthesis: none; }
 
-/* 画面の地：紺 → 藍の縦グラデ ＋ CSS の星（絵が無くても これだけで 宇宙に見える） */
+/* 画面の地：むらさき → 藍の縦グラデ ＋ 4つ角の きらきら（シアン・ピンク・イエロー）＋ うすい ハーフトーンの 点 */
 body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; }
 body::before {
   background:
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27560%27%20height%3D%27560%27%3E%3Ccircle%20cx%3D%27134%27%20cy%3D%27512%27%20r%3D%270.9%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.67%27%2F%3E%3Ccircle%20cx%3D%27479%27%20cy%3D%27202%27%20r%3D%270.5%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.28%27%2F%3E%3Ccircle%20cx%3D%27545%27%20cy%3D%27298%27%20r%3D%270.8%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.50%27%2F%3E%3Ccircle%20cx%3D%27435%27%20cy%3D%27437%27%20r%3D%270.8%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.46%27%2F%3E%3Ccircle%20cx%3D%27203%27%20cy%3D%27270%27%20r%3D%270.6%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.59%27%2F%3E%3Ccircle%20cx%3D%27201%27%20cy%3D%27100%27%20r%3D%271.2%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.30%27%2F%3E%3Ccircle%20cx%3D%27256%27%20cy%3D%2760%27%20r%3D%270.6%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.53%27%2F%3E%3Ccircle%20cx%3D%2747%27%20cy%3D%27339%27%20r%3D%271.1%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.37%27%2F%3E%3Ccircle%20cx%3D%27198%27%20cy%3D%27175%27%20r%3D%270.9%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.57%27%2F%3E%3Ccircle%20cx%3D%2789%27%20cy%3D%27490%27%20r%3D%270.9%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.42%27%2F%3E%3Ccircle%20cx%3D%27271%27%20cy%3D%27100%27%20r%3D%270.7%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.66%27%2F%3E%3Ccircle%20cx%3D%27276%27%20cy%3D%2798%27%20r%3D%270.8%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.33%27%2F%3E%3Ccircle%20cx%3D%27387%27%20cy%3D%27426%27%20r%3D%270.6%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.49%27%2F%3E%3Ccircle%20cx%3D%27494%27%20cy%3D%27208%27%20r%3D%270.8%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.54%27%2F%3E%3Ccircle%20cx%3D%27282%27%20cy%3D%27270%27%20r%3D%271.0%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.68%27%2F%3E%3Ccircle%20cx%3D%27496%27%20cy%3D%27116%27%20r%3D%270.7%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.68%27%2F%3E%3Ccircle%20cx%3D%27117%27%20cy%3D%2729%27%20r%3D%270.7%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.62%27%2F%3E%3Ccircle%20cx%3D%27118%27%20cy%3D%27285%27%20r%3D%271.0%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.44%27%2F%3E%3Ccircle%20cx%3D%27197%27%20cy%3D%27115%27%20r%3D%271.1%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.34%27%2F%3E%3Ccircle%20cx%3D%27392%27%20cy%3D%27247%27%20r%3D%270.7%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.49%27%2F%3E%3Ccircle%20cx%3D%2756%27%20cy%3D%27216%27%20r%3D%270.8%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.59%27%2F%3E%3Ccircle%20cx%3D%27433%27%20cy%3D%27130%27%20r%3D%271.0%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.51%27%2F%3E%3Ccircle%20cx%3D%27416%27%20cy%3D%27461%27%20r%3D%270.9%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.63%27%2F%3E%3Ccircle%20cx%3D%27418%27%20cy%3D%27244%27%20r%3D%271.2%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.66%27%2F%3E%3Ccircle%20cx%3D%27158%27%20cy%3D%27475%27%20r%3D%271.1%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.69%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%27495%27%20r%3D%270.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.69%27%2F%3E%3Ccircle%20cx%3D%27518%27%20cy%3D%27467%27%20r%3D%271.0%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.50%27%2F%3E%3Ccircle%20cx%3D%27104%27%20cy%3D%2715%27%20r%3D%270.5%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.31%27%2F%3E%3Ccircle%20cx%3D%2749%27%20cy%3D%27205%27%20r%3D%270.8%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.70%27%2F%3E%3Ccircle%20cx%3D%27310%27%20cy%3D%27284%27%20r%3D%270.8%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.49%27%2F%3E%3Ccircle%20cx%3D%27379%27%20cy%3D%27131%27%20r%3D%270.8%27%20fill%3D%27%23bae6fd%27%20fill-opacity%3D%270.33%27%2F%3E%3Ccircle%20cx%3D%27419%27%20cy%3D%27242%27%20r%3D%270.6%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.66%27%2F%3E%3Ccircle%20cx%3D%27329%27%20cy%3D%2785%27%20r%3D%271.1%27%20fill%3D%27%23c7d2fe%27%20fill-opacity%3D%270.42%27%2F%3E%3Ccircle%20cx%3D%27259%27%20cy%3D%27151%27%20r%3D%270.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.56%27%2F%3E%3C%2Fsvg%3E") 0 0 / 560px 560px,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27560%27%20height%3D%27560%27%3E%3Cpath%20d%3D%27M60%2061Q61.62%2068.38%2069%2070Q61.62%2071.62%2060%2079Q58.38%2071.62%2051%2070Q58.38%2068.38%2060%2061Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M190%2025Q190.9%2029.1%20195%2030Q190.9%2030.9%20190%2035Q189.1%2030.9%20185%2030Q189.1%2029.1%20190%2025Z%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.7%27%2F%3E%3Cpath%20d%3D%27M300%20109Q301.98%20118.02%20311%20120Q301.98%20121.98%20300%20131Q298.02%20121.98%20289%20120Q298.02%20118.02%20300%20109Z%27%20fill%3D%27%23ff66c6%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M430%2054Q431.08%2058.92%20436%2060Q431.08%2061.08%20430%2066Q428.92%2061.08%20424%2060Q428.92%2058.92%20430%2054Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.85%27%2F%3E%3Cpath%20d%3D%27M490%20192Q491.44%20198.56%20498%20200Q491.44%20201.44%20490%20208Q488.56%20201.44%20482%20200Q488.56%20198.56%20490%20192Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.7%27%2F%3E%3Cpath%20d%3D%27M120%20204Q121.08%20208.92%20126%20210Q121.08%20211.08%20120%20216Q118.92%20211.08%20114%20210Q118.92%20208.92%20120%20204Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.75%27%2F%3E%3Cpath%20d%3D%27M250%20255Q250.9%20259.1%20255%20260Q250.9%20260.9%20250%20265Q249.1%20260.9%20245%20260Q249.1%20259.1%20250%20255Z%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.6%27%2F%3E%3Cpath%20d%3D%27M370%20290Q371.8%20298.2%20380%20300Q371.8%20301.8%20370%20310Q368.2%20301.8%20360%20300Q368.2%20298.2%20370%20290Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M40%20343Q41.26%20348.74%2047%20350Q41.26%20351.26%2040%20357Q38.74%20351.26%2033%20350Q38.74%20348.74%2040%20343Z%27%20fill%3D%27%23ff66c6%27%20fill-opacity%3D%270.75%27%2F%3E%3Cpath%20d%3D%27M170%20391Q171.62%20398.38%20179%20400Q171.62%20401.62%20170%20409Q168.38%20401.62%20161%20400Q168.38%20398.38%20170%20391Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M320%20444Q321.08%20448.92%20326%20450Q321.08%20451.08%20320%20456Q318.92%20451.08%20314%20450Q318.92%20448.92%20320%20444Z%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.7%27%2F%3E%3Cpath%20d%3D%27M450%20412Q451.44%20418.56%20458%20420Q451.44%20421.44%20450%20428Q448.56%20421.44%20442%20420Q448.56%20418.56%20450%20412Z%27%20fill%3D%27%23ff66c6%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M510%20495Q510.9%20499.1%20515%20500Q510.9%20500.9%20510%20505Q509.1%20500.9%20505%20500Q509.1%20499.1%20510%20495Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.7%27%2F%3E%3Cpath%20d%3D%27M90%20494Q91.08%20498.92%2096%20500Q91.08%20501.08%2090%20506Q88.92%20501.08%2084%20500Q88.92%20498.92%2090%20494Z%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.6%27%2F%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%27160%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%27120%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27230%27%20cy%3D%27170%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27400%27%20cy%3D%27150%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27330%27%20cy%3D%2720%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27470%27%20cy%3D%27330%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27260%27%20cy%3D%27380%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%2770%27%20cy%3D%27430%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27400%27%20cy%3D%27520%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27210%27%20cy%3D%27500%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27520%27%20cy%3D%2790%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3Ccircle%20cx%3D%27150%27%20cy%3D%27310%27%20r%3D%271.3%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%27.55%27%2F%3E%3C%2Fsvg%3E") 0 0 / 560px 560px,
+    radial-gradient(rgba(255, 255, 255, 0.07) 1.3px, transparent 1.8px) 0 0 / 22px 22px,
     linear-gradient(180deg, var(--cw-bg-0) 0%, var(--cw-bg-1) 55%, var(--cw-bg-2) 100%);
 }
 body::after {
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27640%27%20height%3D%27640%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%27504%27%20r%3D%271.4%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.77%27%2F%3E%3Ccircle%20cx%3D%27341%27%20cy%3D%27184%27%20r%3D%271.2%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.93%27%2F%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%27208%27%20r%3D%271.4%27%20fill%3D%27%23e0e7ff%27%20fill-opacity%3D%270.53%27%2F%3E%3Ccircle%20cx%3D%27582%27%20cy%3D%27273%27%20r%3D%271.7%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.50%27%2F%3E%3Ccircle%20cx%3D%27157%27%20cy%3D%27276%27%20r%3D%271.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.61%27%2F%3E%3Ccircle%20cx%3D%27605%27%20cy%3D%2788%27%20r%3D%271.3%27%20fill%3D%27%23e0e7ff%27%20fill-opacity%3D%270.51%27%2F%3E%3Ccircle%20cx%3D%27115%27%20cy%3D%27436%27%20r%3D%271.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.70%27%2F%3E%3Ccircle%20cx%3D%27557%27%20cy%3D%27290%27%20r%3D%271.0%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.73%27%2F%3E%3Ccircle%20cx%3D%27185%27%20cy%3D%27253%27%20r%3D%271.5%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.89%27%2F%3E%3Ccircle%20cx%3D%27398%27%20cy%3D%2769%27%20r%3D%271.0%27%20fill%3D%27%23fde68a%27%20fill-opacity%3D%270.59%27%2F%3E%3Ccircle%20cx%3D%27373%27%20cy%3D%27518%27%20r%3D%271.6%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.83%27%2F%3E%3Ccircle%20cx%3D%27421%27%20cy%3D%27144%27%20r%3D%271.0%27%20fill%3D%27%23e0e7ff%27%20fill-opacity%3D%270.91%27%2F%3E%3Ccircle%20cx%3D%27235%27%20cy%3D%27556%27%20r%3D%271.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.75%27%2F%3E%3Ccircle%20cx%3D%27262%27%20cy%3D%27532%27%20r%3D%271.7%27%20fill%3D%27%23ffffff%27%20fill-opacity%3D%270.85%27%2F%3E%3C%2Fsvg%3E") 40px 90px / 640px 640px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27640%27%20height%3D%27640%27%3E%3Cpath%20d%3D%27M100%2097Q102.34%20107.66%20113%20110Q102.34%20112.34%20100%20123Q97.66%20112.34%2087%20110Q97.66%20107.66%20100%2097Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.9%27%2F%3E%3Cpath%20d%3D%27M330%2051Q331.62%2058.38%20339%2060Q331.62%2061.62%20330%2069Q328.38%2061.62%20321%2060Q328.38%2058.38%20330%2051Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.85%27%2F%3E%3Cpath%20d%3D%27M500%20248Q502.16%20257.84%20512%20260Q502.16%20262.16%20500%20272Q497.84%20262.16%20488%20260Q497.84%20257.84%20500%20248Z%27%20fill%3D%27%23ff66c6%27%20fill-opacity%3D%270.85%27%2F%3E%3Cpath%20d%3D%27M220%20322Q221.44%20328.56%20228%20330Q221.44%20331.44%20220%20338Q218.56%20331.44%20212%20330Q218.56%20328.56%20220%20322Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M40%20440Q41.8%20448.2%2050%20450Q41.8%20451.8%2040%20460Q38.2%20451.8%2030%20450Q38.2%20448.2%2040%20440Z%27%20fill%3D%27%2322e1ff%27%20fill-opacity%3D%270.8%27%2F%3E%3Cpath%20d%3D%27M400%20457Q402.34%20467.66%20413%20470Q402.34%20472.34%20400%20483Q397.66%20472.34%20387%20470Q397.66%20467.66%20400%20457Z%27%20fill%3D%27%23ff66c6%27%20fill-opacity%3D%270.85%27%2F%3E%3Cpath%20d%3D%27M560%20513Q561.26%20518.74%20567%20520Q561.26%20521.26%20560%20527Q558.74%20521.26%20553%20520Q558.74%20518.74%20560%20513Z%27%20fill%3D%27%23ffd23f%27%20fill-opacity%3D%270.8%27%2F%3E%3C%2Fsvg%3E") 40px 90px / 640px 640px;
   animation: cw-twinkle 7s ease-in-out infinite alternate;
 }
-@keyframes cw-twinkle { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes cw-twinkle { from { opacity: 0.4; } to { opacity: 1; } }
 
 /* ── 部品の きまり（catwars/components/ui/ が使う） ── */
+/* パネル：ベタぬり ＋ 太い輪郭 ＋ かたい影 ＋ 上辺の ハイライト（ステッカー） */
 .cw-panel {
   background: var(--cw-surface);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   border-radius: var(--cw-r-lg);
-  box-shadow: var(--cw-shadow-panel), inset 0 1px 0 var(--cw-top-light);
+  box-shadow: var(--cw-shadow-panel), inset 0 2px 0 var(--cw-top-light);
 }
 .cw-panel-strong { background: var(--cw-surface-strong); }
-.cw-press { transition: transform 0.12s var(--cw-ease), box-shadow 0.2s var(--cw-ease), background-color 0.2s var(--cw-ease); }
-.cw-press:active:not([aria-disabled="true"]):not(:disabled) { transform: scale(0.97); }
-.cw-enter { animation: cw-enter 0.22s var(--cw-ease) both; }
-@keyframes cw-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-/* ごほうび：ゴールドの光が ふくらむ */
-.cw-reward-pop { animation: cw-reward-pop 0.5s var(--cw-ease) both; }
+.cw-press { transition: transform 0.08s var(--cw-ease), box-shadow 0.08s var(--cw-ease), background-color 0.2s var(--cw-ease); }
+/* 入る＝ポン（小さく → ぽんと はねて 元の大きさ） */
+.cw-enter { animation: cw-enter 0.28s var(--cw-pop) both; }
+@keyframes cw-enter { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+/* ごほうび：ステッカーが はねる（光らせない・点滅しない） */
+.cw-reward-pop { animation: cw-reward-pop 0.6s var(--cw-pop) both; }
 @keyframes cw-reward-pop {
-  0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); }
-  100% { box-shadow: 0 0 0 18px rgba(250, 204, 21, 0); }
+  0% { transform: scale(0.86) rotate(-3deg); }
+  45% { transform: scale(1.06) rotate(1.5deg) translateY(-6px); }
+  70% { transform: scale(0.98) rotate(-0.5deg) translateY(1px); }
+  100% { transform: none; }
 }
+/* ロゴ：太い ふちどり ＋ ずらした かたい影（Bungee） */
 .cw-logo {
   font-family: var(--cw-font-num);
-  font-weight: 900;
-  font-style: italic;
+  font-weight: 400;
+  font-synthesis: none;
   letter-spacing: 0.02em;
-  background: linear-gradient(100deg, #fde68a 0%, #fb923c 38%, #f9a8d4 64%, #7dd3fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 0 rgba(6, 10, 28, 0.9));
+  color: var(--cw-reward);
+  -webkit-text-stroke: 6px var(--cw-ink);
+  paint-order: stroke fill;
+  text-shadow: 3px 5px 0 var(--cw-opp), 3px 8px 0 var(--cw-ink);
+  display: inline-block;
+  transform: rotate(-2deg);
+  transform-origin: left center;
 }
 .cw-scroll { scrollbar-width: thin; scrollbar-color: var(--cw-line-strong) transparent; }
-/* 色の役目 → 部品の 色（--tone 色・--tone-bg うすい面・--tone-lit 光） */
-.cw-tone-action { --tone: var(--cw-action); --tone-bg: rgba(56, 189, 248, 0.14); --tone-lit: var(--cw-lit-action); }
-.cw-tone-reward { --tone: var(--cw-reward); --tone-bg: rgba(250, 204, 21, 0.14); --tone-lit: var(--cw-lit-reward); }
-.cw-tone-growth { --tone: var(--cw-growth); --tone-bg: rgba(110, 231, 183, 0.14); --tone-lit: var(--cw-lit-growth); }
-.cw-tone-rare { --tone: var(--cw-rare); --tone-bg: rgba(167, 139, 250, 0.16); --tone-lit: var(--cw-lit-rare); }
-.cw-tone-danger { --tone: var(--cw-danger); --tone-bg: rgba(248, 113, 113, 0.14); --tone-lit: var(--cw-lit-danger); }
-.cw-tone-cat { --tone: var(--cw-cat); --tone-bg: rgba(251, 146, 60, 0.14); --tone-lit: var(--cw-lit-cat); }
-.cw-tone-opp { --tone: var(--cw-opp); --tone-bg: rgba(244, 114, 182, 0.14); --tone-lit: 0 0 0 1px var(--cw-opp), 0 0 24px -8px var(--cw-opp); }
-.cw-tone-neutral { --tone: var(--cw-fg-2); --tone-bg: rgba(148, 170, 255, 0.1); --tone-lit: 0 0 0 1px var(--cw-line-strong); }
+/* 色の役目 → 部品の 色（--tone 色・--tone-bg うすい面・--tone-lit 光＝輪郭＋かたい影） */
+.cw-tone-action { --tone: var(--cw-action); --tone-bg: rgba(34, 225, 255, 0.12); --tone-lit: var(--cw-lit-action); }
+.cw-tone-reward { --tone: var(--cw-reward); --tone-bg: rgba(255, 210, 63, 0.12); --tone-lit: var(--cw-lit-reward); }
+.cw-tone-growth { --tone: var(--cw-growth); --tone-bg: rgba(92, 242, 166, 0.12); --tone-lit: var(--cw-lit-growth); }
+.cw-tone-rare { --tone: var(--cw-rare); --tone-bg: rgba(192, 150, 255, 0.14); --tone-lit: var(--cw-lit-rare); }
+.cw-tone-danger { --tone: var(--cw-danger); --tone-bg: rgba(255, 107, 128, 0.12); --tone-lit: var(--cw-lit-danger); }
+.cw-tone-cat { --tone: var(--cw-cat); --tone-bg: rgba(255, 138, 43, 0.12); --tone-lit: var(--cw-lit-cat); }
+.cw-tone-opp { --tone: var(--cw-opp); --tone-bg: rgba(255, 102, 198, 0.12); --tone-lit: var(--cw-lit-opp); }
+.cw-tone-neutral { --tone: var(--cw-fg-2); --tone-bg: rgba(192, 150, 255, 0.1); --tone-lit: 0 0 0 3px var(--cw-fg-3), var(--cw-hard); }
 
-/* カード（押せる札）：面は パネルと 同じ・角は 14 */
+/* カード（押せる札）：面は パネルと 同じ・角は 16。押すと 3px 沈む */
 .cw-card {
   background: var(--cw-surface);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   border-radius: var(--cw-r-md);
-  box-shadow: var(--cw-shadow-panel), inset 0 1px 0 var(--cw-top-light);
+  box-shadow: var(--cw-shadow-panel), inset 0 2px 0 var(--cw-top-light);
   text-align: left;
   color: var(--cw-fg);
 }
-button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-panel), inset 0 1px 0 var(--cw-top-light), 0 0 0 1px var(--cw-line-strong); }
+button.cw-card:hover:not([aria-disabled="true"]) { background: #2e2170; }
+.cw-card:active:not([aria-disabled="true"]):not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 3px var(--cw-ink), 0 2px 0 3px var(--cw-ink); }
 .cw-card[aria-disabled="true"] { background: var(--cw-surface-strong); color: var(--cw-fg-3); }
 .cw-card[aria-disabled="true"] .cw-card-icon { filter: grayscale(0.85) brightness(0.8); }
-.cw-card-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--cw-r-md); background: var(--tone-bg); flex-shrink: 0; }
-.cw-card-on { box-shadow: var(--cw-shadow-panel), var(--tone-lit); }
+.cw-card-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--cw-r-md); background: var(--tone-bg); box-shadow: 0 0 0 2px var(--cw-ink), 0 3px 0 2px var(--cw-ink), inset 0 2px 0 var(--cw-top-light); flex-shrink: 0; }
+.cw-card-on { box-shadow: var(--tone-lit), inset 0 2px 0 var(--cw-top-light); }
 
-/* ボタン */
+/* ボタン：役目の色の ベタぬり ＋ 3px の 濃い輪郭 ＋ 下に かたい影。押すと 3px 沈んで 影が 2px に */
 .cw-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border-radius: var(--cw-r-md); border: 0; cursor: pointer; font-family: var(--cw-font); font-weight: 800; line-height: 1.2;
+  border-radius: var(--cw-r-md); border: 3px solid var(--cw-ink); cursor: pointer;
+  font-family: var(--cw-font-pop); font-weight: 400; font-synthesis: none; line-height: 1.2;
   padding: 0 20px; text-align: center; max-width: 100%; user-select: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 5px 0 var(--cw-ink), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+ 
 }
-.cw-btn-primary { background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%); color: var(--cw-on-color); box-shadow: 0 0 0 1px #7dd3fc, 0 8px 22px -8px rgba(56, 189, 248, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
-.cw-btn-reward { background: linear-gradient(180deg, #fde68a 0%, #facc15 100%); color: var(--cw-on-color); box-shadow: 0 0 0 1px #fde68a, 0 8px 22px -8px rgba(250, 204, 21, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
-.cw-btn-success { background: linear-gradient(180deg, #a7f3d0 0%, #6ee7b7 100%); color: var(--cw-on-color); box-shadow: 0 0 0 1px #a7f3d0, 0 8px 22px -8px rgba(110, 231, 183, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
-.cw-btn-danger { background: linear-gradient(180deg, #fca5a5 0%, #f87171 100%); color: var(--cw-on-color); box-shadow: 0 0 0 1px #fca5a5, 0 8px 22px -8px rgba(248, 113, 113, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-.cw-btn-secondary { background: var(--cw-surface); color: var(--cw-fg); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--cw-line-strong), inset 0 1px 0 var(--cw-top-light); }
-.cw-btn-ghost { background: transparent; color: var(--cw-fg-2); box-shadow: none; }
-.cw-btn[disabled], .cw-btn[aria-disabled="true"] { background: var(--cw-surface-strong); color: var(--cw-fg-3); box-shadow: inset 0 0 0 1px var(--cw-line); cursor: not-allowed; }
-.cw-btn:focus-visible, .cw-card:focus-visible, .cw-seg:focus-visible { outline: 2px solid var(--cw-fg); outline-offset: 2px; }
+.cw-btn * { font-family: inherit; font-weight: 400; font-synthesis: none; }
+.cw-btn:active:not([aria-disabled="true"]):not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cw-ink), inset 0 2px 0 rgba(255, 255, 255, 0.4); }
+.cw-btn-primary { background: var(--cw-action); color: var(--cw-on-color); }
+.cw-btn-reward { background: var(--cw-reward); color: var(--cw-on-color); }
+.cw-btn-success { background: var(--cw-growth); color: var(--cw-on-color); }
+.cw-btn-danger { background: var(--cw-danger); color: var(--cw-on-color); }
+.cw-btn-secondary { background: var(--cw-surface); color: var(--cw-fg); box-shadow: 0 5px 0 var(--cw-ink), 0 0 0 0 transparent, inset 0 2px 0 var(--cw-top-light); }
+.cw-btn-secondary:active:not([aria-disabled="true"]):not(:disabled) { box-shadow: 0 2px 0 var(--cw-ink), inset 0 2px 0 var(--cw-top-light); }
+.cw-btn-ghost { background: var(--cw-surface-strong); color: var(--cw-fg-2); box-shadow: 0 3px 0 var(--cw-ink); }
+.cw-btn-ghost:active:not([aria-disabled="true"]):not(:disabled) { box-shadow: 0 1px 0 var(--cw-ink); }
+.cw-btn[disabled], .cw-btn[aria-disabled="true"] { background: var(--cw-surface-strong); color: var(--cw-fg-3); box-shadow: 0 3px 0 var(--cw-ink); cursor: not-allowed; }
+.cw-btn:focus-visible, .cw-card:focus-visible, .cw-seg:focus-visible { outline: 3px solid var(--cw-fg); outline-offset: 3px; }
+/* hero：ステッカー風の ハイライトの 斜線を 1本（うごかない） */
+.cw-btn-hero { position: relative; overflow: hidden; }
+.cw-btn-hero::after {
+  content: ""; position: absolute; top: -10%; bottom: -10%; left: 56%; width: 26px; pointer-events: none;
+  background: rgba(255, 255, 255, 0.38); transform: skewX(-22deg);
+  box-shadow: 40px 0 0 -8px rgba(255, 255, 255, 0.22);
+}
+.cw-btn-hero[aria-disabled="true"]::after, .cw-btn-hero[disabled]::after { display: none; }
 
 /* ぶんかつの ボタン（Segmented）・タブ・チップ */
 .cw-seg {
-  border: 0; cursor: pointer; border-radius: var(--cw-r-md); background: var(--cw-surface); color: var(--cw-fg-2);
-  box-shadow: inset 0 0 0 1px var(--cw-line); font-family: var(--cw-font);
+  border: 3px solid var(--cw-ink); cursor: pointer; border-radius: var(--cw-r-md); background: var(--cw-surface); color: var(--cw-fg-2);
+  box-shadow: 0 4px 0 var(--cw-ink), inset 0 2px 0 var(--cw-top-light); font-family: var(--cw-font);
 }
-.cw-seg[aria-checked="true"], .cw-seg[aria-selected="true"], .cw-seg.is-on { background: var(--tone-bg); color: var(--cw-fg); box-shadow: var(--tone-lit); }
+.cw-seg:active:not([aria-disabled="true"]):not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--cw-ink); }
+.cw-seg[aria-checked="true"], .cw-seg[aria-selected="true"], .cw-seg.is-on { background: var(--tone-bg); color: var(--cw-fg); box-shadow: 0 0 0 3px var(--tone), 0 4px 0 3px var(--cw-ink); border-color: var(--cw-ink); }
 .cw-seg[aria-disabled="true"], .cw-seg:disabled { background: var(--cw-surface-strong); color: var(--cw-fg-3); cursor: not-allowed; }
-.cw-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--cw-r-sm); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--tone); background: var(--tone-bg); box-shadow: inset 0 0 0 1px var(--cw-line); }
-.cw-chip.cw-tone-rare { color: #c4b5fd; }
-.cw-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: var(--cw-r-pill); background: var(--cw-surface-strong); box-shadow: inset 0 0 0 1px var(--cw-line-strong); min-height: 36px; }
+/* チップ＝ステッカー：輪郭 2px・ベタ・かたい影 2px。字は 濃い色（どの役目の色の上でも 4.5:1 いじょう） */
+.cw-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--cw-r-sm); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--cw-on-color); background: var(--tone); border: 2px solid var(--cw-ink); box-shadow: 0 2px 0 var(--cw-ink); }
+.cw-chip.cw-tone-neutral { background: var(--cw-surface-strong); color: var(--cw-fg); }
+.cw-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 8px; border-radius: var(--cw-r-pill); background: var(--cw-surface-strong); border: 2px solid var(--cw-ink); box-shadow: 0 3px 0 var(--cw-ink), inset 0 2px 0 var(--cw-top-light); min-height: 36px; }
+
+/* 小見出し：左の たて線は やめて、太い 下線（役目の色の マーカー線） */
+.cw-section-title { display: inline-flex; align-items: center; gap: 8px; padding-bottom: 3px; border-bottom: 4px solid var(--tone); }
 
 /* 画面の中身は 地（ScreenBackdrop）の上に出す */
 .cw-screen { position: relative; font-family: var(--cw-font); color: var(--cw-fg); }
@@ -165,24 +199,24 @@ button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-p
 @media (prefers-reduced-motion: reduce) {
   body::after { animation: none; opacity: 0.7; }
   .cw-press { transition: none; }
-  .cw-press:active:not([aria-disabled="true"]):not(:disabled) { transform: none; }
+  .cw-btn:active:not([aria-disabled="true"]):not(:disabled), .cw-card:active:not([aria-disabled="true"]):not(:disabled), .cw-seg:active:not([aria-disabled="true"]):not(:disabled) { transform: none; }
   .cw-enter { animation: cw-fade 0.2s linear both; }
   .cw-reward-pop { animation: none; }
 }
 @keyframes cw-fade { from { opacity: 0; } to { opacity: 1; } }
 
 
-/* 案内役（サクにゃん）の 光る枠：まわりを うす暗く（枠の外だけ）・枠は 行動の色。点滅しない。うつるときだけ 動く（「動きを減らす」では 止める） */
+/* 案内役（スケにゃん）の 光る枠：まわりを うす暗く（枠の外だけ）・枠は 行動の色の 3px。点滅しない。うつるときだけ 動く（「動きを減らす」では 止める） */
 .cw-guide-ring {
   position: fixed; pointer-events: none; border-radius: var(--cw-r-md);
-  box-shadow: 0 0 0 2px var(--cw-action), 0 0 0 9999px rgba(6, 10, 28, 0.66), var(--cw-lit-action);
+  box-shadow: 0 0 0 3px var(--cw-action), 0 0 0 6px var(--cw-ink), 0 0 0 9999px rgba(10, 5, 32, 0.66);
   transition: left 0.2s var(--cw-ease), top 0.2s var(--cw-ease), width 0.2s var(--cw-ease), height 0.2s var(--cw-ease);
 }
-.cw-guide-dim { background: rgba(6, 10, 28, 0.66); }
+.cw-guide-dim { background: rgba(10, 5, 32, 0.66); }
 @media (prefers-reduced-motion: reduce) { .cw-guide-ring { transition: none; } }
 /* 戦場の 「出せる ところ」（コアと キャンプの まわり）。うすい 行動の色 */
 .cw-reach { background: var(--tone-bg); }
-.cw-reach.is-armed { box-shadow: inset 0 0 0 1px var(--tone); background: rgba(56, 189, 248, 0.26); }
+.cw-reach.is-armed { box-shadow: inset 0 0 0 2px var(--tone); background: rgba(34, 225, 255, 0.28); }
 
 /* Ensure inline SVGs scale properly within their containers */
 .svg-container svg {
@@ -208,7 +242,7 @@ button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-p
 .app-paper .simulator-container button.border-t { display: none; }
 
 /* 紙のまわり：トークンの角・影・線（apps/ の中は 変えない） */
-.app-paper { border-radius: var(--cw-r-lg); overflow: clip; box-shadow: 0 14px 40px -14px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--cw-line-strong); }
+.app-paper { border-radius: var(--cw-r-lg); overflow: clip; box-shadow: var(--cw-shadow-panel); }
 
 /* 筆算シミュレーター（apps/hissan）は 「ばんめん」と「テンキー」が 横に ならぶ作り（400px のテンキー＋600px の ばんめん）。
    ・広い画面（横）：紙を 1000px まで ひろげ、テンキーを 340px に せばめる → ばんめんが 左が切れずに 入る
