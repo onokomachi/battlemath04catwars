@@ -179,7 +179,7 @@ export const BARE_LOADOUT: Loadout = {
  * AIプレイヤー。
  * ・出せるものがあれば自陣ゾーンの前線寄りに出す（安いものを主軸に、たまにタンク）
  * ・エナジーが足りないときは、問題を解いて手に入れる（正答率と根気は Skill）
- * ・役割を理解したプレイヤーを模し、攻城(ぼむにゃー)・盾(にゃいあんと)を混ぜる
+ * ・役割を理解したプレイヤーを模し、攻城(クラッカーにゃん)・盾(ガードにゃん)を混ぜる
  */
 export class BotPlayer implements CommandProvider {
   private rng: DetRNG;

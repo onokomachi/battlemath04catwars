@@ -8,13 +8,13 @@ import { GUIDES, GUIDE_NAME, guideArt, type GuideFace, type GuideId } from './gu
 import { useGuideStore, openGuide } from './useGuide';
 
 /**
- * 案内役（サクにゃん）の 短い会話と、押すところを 示す 光る枠（2026-12-09）。アプリの いちばん上に 1つだけ 出す（index.tsx）。
+ * 案内役（スケにゃん）の 短い会話と、押すところを 示す 光る枠（2026-12-09）。アプリの いちばん上に 1つだけ 出す（index.tsx）。
  *
  * - 1画面 3〜6こま。「つぎへ」「もどる」「とばす」。どれも 44px いじょう。Esc で とばす。
  * - 光る枠は 画面の部品の `data-guide="名前"`（guide/guides.ts の target）。まわりを うす暗くして 枠だけ 見せる。点滅しない（動くのは 枠が 次の場所へ うつるときだけ。
  *   「動きを 減らす」設定では うつりも 止める＝index.css の .cw-guide-ring）。
  * - 会話の パネルは 枠の 反対がわ（枠が 下半分なら 上・それ以外は 下）に 出す＝押す場所を かくさない。
- * - 絵は 4まい（smile・idea・hmm・serious）。先生の PNG が あれば そちら・無ければ 手書きの SVG（guide/guides.ts の guideArt）。
+ * - 絵は 4まい（smile・idea・hmm・serious）。先生の WebP（sukenyan-<顔>）・読めないときは むかしの 手書き SVG（guide/guides.ts の guideArt）。
  */
 
 /** 案内役の 顔（絵が まだ 読めないあいだは 場所だけ とっておく） */

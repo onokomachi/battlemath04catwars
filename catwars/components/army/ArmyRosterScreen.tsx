@@ -209,7 +209,7 @@ const DetailModal: React.FC<{
         </div>
         <div className="text-cw-12 mt-2 leading-relaxed" style={{ color: 'var(--cw-fg-3)' }}>
           ※ 敵の砲台は しゃてい4.5で とても 長い。とどかない ネコは、タンク系に うけてもらうか、
-          たてものに つよい ネコ（ぼむにゃー ×4.0）で こわそう。
+          たてものに つよい ネコ（クラッカーにゃん ×4.0）で こわそう。
         </div>
       </Panel>
     </div>

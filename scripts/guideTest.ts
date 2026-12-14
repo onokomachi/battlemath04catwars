@@ -1,8 +1,8 @@
 /**
- * 案内役（サクにゃん）の チュートリアルの試験（2026-12-09）。  npm run test:guide
+ * 案内役（スケにゃん）の チュートリアルの試験（2026-12-09）。  npm run test:guide
  *
  *   [1] 中身：8画面・1画面 3〜6こま・文と顔・光る枠の 場所（data-guide）が 画面の ソースに ある
- *   [2] 絵：4まい（smile・idea・hmm・serious）の SVG が 同じ場所に ある・きまり（4KB いか・文字／filter／外の画像なし）・PNG の 候補が 先
+ *   [2] 絵：4まい（smile・idea・hmm・serious）の 新しい WebP（sukenyan-<顔>・透過）が ある・先に 読む・控えの 手書き SVG（sakunyan-<顔>）も のこっている
  *   [3] 見たかどうかの 覚え：端末にだけ（サーバに 送らない・セーブに 入れない）・こわれていても 動く・書けなくても 動く
  *   [4] 流れ：自動で出る（はじめてだけ）・とばす／さいごで 見おわり・「？」で 何度でも
  *   [5] 画面の つなぎ（ソース）：8画面に 自動と「？」・戦闘は 出ているあいだ 止める・押せる大きさ・12px未満なし
@@ -48,12 +48,18 @@ console.log('[1] 中身');
 
 console.log('[2] 絵');
 {
-  check(GUIDE_ART_BASE === '/assets/guide/sakunyan', '絵の 置き場は public/assets/guide/sakunyan-<顔>');
+  check(GUIDE_ART_BASE === '/assets/guide/sukenyan', '絵の 置き場は public/assets/guide/sukenyan-<顔>.webp');
   for (const f of FACES) {
     const urls = guideArt(f);
-    check(urls[0].endsWith(`-${f}.png`) && urls[1].endsWith(`-${f}.svg`), `${f}：先生の PNG が あれば そちら・無ければ SVG`);
+    check(urls[0].endsWith(`-${f}.webp`) && urls[1].endsWith(`-${f}.svg`), `${f}：新しい WebP が 先・読めないときは むかしの SVG`);
+    const w = join(root, 'public', urls[0]);
+    check(existsSync(w) && statSync(w).size > 2000 && statSync(w).size <= 80 * 1024, `${f}：新しい WebP が ある・80KB いか（${urls[0]}）`);
+    if (existsSync(w)) {
+      const b = readFileSync(w);
+      check(b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP', `${f}：WebP の 形`);
+    }
     const p = join(root, 'public', urls[1]);
-    check(existsSync(p), `${f}：手書き SVG が ある（${urls[1]}）`);
+    check(existsSync(p), `${f}：控えの 手書き SVG が ある（${urls[1]}）`);
     if (!existsSync(p)) continue;
     const svg = readFileSync(p, 'utf8');
     check(statSync(p).size <= 4096, `${f}：4KB いか（${statSync(p).size}バイト）`);

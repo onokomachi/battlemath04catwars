@@ -39,7 +39,7 @@ ReactDOM.createRoot(rootElement).render(
         </div>
       )}
     </ErrorBoundary>
-    {/* 案内役（サクにゃん）の 短い会話と 光る枠（その画面に はじめて来たとき・「？」ボタン。catwars/guide/） */}
+    {/* 案内役（スケにゃん）の 短い会話と 光る枠（その画面に はじめて来たとき・「？」ボタン。catwars/guide/） */}
     <GuideTour />
     {/* 学級コードの入力（はじめの1回）。つないでいないビルドでは何も出さない。
         右下の入口（chip）は出さない：戦闘の下のバーに重なるため。あとから名乗る入口は ホームの「がっきゅうコード」（portal/PortalCard.tsx）。

@@ -1,16 +1,18 @@
 /**
- * 案内役「サクにゃん」の チュートリアルの 中身（2026-12-09 先生と決めた）。
+ * 案内役「スケにゃん」の チュートリアルの 中身（2026-12-09 先生と決めた。2026-12-14 に 名前と 絵を「サクにゃん」から 差しかえた）。
  *
- * - 名前は オリジナル（さくせん＋にゃん）。月の基地の「作戦参謀ネコ」。実在・他社の キャラの名前は 使わない。
+ * - 案内役は ネコ軍団 近接系1段目と 同じ ネコ「スケにゃん」（赤い バンダナ・オレンジの トラネコ）。
+ *   設定：月の ストリートを スケボーで すべる ネコ・クルーの リーダー。はじめて 来た 子に 戦いかたを おしえる 先ぱい。一人称は「ぼく」。
+ *   名前は オリジナル。実在・他社の キャラの 名前は 使わない。
  * - 1つの画面に 3〜6こま。子どもが その画面に **はじめて来たとき** 自動で出る。「とばす」が おせる。あとから「？」ボタンで 何度でも 見られる。
  *   見たかどうかは 端末にだけ 覚える（guide/seen.ts・鍵は portal/saveKeys.ts の SAVE_KEYS.guide）。サーバには 送らない。
  * - `target` は 光る枠で 示す場所＝画面の部品に つけた `data-guide="名前"`。見つからなければ 枠なしで 文だけ 出す。
  * - 数・きまりを 書き写している文は docs/REBUILD_SPEC.md と 同じ（変えたら ここも 直す）。
- * - 絵は 先生が あとで 作る 4まい（`public/assets/guide/sakunyan-{smile,idea,hmm,serious}.png`。透明背景）。
- *   まだ 無いあいだは 手書きの SVG（同じ名前の .svg）。.png が 置かれたら そちらを 先に 使う（docs/ART_LIST.md）。
+ * - 絵は 先生の 4まい（`public/assets/guide/sukenyan-{smile,idea,hmm,serious}.webp`。320×320・透明背景・胸から上。`scripts/import-pop-sprites.mjs`）。
+ *   読めないときは むかしの 手書き SVG（`sakunyan-<顔>.svg`。消さない）。docs/ART_LIST.md。いまの smile は serious と 同じ 絵（グッドサインの にっこり顔）。先生の 4まいめが 来たら 新しい 名前で 足して 差しかえる。
  */
 
-export const GUIDE_NAME = 'サクにゃん';
+export const GUIDE_NAME = 'スケにゃん';
 
 export type GuideId = 'sortie' | 'base' | 'formation' | 'army' | 'collect' | 'expedition' | 'friend' | 'versus' | 'training';
 export type GuideFace = 'smile' | 'idea' | 'hmm' | 'serious';
@@ -28,15 +30,17 @@ export interface GuideDef {
   steps: GuideStep[];
 }
 
-/** 絵の 置き場（.png が あれば それ・無ければ .svg）。差しかえは 同じ名前で 上書きせず、新しい名前で 足して ここを 書きかえる */
-export const GUIDE_ART_BASE = '/assets/guide/sakunyan';
-export const guideArt = (face: GuideFace): string[] => [`${GUIDE_ART_BASE}-${face}.png`, `${GUIDE_ART_BASE}-${face}.svg`];
+/** 絵の 置き場（.webp が あれば それ・読めないときは むかしの 手書き .svg）。差しかえは 同じ名前で 上書きせず、新しい名前で 足して ここを 書きかえる */
+export const GUIDE_ART_BASE = '/assets/guide/sukenyan';
+/** むかしの 案内役「サクにゃん」の 手書き SVG（読めないときの 控え。消さない） */
+export const GUIDE_ART_FALLBACK_BASE = '/assets/guide/sakunyan';
+export const guideArt = (face: GuideFace): string[] => [`${GUIDE_ART_BASE}-${face}.webp`, `${GUIDE_ART_FALLBACK_BASE}-${face}.svg`];
 
 export const GUIDES: Record<GuideId, GuideDef> = {
   sortie: {
     id: 'sortie', title: '戦いかた',
     steps: [
-      { face: 'smile', text: 'ぼくは 作戦参謀ネコの サクにゃん！ ネコぐんだんの 戦いかたを おしえるよ。' },
+      { face: 'smile', text: 'ぼくは スケにゃん！ 月の ストリートを スケボーで すべる ネコ・クルーの リーダーだよ。ネコぐんだんの 戦いかたを おしえるね。' },
       { face: 'idea', target: 'cards', text: 'まず この 問題カードを 1まい えらんで といてみよう。まちがえずに とけると ⚡ エナジーが もらえるよ。' },
       { face: 'idea', target: 'energy', text: '⚡ は ネコを 出す ちから。じかんが たっても ふえないよ。問題を とくと ふえるんだ。といている あいだは 戦いが とまるから あわてなくて いいよ。' },
       { face: 'smile', target: 'hotbar', text: '⚡ が たまったら、ここで ネコを えらぼう。えらんだら 戦場の 水色の ところを タップすると ネコが 出るよ。' },

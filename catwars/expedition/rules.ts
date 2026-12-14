@@ -77,7 +77,7 @@ export const EXPEDITION_RULES: ExpeditionRule[] = [
   {
     id: 'nowall', icon: '🧱', name: 'かべの ない とりで',
     desc: () => '敵の 基地に かべが ない。そのかわり 砲台の こうげきが 2わり つよい。',
-    hint: '砲台に ねらわれる前に、すばやく コアを めざそう。ぼむにゃーで 砲台を こわすのも いい。',
+    hint: '砲台に ねらわれる前に、すばやく コアを めざそう。クラッカーにゃんで 砲台を こわすのも いい。',
     fits: (map) => hasType(map, BuildingType.WALL),
     enemyBase: (_map, base) => base.filter((b) => b.type !== BuildingType.WALL),
     difficulty: (d) => ({ ...d, defenseDamageMult: d.defenseDamageMult * 1.2 }),
@@ -108,7 +108,7 @@ export const EXPEDITION_RULES: ExpeditionRule[] = [
   {
     id: 'towers', icon: '🗼', name: 'ほうだいの まち',
     desc: () => '敵の コアの 前に 砲台が 2つ ふえている。',
-    hint: '砲台は タンク系で 引きつけて、ぼむにゃーや まほうで こわそう。',
+    hint: '砲台は タンク系で 引きつけて、クラッカーにゃんや まほうで こわそう。',
     enemyBase: (map, base) => withExtraDefenses(map, base, [BuildingType.CANNON, BuildingType.CANNON]),
   },
 ];

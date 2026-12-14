@@ -30,7 +30,7 @@ import { GainsSummary, type Gains } from '../collection/CollectionParts';
 import { sfx } from '../../utils/audioEngine';
 import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore';
 import { useArmyStore } from '../../store/useArmyStore';
-import { CHARACTERS, CHARACTER_BY_ID, getCharacterSprite, spriteFamilyForSubType, stageForLevel } from '../../data/characters';
+import { CHARACTERS, CHARACTER_BY_ID, charSpriteByName, getCharacterSprite, spriteFamilyForSubType, stageForLevel } from '../../data/characters';
 import { PinchZoomLayer } from './PinchZoomLayer';
 import {
   CampaignChapter, ChapterDifficulty, ENEMY_UNIT_STATS, ENEMY_UNIT_COST, ASSIST_LEVELS,
@@ -417,7 +417,7 @@ export const BattleScene: React.FC<Props> = ({
   const battleResult: 'WIN' | 'LOSE' | null =
     simState.result === null ? null : simState.result === localPlayer ? 'WIN' : 'LOSE';
   const battleStarted = simState.started;
-  // 案内役（サクにゃん）：はじめての戦闘で ブリーフィングが 閉じたあと 戦い方を 説明する。出ているあいだは 戦闘を とめる
+  // 案内役（スケにゃん）：はじめての戦闘で ブリーフィングが 閉じたあと 戦い方を 説明する。出ているあいだは 戦闘を とめる
   const guideOpen = useGuideStore((g) => g.active !== null);
   useFirstVisitGuide('sortie', !isPvp && !briefingOpen && !battleResult);
   // スマホ縦：「2本指で うごかす・ひろげる」は はじめての 1回だけ（5秒）。知らせ・案内役と かさならないよう、案内役が 閉じてから
@@ -1482,7 +1482,7 @@ export const BattleScene: React.FC<Props> = ({
                                         filter: 'blur(4px)',
                                       }} />
                                     <img
-                                      src={`/assets/sprites/chars/${isTitan ? 'titan' : 'alien'}-1.png`}
+                                      src={charSpriteByName(isTitan ? 'titan-1' : 'alien-1')}
                                       alt={e.subType}
                                       style={{
                                         width: '100%', height: '100%', objectFit: 'contain',

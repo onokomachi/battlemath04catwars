@@ -9,10 +9,12 @@
  *   ・そろえても特別なごほうびは無い（コンプガチャにしない）。うまり具合を見せるだけ。
  *   ・シールは かざり。強さには ひびかない。
  *
- * 絵：ネコ・ボス・施設の絵は いまある PNG。それ以外は 手で書いた SVG（public/assets/stickers/<id>.svg。きまりは docs/ART_STYLE.md）。
+ * 絵：ネコ・ボスの絵は 新しい ポップ調の WebP（data/characters.ts の charSpriteByName。2026-12-14〜）・施設の絵は PNG。それ以外は 手で書いた SVG（public/assets/stickers/<id>.svg。きまりは docs/ART_STYLE.md）。
  * 絵が読めないときは 絵文字に もどる（CollectionParts の ArtImg）。絵を描きなおすときは 同じ名前で上書きせず 新しい名前で足す。
  * 引く処理（pullCapsule）は 乱数を外から渡す純粋な関数（scripts/collectionTest.ts で天井と確率を確かめる）。
  */
+
+import { charSpriteByName } from '../data/characters';
 
 export type StickerRarity = 'normal' | 'rare' | 'super' | 'legend';
 export const RARITY_ORDER: StickerRarity[] = ['normal', 'rare', 'super', 'legend'];
@@ -55,7 +57,6 @@ export interface StickerDef {
   tint?: string;
 }
 
-const CH = '/assets/sprites/chars';
 const SP = '/assets/sprites';
 /** 手で書いた SVG のシール（docs/ART_STYLE.md） */
 const ST = (id: string) => `/assets/stickers/${id}.svg`;
@@ -107,15 +108,15 @@ export const STICKERS: StickerDef[] = [
   n('st-sun', 'たいよう', '☀️', '#fb923c', 'ぽかぽか。ひなたぼっこの ばしょ。'),
   n('st-snow', 'ゆきの けっしょう', '❄️', '#bae6fd', 'よく 見ると きれいな かたち。'),
   // ── レア（14）──
-  r('st-cat-melee', 'けんしにゃん', '🐱', '#f4814e', '近接系の はじまりの すがた。', `${CH}/melee-1.png`),
-  r('st-cat-ranged', 'にゃーちゃー', '🐱', '#facc15', '遠距離系の はじまりの すがた。', `${CH}/ranged-1.png`),
-  r('st-cat-tank', 'にゃいあんと', '🐱', '#94a3b8', 'タンク系の はじまりの すがた。', `${CH}/tank-1.png`),
-  r('st-cat-magic', 'みにゃじょ', '🐱', '#a78bfa', '魔法系の はじまりの すがた。', `${CH}/magic-1.png`),
-  r('st-cat-speed', 'にゃぶりん', '🐱', '#4ade80', '高速系の はじまりの すがた。', `${CH}/speed-1.png`),
-  r('st-cat-flying', 'こにゃうもり', '🐱', '#38bdf8', '飛行系の はじまりの すがた。', `${CH}/flying-1.png`),
-  r('st-cat-healer', 'なーすにゃん', '🐱', '#f9a8d4', '回復系の はじまりの すがた。', `${CH}/healer-1.png`),
-  r('st-cat-bomber', 'ぼむにゃー', '🐱', '#fb923c', '爆発系の はじまりの すがた。', `${CH}/bomber-1.png`),
-  r('st-alien', 'なぞの うちゅうせいぶつ', '👾', '#c084fc', 'ときどき 戦場に まよいこむ。', `${CH}/alien-1.png`),
+  r('st-cat-melee', 'スケにゃん', '🐱', '#f4814e', '近接系の はじまりの すがた。', charSpriteByName('melee-1')),
+  r('st-cat-ranged', 'ショットにゃん', '🐱', '#facc15', '遠距離系の はじまりの すがた。', charSpriteByName('ranged-1')),
+  r('st-cat-tank', 'ガードにゃん', '🐱', '#94a3b8', 'タンク系の はじまりの すがた。', charSpriteByName('tank-1')),
+  r('st-cat-magic', 'DJにゃん', '🐱', '#a78bfa', '魔法系の はじまりの すがた。', charSpriteByName('magic-1')),
+  r('st-cat-speed', 'ローラーにゃん', '🐱', '#4ade80', '高速系の はじまりの すがた。', charSpriteByName('speed-1')),
+  r('st-cat-flying', 'ジェットにゃん', '🐱', '#38bdf8', '飛行系の はじまりの すがた。', charSpriteByName('flying-1')),
+  r('st-cat-healer', 'ケアにゃん', '🐱', '#f9a8d4', '回復系の はじまりの すがた。', charSpriteByName('healer-1')),
+  r('st-cat-bomber', 'クラッカーにゃん', '🐱', '#fb923c', '爆発系の はじまりの すがた。', charSpriteByName('bomber-1')),
+  r('st-alien', 'なぞの うちゅうせいぶつ', '👾', '#c084fc', 'ときどき 戦場に まよいこむ。', charSpriteByName('alien-1')),
   r('st-core', 'ネコ軍団の コア', '🏰', '#22d3ee', 'これが こわれると まけ。', `${SP}/town-hall.png`),
   r('st-cannon', 'ほうだい', '🎯', '#f87171', 'とおくまで とどく まもりの かなめ。', `${SP}/cannon.png`),
   r('st-tesla', 'でんげき トラップ', '⚡', '#67e8f9', 'かくれていて、ちかづくと ビリッ。', `${SP}/hidden-tesla.png`),
@@ -125,16 +126,16 @@ export const STICKERS: StickerDef[] = [
   r('st-galaxy', 'ぎんがの うず', '🌌', '#818cf8', 'ネコ軍団が めざす ぎんがの まんなか。', ST('st-galaxy')),
   r('st-meteor', 'ながれぼし', '🌠', '#fde047', 'ねがいごとは 「まちがえずに とけますように」。', ST('st-meteor')),
   // ── スーパーレア（6）──
-  s('st-hydra', 'はいどらにゃん', '🐉', '#a855f7', '3つの 頭の 宇宙かいじゅう。', `${CH}/boss-titan-1.png`),
-  s('st-mecha', 'めかにゃー', '🤖', '#64748b', 'かたの 大砲で とおくを ねらう。', `${CH}/boss-artillery-1.png`),
-  s('st-darth', 'だーすにゃん', '🦹', '#ef4444', 'やみの 光の 剣を もつ。', `${CH}/boss-overlord-1.png`),
-  s('st-titan', 'ぎんがの ヌシ', '🦖', '#7c3aed', '戦場の まんなかで ねむる 大きな いきもの。', `${CH}/titan-1.png`),
-  s('st-demonyan', 'でもにゃろーど', '👑', '#f4814e', '王冠と 大きな 剣の 近接系の 王さま。', `${CH}/melee-3.png`),
-  s('st-kaiser', 'めかかいざー', '⚙️', '#64748b', 'たてものを 一撃で こわす きかいの 王。', `${CH}/boss-artillery-3.png`),
-  s('st-darkmage', 'にゃーくめいじ', '📖', '#a78bfa', 'まほうの 本を あやつる 大まほうつかい。', `${CH}/magic-3.png`),
+  s('st-hydra', 'トリオにゃん', '🐉', '#a855f7', '3つの 頭と しょくしゅの 宇宙ネコ。', charSpriteByName('boss-titan-1')),
+  s('st-mecha', 'ラジカセにゃー', '🤖', '#64748b', 'かたの スピーカー砲で とおくを ねらう。', charSpriteByName('boss-artillery-1')),
+  s('st-darth', 'ダークにゃん', '🦹', '#ef4444', '赤い ネオンの バットを もつ やみの ボス。', charSpriteByName('boss-overlord-1')),
+  s('st-titan', 'ぎんがの ヌシ', '🦖', '#7c3aed', '戦場の まんなかで ねむる 大きな いきもの。', charSpriteByName('titan-1')),
+  s('st-demonyan', 'パークキングにゃん', '👑', '#f4814e', '王冠を かぶった スケートパークの 王さま。', charSpriteByName('melee-3')),
+  s('st-kaiser', 'サウンドカイザー', '⚙️', '#64748b', 'たてものを 一撃で こわす きかいの 王。', charSpriteByName('boss-artillery-3')),
+  s('st-darkmage', 'DJキングにゃん', '🎧', '#a78bfa', 'うかぶ ターンテーブルを あやつる 大DJ。', charSpriteByName('magic-3')),
   // ── でんせつ（2）──
-  l('st-emperor', 'にゃーすべいだー', '🌑', '#facc15', '銀河の 皇帝。マントの かげが 戦場に のびる。', `${CH}/boss-overlord-3.png`),
-  l('st-cosmic', 'こずみっくはいどら', '🌟', '#facc15', '宇宙に ひろがる でんせつの かいじゅう。', `${CH}/boss-titan-3.png`),
+  l('st-emperor', 'ギャラクシーボス', '🌑', '#facc15', '銀河の 皇帝。星の コートの かげが 戦場に のびる。', charSpriteByName('boss-overlord-3')),
+  l('st-cosmic', 'コズミックトリオ', '🌟', '#facc15', '宇宙に ひろがる でんせつの 宇宙ネコ。', charSpriteByName('boss-titan-3')),
 ];
 
 export const STICKER_BY_ID: Record<string, StickerDef> = Object.fromEntries(STICKERS.map((x) => [x.id, x]));

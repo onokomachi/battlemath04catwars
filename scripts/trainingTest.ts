@@ -310,7 +310,7 @@ console.log('[7] 道の分け・画面のきまり（ソース）');
 console.log('[8] つなぎ');
 {
   const g = GUIDES.training;
-  check(!!g && g.steps.length >= 3 && g.steps.length <= 6, `案内役サクにゃん：くんれんじょうの 説明 ${g?.steps.length}こま`);
+  check(!!g && g.steps.length >= 3 && g.steps.length <= 6, `案内役スケにゃん：くんれんじょうの 説明 ${g?.steps.length}こま`);
   check(/スタミナ/.test(g.steps.map((s) => s.text).join('')) && !/\d+\s*まで|\d+問/.test(g.steps.map((s) => s.text).join('')), '説明は スタミナの しくみ（数は サーバが決めるので 数字は 書かない）');
   check(catwarsTrialKeyOf('training') === 'sortie', '体験版：くんれんじょうは 出撃と 同じ あつかい（先生が 閉じられる）');
   const msg = shortageMessage({ townName: '分数', town: 1, common: 0, cost: 5 });
