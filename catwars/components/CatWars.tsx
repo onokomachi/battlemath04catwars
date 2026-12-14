@@ -722,7 +722,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           )}
           {trialOpen('sortie') && (
             <TerritoryCard flags={territoryFlags} locked={homeLock}
-              onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('territory'); }} />
+              onOpen={() => { sfx.select(); setHomeNotice(null); setView('territory'); }} />
           )}
           {trialOpen('sortie') && (
             <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />

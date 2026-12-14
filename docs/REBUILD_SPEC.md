@@ -576,3 +576,40 @@ SANMON で「スタミナが たまらない」「アプリの 行き来が め�
 - 読み方：**第8章まで 行くのに ふつうの 子で 1〜2か月**（1単元しか 開いていなければ 約2週間）。熟達が 章の 進みの 足かせに なる（戦闘の 強さより）。ゆっくり・ばらばらに 解く子は 第8章が 遠い。第8章を 60％に 下げる案は 先生に 相談（`MASTERY_RATIO_MAX`）。
 - `test:progress`（`progressionSim.ts`）は この 条件を まだ 入れていない。章の 星の たまり方が おそくなる ぶん、収集の 帯（28日で シール4〜6割）が 動く かもしれないので、数を 決めたら 流しなおす。
 - 試験：`npm run test:chapters`（`npm run check` に 入れた）。
+
+## 10. 月の ちず（区画）と くんれんじょう（道場）（2026-12-14 先生と決めた。段階1）
+
+月を 15の **区画**に 分ける（区画の key＝単元の key＝kit の `SANMON_UNITS`・`learn/gradePack.ts` の `PACK_UNITS`）。区画を ひらく→区画の 戦い 3回 勝つ→区画の **主** → はじめて 勝つと **制圧の旗**。入口は ホームの「月の ちず」。
+
+### ひらく条件（ここで 数を 決めない）
+- **kit の `sanmonUnits(status)` を そのまま 使う**（`territory/core.ts` の 1か所）＝SANMON の 町の 解放・ムシカードバトルの ジムと 同じ **4つ**：れんしゅう（項目の 7わりを 熟達）・ほんばんテスト（8わり いじょうの 日が ちがう 日に 3日）・実力の 階段（はんぶんの 段）・ねばり（ひとりで 3日いじょう）。数は kit の `SANMON_RULES`。
+- `alwaysOpen`（大きい数・折れ線グラフ・角）は はじめから ひらく。SANMON で ひらいた 町（`status.opened`）も ひらいている。
+- **先生が SOL で 閉じた 単元の 区画は 🔒**（`portal/scope.ts` と 同じ 読み方。**読めないときは 閉じる**）。**いちど ひらいた 区画は 閉じなおさない**（セーブの `territory.open`。ただし 先生が 閉じたら 閉じる）。
+- 閉じている区画には「くんれんじょうで ひらく」→ 道場の その単元へ。画面を ひらいたとき 1回と visibilitychange だけ 読む（`refreshStatusSoft`＝スタミナの 読みなおし。固定の `setInterval` なし。間かくは `netPolicy.ts`）。
+- おためし・体験（学級コードなし）：同じ 4つを **端末の 記録**から 数える（`training/ledgerCore.ts`・`portal/townLedger.ts`＝`cw_train_ledger_v1`・実力の階段は kit の `loadTrials`）。通信 0件。**デモは ぜんぶ ひらいている**。
+
+### 区画の 戦い・主（`territory/`）
+- 戦場＝区画ごとに 決めた 章（第2〜8章）の マップ・問題は **その区画の 単元だけ**（`quizUnits=[key]`）・出撃は **出撃の 関門を 通す**（`CatWars.tsx` の `beginBattle`）。強さは 遠征と 同じく 手持ち（上位5系統の 平均レベル）に 合わせ、上限・下限・「おくれ」の ゆるめも 遠征と 同じ（`expedition/expedition.ts` の `behindRatioOf`）。**sim は さわらない**＝入力（難易度・敵）だけ 作る（`territory/setup.ts`）。
+- **区画の 戦い 3回 勝つ → 主に ちょうせん**（まちがえずに 1問いじょう といた 勝ちだけ 数える）。主＝増援 8体めに ボスが わりこむ・シールド 2まい（ふくしゅうカードで わる）。
+- ごほうび（小さく。1回かぎり 合計 15区画で 約 7,200💠＋XP）：区画の 勝ち 60💠（その区画の はじめの 3回だけ）・主に はじめて 勝つと 制圧の旗＋300💠＋XP 40。二重に 入れない（`settledBattleId`）。
+- 主の 絵は 先生が あとで：`public/assets/sprites/pop/rivals/<区画の key>.webp`。無ければ 章のボスの 絵を 色ちがいで 出す（`territory/BossArt.tsx`）。
+- セーブ：`territory`（`catwars-territory-v1`。open・wins・flags）。サーバの セーブにも 入る（全部 そろって 545バイト。bundle は 約 3.8KB／めやす 7KB）。
+
+### 数と 測定（`territory/setup.ts`。`npm run test:territory:balance`・RUNS=4・Lv 1/6/12/24/40/60）
+| 数 | 値 |
+|---|---|
+| `REGION_POWER`（区画の 兵の HP・こうげき） | 1.36 |
+| `REGION_SPAWN`（出る はやさ） | 1.25 |
+| `REGION_DEFENSE`（砲台） | 1.0 |
+| `BOSS_POWER`／`BOSS_SPAWN`／`BOSS_DEFENSE` | 1.4／1.25／1.0 |
+| `BOSS_AT`／`BOSS_SHIELD` | 8体め／2まい |
+| `CHAPTER_EASE`（第7・8章の 兵を ゆるめる） | 0.95／0.9 |
+- 結果：区画の 戦い「ふつう」**88%**（目標 75〜90）・主 **63%**（55〜75）・「とかない」**0%**・半分も（主は 3割も）勝てない 区画は 無い・勝つまでに 解いた問題 平均 11〜16問（18問いか）。
+- 読み方：手持ちが 章の めやすに 近い Lv6〜24 が いちばん 手ごたえが あり（主 28〜60%）、Lv40 いじょうは ほぼ 勝てる。週の敵（`regions.ts` の `extra`）は 区画ごとに ひとつ。強い 敵（brute・runner）は 第5・6章で 主が ほぼ 勝てなく なるので 避けた。
+- 数を 変えたら `npm run test:territory:balance`（約5分）と `npm run test:progress`。
+
+### くんれんじょう（道場）：単元ごとに 3つの タブ
+- **れんしゅう／ほんばんテスト／じつりょくの かいだん**（`components/training/TrainingScreen.tsx`）。ほんばんテスト・階段は 単元アプリの 画面の 写しを そのまま 使う（`learn/appModules.ts`・`apps/<app>/components/modules/TrialModule.tsx`・`lib/trialConfig.ts`。`apps/_shims/trialPortal.ts` で 記録の 送り先を 差しかえ）。入口で `forceSolo()`。
+- **名乗っている子**：記録は 今までどおり **単元アプリの app_id**（`portal/training.ts`）。戦闘の 道（`catwars`・`answerSync.ts`）とは まぜない。
+- **おためし・体験**：端末だけ（通信 0件）。4つの 数は 端末の 記録から（上）。**デモは 使えない**。
+- 試験：`npm run test:training`・`npm run test:territory`・通しの 確かめ `scripts/e2e/territory.mjs`（iPad 横・スマホ縦・写真は `docs/shots/territory-*.png`・12px 未満／44px 未満 0）。

@@ -166,6 +166,14 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 通信が つながらない（学校のネットなど）：ロビーに「つうしんが つながらないよ」と出す。れんしゅう試合へ 案内。
 - 開発のときだけ：`window.__cwVersusMock({ student })`（サーバの関数は `window.__vsRpc`・合図は `window.__vsSend`／`__vsDeliver`。Playwright の `exposeFunction` で 2つの ページを つなぐ。本番のサーバ・Realtime には つながない）。`window.__cwVersusMatch`＝いまの 状態機械。
 
+## 月の ちず（区画）と くんれんじょうの 3つの タブ（2026-12-14。段階1）
+くわしくは `docs/REBUILD_SPEC.md` §10。
+- **区画の 開け閉め**は kit の `sanmonUnits(status)`（SANMON の 町と 同じ 4つ）を `territory/core.ts` で 読むだけ。読む もとは 名乗っている子＝`usePortalStore.status`（`sanmon_status`・画面を ひらいたとき `refreshStatusSoft` で 1回）／おためし・体験＝端末の 台帳（`cw_train_ledger_v1`・`portal/townLedger.ts`）／デモ＝ぜんぶ ひらく。先生が 閉じた 単元は `portal/scope.ts` と 同じ 読み方（読めないときは 閉じる）。
+- **記録の道は 3つ**：①戦闘の 問題＝app_id `catwars`（`answerSync.ts`）②くんれんじょうの れんしゅう・ほんばんテスト・実力の階段＝**単元アプリの app_id**（`portal/training.ts`・kit の `createSyncedStorage`）③区画の 戦い＝①と 同じ（戦闘）。①と ②を まぜない。
+- **おためし・体験**の 道場（3つの タブ）は 端末だけ（通信 0件。体験版の `trial_hit` の 回数だけは 今までどおり）。**ほんばんテスト・階段の 入口で `forceSolo()`**。台帳は セーブの 入れかえの 対象（`TOWN_LEDGER_KEY`）で、サーバに 送る セーブには 入れない。
+- **サーバに 送る セーブ**に `territory`（open・wins・flags）が 入る（545バイト・bundle 約 3.8KB）。サーバの 表・関数は **変えない**（セーブは 中身を 見ない 1つの JSON）。
+- 体験版の 項目：「月の ちず」は `sortie` と 同じ（`trialFeatures.ts`）。
+
 ## まだ していないこと
 - （2026-12-14 に 流しずみと 確認）同時対戦（`…catwars-versus*.sql`）・週がわりの遠征（`…catwars-expedition*.sql`）・なかまの 基地（`…catwars-base*.sql`）のサーバの SQL。遠征の表 `catwars_expedition`・基地の表 `catwars_base` は サーバの `_export_tables()` に入っている。
 - （2026-11-16 に済んだ）サーバの SQL（`docs/CW5B_SERVER_PLAN.md` §5）。先生が SANMON タブで CAT-WARS を開ける → 名乗った子が出撃できる・たまっていた記録が送られる。
