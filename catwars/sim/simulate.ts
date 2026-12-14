@@ -106,6 +106,7 @@ function applyHit(
   if (ak && attacker) {
     if (ak.vsFlyerMult && target.kind === 'flyer') a *= ak.vsFlyerMult;
     if (ak.vsGuardMult && target.kind === 'guard') a *= ak.vsGuardMult;
+    if (ak.vsBossMult && target.kind === 'boss') a *= ak.vsBossMult;
     if (ak.vsPreferMult && ak.preferKind && target.kind === ak.preferKind) a *= ak.vsPreferMult;
     if (target.type === 'BUILDING') {
       if (ak.vsSupportMult && SUPPORT_BUILDINGS.includes(target.subType)) a *= ak.vsSupportMult;

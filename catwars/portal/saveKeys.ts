@@ -22,6 +22,8 @@ export const SAVE_KEYS = {
   friend: 'catwars-friend-v1',
   /** 月の ちず（15区画）の 自分の記録（いちど ひらいた 区画・勝ち・制圧の 旗。2026-12-14。store/useTerritoryStore.ts）。サーバのセーブに入る */
   territory: 'catwars-territory-v1',
+  /** ネコの 個体（救出で 手に入る・クセつき。2026-12-14 段階2。store/useIndividualStore.ts）。サーバのセーブに入る */
+  individuals: 'catwars-individuals-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**

@@ -17,6 +17,9 @@ import { loadPack, packLoaded } from '../../learn/gradePack';
 import { BuildingType } from '../../types';
 import { useFirstVisitGuide } from '../../guide/useGuide';
 import { Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar } from '../ui';
+import { useIndividualStore } from '../../store/useIndividualStore';
+import { IndividualPicker, lvTone } from '../individuals/IndividualParts';
+import { QUIRK_BY_ID } from '../../individuals/quirks';
 
 interface Props {
   chapter: CampaignChapter;
@@ -52,6 +55,10 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
   const owned = useBaseStore(s => s.owned);
   const permanentUnlocks = useProgressStore(s => s.permanentUnlocks);
   const perfect = useStudyStore(s => s.perfect);
+  // 個体（段階2）：枠ごとに その系統の 個体を 1匹 えらべる（えらばなくてもよい）
+  const indList = useIndividualStore(s => s.list);
+  const indPicks = useIndividualStore(s => s.picks);
+  const [pickFor, setPickFor] = useState<string | null>(null);
   // かけら（＝スキル）は「出せる問題」で数える。ここで読みこんでおくと、戦闘の始まりで sim に渡すスキルとも そろう
   const [, setReady] = useState(packLoaded());
   useEffect(() => { let alive = true; loadPack().then(() => { if (alive) setReady(true); }).catch(() => {}); return () => { alive = false; }; }, []);
@@ -104,8 +111,11 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                 {Array.from({ length: FORMATION_SIZE }, (_, i) => {
                   const id = formation[i];
                   const fam = id ? CHARACTER_BY_ID[id] : null;
+                  const mine = id ? indList.filter(x => x.fam === id) : [];
+                  const chosen = id ? indList.find(x => x.n === indPicks[id]) : undefined;
                   return (
-                    <button key={i} type="button" onClick={() => id && toggle(id)} aria-label={fam ? `${fam.displayName}を はずす` : 'あいている枠'}
+                    <div key={i} className="flex flex-col gap-1.5">
+                    <button type="button" onClick={() => id && toggle(id)} aria-label={fam ? `${fam.displayName}を はずす` : 'あいている枠'}
                       className="cw-press rounded-cw-md flex flex-col items-center justify-center py-2 min-h-[104px]"
                       style={{
                         background: fam ? `${fam.accent}22` : 'rgba(148,170,255,0.06)',
@@ -125,10 +135,20 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                         </>
                       ) : <span className="text-cw-28 font-bold" style={{ color: 'var(--cw-fg-3)' }}>＋</span>}
                     </button>
+                    {fam && mine.length > 0 && (
+                      <button type="button" data-testid={`slot-indiv-${fam.id}`} aria-label={`${fam.displayName}の 個体を えらぶ`}
+                        onClick={() => { sfx.tap(); setPickFor(pickFor === fam.id ? null : fam.id); }}
+                        className={`cw-seg cw-press cw-tone-${chosen ? lvTone(chosen.lv) : 'neutral'} min-h-[44px] flex items-center justify-center gap-0.5 text-cw-12 font-bold`}>
+                        {chosen ? (chosen.q ? <><Icon name={QUIRK_BY_ID[chosen.q].icon} size={18} />Lv{chosen.lv}</> : '個体') : `＋個体${mine.length}`}
+                      </button>
+                    )}
+                    </div>
                   );
                 })}
               </div>
             </Panel>
+
+            {pickFor && formation.includes(pickFor) && <IndividualPicker fam={pickFor} onClose={() => setPickFor(null)} />}
 
             {warnings.length > 0 && (
               <div className="cw-panel cw-tone-reward p-3 flex flex-col gap-2" data-testid="formation-warning" style={{ boxShadow: 'var(--cw-lit-reward)' }}>

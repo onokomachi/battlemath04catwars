@@ -7,7 +7,9 @@ import { familyShards, familyLevelCap, weakestUnitForFamily, nextShardHint, shar
 import { loadPack, packLoaded, UNIT_NAME_BY_KEY, unitsForFamily } from '../../learn/gradePack';
 import { skillsForFamily, unlockedSkillIds } from '../../data/skills';
 import { SkillList, NewSkillNotice } from './SkillParts';
-import { Button, Chip, Disclosure, Icon, Panel, ProgressBar, ScreenBackdrop, SectionTitle, TitleBar } from '../ui';
+import { Button, Chip, Disclosure, Icon, Panel, ProgressBar, ScreenBackdrop, Segmented, SectionTitle, TitleBar } from '../ui';
+import { IndividualTab } from '../individuals/IndividualParts';
+import { useIndividualStore } from '../../store/useIndividualStore';
 
 /** 系統の「上限・かけら・つぎにとく単元」 */
 function capInfo(familyId: string, perfect: Record<string, number>) {
@@ -36,6 +38,8 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
   // サーバの かけら（名乗っているとき）が 読めたら かぞえなおす
   useShardSource(s => s.server);
   const [selected, setSelected] = useState<CharacterFamily | null>(null);
+  const [tab, setTab] = useState<'family' | 'individual'>('family');
+  const indCount = useIndividualStore((s) => s.list.length + (s.pending ? 1 : 0));
   // かけらは「その単元の出せる問題」で数える。問題の一覧を読みこんだら、もう一度かぞえる
   const [, setReady] = useState(packLoaded());
   useEffect(() => { let alive = true; loadPack().then(() => { if (alive) setReady(true); }).catch(() => {}); return () => { alive = false; }; }, []);
@@ -46,9 +50,15 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
       <TitleBar title="ネコ部隊" onBack={onBack} help="army" right={<Chip><Icon name="cats" size={18} />{CHARACTERS.length}系統 / {CHARACTERS.length * 3}フォーム</Chip>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-3 py-3 cw-enter">
         <div className="max-w-3xl mx-auto">
+          <Segmented<'family' | 'individual'> value={tab} onChange={setTab} label="ネコ部隊の タブ" className="mb-3" options={[
+            { value: 'family', label: '系統', attrs: { 'data-tab': 'family' } },
+            { value: 'individual', label: `個体 ${indCount}`, attrs: { 'data-tab': 'individual' } },
+          ]} />
+          {tab === 'individual' && <IndividualTab />}
           {/* 新しく開いたスキル（1回だけ） */}
-          {packLoaded() && <NewSkillNotice />}
+          {tab === 'family' && packLoaded() && <NewSkillNotice />}
 
+          {tab === 'family' && <>
           <div className="grid grid-cols-2 gap-3">
             {CHARACTERS.map(fam => {
               const entry = army[fam.id] ?? { level: 1, xp: 0, totalBattles: 0 };
@@ -101,6 +111,7 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
               かけらが 2・4・8こに なると スキル（★）が ひらく。
             </p>
           </Disclosure>
+          </>}
         </div>
       </div>
 
