@@ -7,6 +7,11 @@ export const CREDIT_PER_CORRECT = 12;
 export const ENERGY_PER_CORRECT = 2;
 /** むずかしさ3の問題を まちがえずに解いたとき、出撃の5枠の系統それぞれに入るXP */
 export const STUDY_XP_PER_CORRECT = 12;
+/**
+ * 復習の期限が来た項目（わすれかけ・にがて。portal/due.ts）を まちがえずに といたとき、もう少し ⚡（その日の出撃バフに使う）。
+ * 速さでは 出さない・1つの項目に 1日1回だけ（解くと しるしが 消える）。名乗っている子だけ（おためし・体験・デモは しるしが 無いので 入らない）
+ */
+export const DUE_REVIEW_BONUS_ENERGY = 1;
 /** 戦闘のあと、出撃させた系統それぞれに入るXP（勝ち／負け。負けても育つ） */
 export const BATTLE_XP_WIN = 150;
 export const BATTLE_XP_LOSS = 50;

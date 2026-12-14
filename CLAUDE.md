@@ -76,6 +76,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **同時対戦では 勝ち負けで 💠・XP・コイン・星を 動かさない・勝ち負けの数／順位／あいての番号・名前を サーバにも 端末にも 残さない・出さない**（ごほうびは まちがえずに とけた 問題の `grantStudyReward` だけ。`versus/`・`portal/versusSync.ts`）。2人の計算は 同じ入力（おきかた）から 同じ結果にし（`sim/` は さわらない）、数を変えたら `npm run test:versus` と `test:versus:balance`。
 - **`vercel.json` の `/assets/([^/]+)`（直下＝ビルドが作る版つきの名前）だけ 1年 immutable。`public/assets/` の絵・音（`/assets/<フォルダ>/…`）は 1日＋stale-while-revalidate**（版の入らない名前なので 1年にしない。絵は 同じ名前で上書きせず 新しい名前で足す）。
 - **ホームに要らない画面は `lazyScreen`（`components/lazyScreen.tsx`）で遅れ読みこみ**（戦闘・基地・収集・遠征・なかま・対戦・くんれんじょう）。ホームに出す小さな カードは `components/home/HomeCards.tsx` に置き、画面（重い部品）を 静的に import しない。問題の部品（`apps/registry`）は `loadPack()` の動的 import だけで読む。
+- **わすれかけ（kit の `useDueSkills`）は `CatWars.tsx` の 1か所で 読み `portal/due.ts` に 置く。「読めたか」は `at > 0` で 決める（`ok` だけで 決めない）・出題の 範囲の 中だけ・記録の 道は かえない**（`docs/PORTAL.md`・`npm run test:due`）。
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
 
