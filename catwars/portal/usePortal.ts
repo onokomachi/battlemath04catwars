@@ -209,6 +209,12 @@ export async function refreshStatus(): Promise<boolean> {
   return readStatus(s.studentId);
 }
 
+/**
+ * 月の ちず（区画）を 開いたとき・タブに もどったとき：スタミナ・町（sanmon_status）だけ 間かくを まもって 読みなおす
+ * （8秒いないに 読んでいれば 読まない・失敗中は のばした間。モードは 読まない）。区画の 4つの 条件は この status から 数える。
+ */
+export function refreshStatusSoft(): Promise<void> { return refreshWith(false, false); }
+
 const newEventId = () => `catwars-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const gate = createSortieGate({

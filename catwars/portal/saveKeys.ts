@@ -20,6 +20,8 @@ export const SAVE_KEYS = {
   expedition: 'catwars-expedition-v1',
   /** なかまの 基地を 攻めた 自分の記録（きょうの星・💠を もらった日。CW-6b。store/useFriendStore.ts）。サーバのセーブに入る */
   friend: 'catwars-friend-v1',
+  /** 月の ちず（15区画）の 自分の記録（いちど ひらいた 区画・勝ち・制圧の 旗。2026-12-14。store/useTerritoryStore.ts）。サーバのセーブに入る */
+  territory: 'catwars-territory-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**
@@ -64,3 +66,9 @@ export const SAVE_KEY_LIST: readonly string[] = Object.values(SAVE_KEYS);
 export const TRAINING_KEY_PREFIX = 'cw_train_';
 /** くんれんじょうで 解いたときに 実際に付いた 記録の名前の覚え（portal/training.ts）。前の部分は TRAINING_KEY_PREFIX と同じ */
 export const TRAINING_LEARNED_KEY = `${TRAINING_KEY_PREFIX}learned`;
+/**
+ * おためし・体験（学級コードなし）の「区画の 4つの 条件」の台帳（2026-12-14。portal/townLedger.ts・training/ledgerCore.ts）。
+ * 本番テストの 8わりの 日・練習した 日を 数える。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。鍵が TRAINING_KEY_PREFIX ではじまるので
+ * 学級／おためし の 入れかえの 対象（学級は サーバが 数えるので この台帳は 学級では 使わない）。
+ */
+export const TOWN_LEDGER_KEY = `${TRAINING_KEY_PREFIX}ledger_v1`;
