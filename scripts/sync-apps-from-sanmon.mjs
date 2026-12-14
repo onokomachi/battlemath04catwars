@@ -19,6 +19,12 @@ const to = path.join(root, 'apps');
 const check = process.argv.includes('--check');
 if (!fs.existsSync(from)) { console.error(`! ${from} が無い（SANMON を となりに clone する）`); process.exit(check ? 0 : 1); }
 
+/**
+ * SANMON には 無く、ここだけに ある 写し（くんれんじょうの「じつりょくの かいだん」。2026-12-14）。写すときも 消さない・--check でも 余分と 数えない。
+ * 実力の階段（TrialModule・trialConfig）は 単元アプリの 写し（ムシカードバトルの scripts/sync-app-sources.mjs で 送り先を 差しかえて 写したもの）。
+ */
+const LOCAL_ONLY = (rel) => rel === 'trialLoaders.ts' || rel === '_shims/trialPortal.ts' || /^[^/]+\/(components\/modules\/TrialModule\.tsx|lib\/trialConfig\.ts)$/.test(rel);
+
 const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? walk(path.join(dir, e.name), base) : [path.relative(base, path.join(dir, e.name))]);
 const src = new Set(walk(from)), dst = new Set(walk(to));
@@ -32,7 +38,7 @@ for (const rel of src) {
   fs.writeFileSync(path.join(to, rel), a); copied++;
 }
 for (const rel of dst) {
-  if (src.has(rel)) continue;
+  if (src.has(rel) || LOCAL_ONLY(rel)) continue;
   if (check) { console.log(`余分: apps/${rel}`); drift++; continue; }
   fs.rmSync(path.join(to, rel)); removed++;
 }
