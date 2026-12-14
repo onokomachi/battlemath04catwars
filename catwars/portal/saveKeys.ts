@@ -20,6 +20,8 @@ export const SAVE_KEYS = {
   expedition: 'catwars-expedition-v1',
   /** なかまの 基地を 攻めた 自分の記録（きょうの星・💠を もらった日。CW-6b。store/useFriendStore.ts）。サーバのセーブに入る */
   friend: 'catwars-friend-v1',
+  /** 月の ちず（15区画）の 自分の記録（いちど ひらいた 区画・勝ち・制圧の 旗。2026-12-14。store/useTerritoryStore.ts）。サーバのセーブに入る */
+  territory: 'catwars-territory-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**

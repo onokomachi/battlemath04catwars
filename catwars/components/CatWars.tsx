@@ -33,7 +33,7 @@ import { catwarsTrialKeyOf, CATWARS_TRIAL_LABEL, type CatwarsTrialKey } from '..
 import {
   currentExpedition, expeditionForWeek, expeditionChapter, expeditionDifficulty, expeditionEnemyBase, expeditionEnemyLevel, tuneExpeditionConfig,
 } from '../expedition/expedition';
-import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard } from './home/HomeCards';
+import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard, TerritoryCard } from './home/HomeCards';
 import { TodayThree, ClassGoalPanel } from './home/TodayParts';
 import { useDueSkills } from 'learning-app-kit/react';
 import { PORTAL } from '../portal/config';
@@ -44,6 +44,12 @@ import { friendSetup, type FriendTarget } from '../friend/friendAttack';
 import { noteLayoutEdited, flushShare } from '../portal/friendSync';
 import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
+import { territorySetup, territoryChapter, territoryDifficulty } from '../territory/setup';
+import { REGION_BY_KEY } from '../territory/regions';
+import { BossArt } from '../territory/BossArt';
+import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
+import { useTerritoryStore } from '../store/useTerritoryStore';
+import { flagCount } from '../territory/core';
 import { lazyScreen } from './lazyScreen';
 import {
   Button, Card, Chip, FacilityImg, Icon, Panel, PopVideo, PopVideoOverlay, ProgressBar, ScreenBackdrop, StatPill, TitleBar, useOptionalImage, RULE_ICON, iconOr,
@@ -62,9 +68,11 @@ const ExpeditionScreen = lazyScreen(() => import('./expedition/ExpeditionParts')
 const FriendScreen = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendScreen));
 const VersusScreen = lazyScreen(() => import('./versus/VersusParts').then((m) => m.VersusScreen));
 // 結果画面に足す 小さな 表示（戦闘が おわったあとに 出る。読みこむあいだは 何も 出さない）
+const TerritoryResultNote = lazyScreen(() => import('./territory/TerritoryScreen').then((m) => m.TerritoryResultNote), null);
 const ExpeditionResultNote = lazyScreen(() => import('./expedition/ExpeditionParts').then((m) => m.ExpeditionResultNote), null);
 const FriendResultNote = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendResultNote), null);
 const TrainingScreen = lazyScreen(() => import('./training/TrainingScreen').then((m) => m.TrainingScreen));
+const TerritoryScreen = lazyScreen(() => import('./territory/TerritoryScreen').then((m) => m.TerritoryScreen));
 
 /** 体験版で 先生が閉じた項目の ボタンの下の文（押すと kit の TrialLock） */
 const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
@@ -75,7 +83,7 @@ const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 // 同時対戦（CW-6c）: ホームのカード → 対戦の画面（versus。へや／れんしゅう → 出題範囲 → とく・おく・みる ×3。戦闘の画面・陣地づくりは 通らない。関門は 画面の中で 通す）
 // くんれんじょう（2026-12-10）: ホームのカード（または 陣地づくりで スタミナが たりないとき）→ 単元をえらぶ → 項目をえらぶ → 単元アプリと同じ問題を とく（戦闘の問題とは 別の道。記録は 単元アプリの app_id）。もどると 来た画面（home か prep）
 // なかまの 基地に いく（CW-6b）: ホームのカード → 相手をえらぶ（friend）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（戦場・敵の基地は 相手に あわせて きまる）
-type View = 'home' | 'army' | 'collection' | 'training' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
+type View = 'home' | 'army' | 'collection' | 'training' | 'territory' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
 
 interface Props {
   /** 上の階のメニューがあるときだけ（いまは CAT-WARS だけで動くので無い） */
@@ -120,6 +128,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   // 収集：ホームに もどるたびに バッジ・ネコの図鑑を 決めなおす（傭兵召集・兵舎で ネコが ふえたときも）
   useEffect(() => { if (view === 'home') { try { refreshCollection(); } catch { /* noop */ } } }, [view]);
   const coins = useCollectionStore((s) => s.coins);
+  const territoryFlags = useTerritoryStore((s) => flagCount(s));
 
   // 学級ポータル（名乗り・スタミナ・モードの開け閉め・サーバのかけら）。CW-5a
   usePortalLifecycle();
@@ -141,7 +150,14 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
    */
   const [battleTicket, setBattleTicket] = useState<{
     id: string; chapterId: string; tier: ChapterTier; expeditionWeek?: number; friend?: { t: FriendTarget; day: string };
+    territory?: { key: string; boss: boolean };
   } | null>(null);
+  /** いまの出撃が 月の ちずの 区画の 戦い・主か（区画の key と 主かどうか。ふだんの章・遠征・なかまの 基地なら null） */
+  const [territoryPick, setTerritoryPick] = useState<{ key: string; boss: boolean } | null>(null);
+  /** 区画の 戦いの 結果画面に出す（その戦いで まちがえずに といた数） */
+  const [territoryPerfect, setTerritoryPerfect] = useState(0);
+  /** くんれんじょうを 開くとき はじめに 開く 単元・タブ（月の ちずの「くんれんじょうで ひらく」から） */
+  const [trainingUnit, setTrainingUnit] = useState<string | null>(null);
   /** いまの出撃が なかまの 基地を 攻めるものか（えらんだ 相手と その日の日づけ。ふだんの章・遠征なら null） */
   const [friendPick, setFriendPick] = useState<{ t: FriendTarget; day: string } | null>(null);
   /** いまの出撃が 週がわりの遠征か（その週の番号。ふだんの章なら null） */
@@ -157,7 +173,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   /** 出撃を ことわられた わけが スタミナの たりなさか（陣地づくりに「くんれんじょうへ」を 出す） */
   const [sortieShort, setSortieShort] = useState(false);
   /** くんれんじょうから もどる先（ホーム／陣地づくり） */
-  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep' | 'stage'>('home');
+  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep' | 'stage' | 'territory'>('home');
 
   // 遊んでいる とちゅう（出撃の準備・戦闘）で モードが閉じたら（平日モードの時間になった・先生が閉じた・番号ごとの停止）、
   // すぐ ホームに もどす（CW-5b。SANMON の App.tsx と同じ）。モードは usePortal が 2分ごと・タブに もどったときに 読みなおす。
@@ -165,10 +181,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const playLock = playingLock(portalModes);
   useEffect(() => {
     if (!playLock) return;
-    if (!['training', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
+    if (!['training', 'territory', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
     if (view === 'battle') afterBattle();
     setBattleTicket(null);
     setFriendPick(null);
+    setTerritoryPick(null);
     setSortieMsg(null);
     setHomeNotice(playLock);
     setView('home');
@@ -183,6 +200,15 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     try {
       const r = await startSortie(formation);
       if (r.ok === false) { setSortieMsg(r.message); setSortieShort(r.kind === 'stamina'); return; }
+      if (territoryPick) {
+        // 区画の 戦い：出す 問題は その区画の 単元だけ。単元が いま 閉じていたら（先生が 閉じた・体験に 出していない）出撃させない
+        if (r.units && !r.units.includes(territoryPick.key)) { setSortieMsg('この 区画の たんげんは いま あそべないよ'); return; }
+        setQuizSubtopics([territoryPick.key]);
+        setTerritoryPerfect(0);
+        setBattleTicket({ id: newBattleId(), chapterId, tier: 'normal', territory: territoryPick });
+        setView('battle');
+        return;
+      }
       // 出題の範囲：先生が SOL で閉じた単元・体験版に出していない単元は 出さない（関門が 読んだ範囲）
       setQuizSubtopics((cur) => narrowToScope(cur, r.units));
       if (friendPick) {
@@ -209,6 +235,16 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
    */
   const handleSettle = (win: boolean, loot: { gold: number }, stars?: 1 | 2 | 3, quiz?: { answered: number; perfect: number }) => {
     if (!battleTicket) return;
+    if (battleTicket.territory) {
+      // 月の ちず：区画の 勝ち（まちがえずに 1問いじょう）・主の 旗。章の記録・遠征の星には 数えない。サーバには 送らない（セーブに 入るだけ）
+      if (!quiz) return;
+      setTerritoryPerfect(quiz.perfect);
+      const done = settleTerritory({
+        battleId: battleTicket.id, key: battleTicket.territory.key, boss: battleTicket.territory.boss, win, perfect: quiz.perfect, formation,
+      });
+      if (done) afterBattle();
+      return;
+    }
     if (battleTicket.friend) {
       // なかまの 基地：きょうの その枠の 自分の星（前より良いときだけ）・その日 1回目の 勝ちの 💠。サーバには 何も 送らない
       if (!quiz) return;
@@ -238,10 +274,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   /** 結果画面のボタン・退却：画面を閉じる（まだ結果を入れていない＝退却 のときだけ ここで 負けとして入れる。💠 は無し） */
   const handleEndBattle = (win: boolean, loot: { gold: number }, stars?: 1 | 2 | 3) => {
     handleSettle(win, loot, stars);
+    const fromTerritory = !!battleTicket?.territory;
     setBattleTicket(null);
     setExpeditionWeek(null);
     setFriendPick(null);
-    setView('home');
+    setTerritoryPick(null);
+    setView(fromTerritory ? 'territory' : 'home');
     // 解いた問題の記録を まとめて送る・セーブを しまう（名乗っているときだけ。中身が変わっていなければ 送らない）
     afterBattle();
   };
@@ -254,14 +292,35 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     // 閉じた項目の画面には 入れない（ボタンから来ても・とちゅうで設定が読めても）
     return (
       <div className="fixed inset-0 z-[130]" style={font} data-testid="trial-lock">
-        <TrialLock label={CATWARS_TRIAL_LABEL[viewKey]} onBack={() => { setBattleTicket(null); setView('home'); }} />
+        <TrialLock label={CATWARS_TRIAL_LABEL[viewKey]} onBack={() => { setBattleTicket(null); setTerritoryPick(null); setView('home'); }} />
       </div>
     );
   }
 
   // ── サブ画面 ───────────────────────────────
   if (view === 'army') return <ArmyRosterScreen onBack={() => setView('home')} />;
-  if (view === 'training') return <TrainingScreen onBack={() => setView(trainingFrom)} />;
+  if (view === 'training') return <TrainingScreen onBack={() => { setTrainingUnit(null); setView(trainingFrom); }} initialUnit={trainingUnit ?? undefined} />;
+  if (view === 'territory') {
+    return (
+      <TerritoryScreen locked={homeLock}
+        onBack={() => { setTerritoryPick(null); setView('home'); }}
+        onDojo={(key) => {
+          if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          if (!training.available() || !trialOpen('sortie')) return;
+          sfx.select(); void beginScope();
+          setHomeNotice(null); setTrainingFrom('territory'); setTrainingUnit(key); setView('training');
+        }}
+        onFight={(key, boss) => {
+          if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          sfx.select(); void beginScope();
+          setSortieMsg(null); setSortieShort(false); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null);
+          setTerritoryPick({ key, boss });
+          setActiveChapterId(territoryChapter(REGION_BY_KEY[key], boss).id);
+          setActiveTier('normal');
+          setView('formation');
+        }} />
+    );
+  }
   if (view === 'collection') return <CollectionScreen onBack={() => setView('home')} />;
 
   if (view === 'range') {
@@ -293,7 +352,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         loadout={loadout}
         onBack={() => setView('home')}
         avgLevel={topAvgLevel}
-        onTraining={training.available() && trialOpen('sortie') ? () => { setTrainingFrom('stage'); setView('training'); } : undefined}
+        onTraining={training.available() && trialOpen('sortie') ? () => { setTrainingFrom('stage'); setTrainingUnit(null); setView('training'); } : undefined}
         onStart={(chapterId, tier) => {
           setActiveChapterId(chapterId);
           setActiveTier(tier);
@@ -311,7 +370,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onStart={() => {
           if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
           void beginScope();
-          setSortieMsg(null); resetBattleSession(); setFriendPick(null); setExpeditionWeek(expedition.week); setView('range');
+          setSortieMsg(null); resetBattleSession(); setFriendPick(null); setTerritoryPick(null); setExpeditionWeek(expedition.week); setView('range');
         }} />
     );
   }
@@ -323,7 +382,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onPick={(t, day) => {
           if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
           void beginScope();
-          setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick({ t, day }); setView('range');
+          setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setTerritoryPick(null); setFriendPick({ t, day }); setView('range');
         }} />
     );
   }
@@ -334,6 +393,13 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   }
 
   if (view === 'formation') {
+    if (territoryPick) {
+      return (
+        <FormationScreen chapter={territoryChapter(REGION_BY_KEY[territoryPick.key], territoryPick.boss)} tier="normal"
+          difficulty={territoryDifficulty(REGION_BY_KEY[territoryPick.key], territoryPick.boss, topAvgLevel)}
+          onBack={() => setView('territory')} onProceed={() => setView('prep')} />
+      );
+    }
     if (friendPick) {
       const su = friendSetup(friendPick.t, topAvgLevel);
       return (
@@ -357,7 +423,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
 
   if (view === 'prep') {
     const fsu = friendPick ? friendSetup(friendPick.t, topAvgLevel) : null;
-    const chapter = fsu ? fsu.chapter : expeditionWeek != null ? expeditionChapter(expeditionForWeek(expeditionWeek)) : CHAPTER_BY_ID[activeChapterId] ?? CAMPAIGN[0];
+    const chapter = territoryPick ? territoryChapter(REGION_BY_KEY[territoryPick.key], territoryPick.boss) : fsu ? fsu.chapter : expeditionWeek != null ? expeditionChapter(expeditionForWeek(expeditionWeek)) : CHAPTER_BY_ID[activeChapterId] ?? CAMPAIGN[0];
     return (
       <BaseBuilder
         chapter={chapter}
@@ -367,8 +433,50 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onProceed={() => { void flushShare(); void beginBattle(chapter.id); }}
         proceedBusy={sortieBusy}
         proceedSlot={<SortieStamina formation={formation} message={sortieMsg} short={sortieShort}
-          onTraining={training.available() && trialOpen('sortie') ? () => { sfx.select(); setSortieMsg(null); setSortieShort(false); void flushShare(); setTrainingFrom('prep'); setView('training'); } : undefined} />}
+          onTraining={training.available() && trialOpen('sortie') ? () => { sfx.select(); setSortieMsg(null); setSortieShort(false); void flushShare(); setTrainingFrom('prep'); setTrainingUnit(null); setView('training'); } : undefined} />}
       />
+    );
+  }
+
+  if (view === 'battle' && battleTicket && battleTicket.territory) {
+    // 月の ちず：戦場・敵は 区画で きまる。敵の強さは 手持ちに 合わせる（遠征と同じしくみ・基準 Lv1）。出る 問題は その区画の 単元だけ。サポートモードは無し
+    const t = battleTicket.territory;
+    const su = territorySetup(t.key, t.boss, topAvgLevel);
+    if (!su) return null;
+    const { active } = splitActiveLayout(base.getLayout(su.chapter.id), limit);
+    const facilityMults: Partial<Record<BuildingType, number>> = {};
+    for (const ty of LEVELED_COMBAT) facilityMults[ty] = facilityMult(ty, base.levelOf(ty));
+    return (
+      <>
+      <BattleScene
+        attackerState={gameState}
+        defenderBuildings={su.map.enemyBase}
+        playerDeployments={active}
+        battleMap={su.map}
+        loadout={computeBattleLoadout(owned, active, permanentUnlocks)}
+        formation={formation}
+        facilityMults={facilityMults}
+        creditBonus={0}
+        chapter={su.chapter}
+        difficulty={su.difficulty}
+        assistLevel={0}
+        tier="normal"
+        quizSubtopics={quizSubtopics}
+        expedition={{
+          enemyLevel: su.enemyLevel, ruleIcon: t.boss ? 'crown' : 'enemy', ruleName: su.region.name,
+          label: t.boss ? `区画の 主：${su.region.boss}` : su.region.name, kicker: t.boss ? 'REGION BOSS' : 'MOON TERRITORY',
+          winLabel: t.boss ? `${su.region.boss}を たおした！` : `${su.region.name}の 守りを ぬけた！`,
+          loseNote: 'まけても ネコたちの けいけんちは 手に入るよ。区画の 戦いは なんかいでも ちょうせん できる。',
+          enemyArt: t.boss ? (size) => <BossArt regionKey={t.key} size={size} /> : undefined,
+          hideBoss: !t.boss,
+          loot: (win, q) => territoryLootFor(t.key, t.boss, win, q.perfect),
+          resultExtra: <TerritoryResultNote regionKey={t.key} boss={t.boss} perfect={territoryPerfect} />,
+        }}
+        onSettle={handleSettle}
+        onEndBattle={handleEndBattle}
+      />
+      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      </>
     );
   }
 
@@ -502,7 +610,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
     if (!trialOpen('sortie')) return;
     void beginScope();
-    setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setView('range');
+    setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setTerritoryPick(null); setView('range');
   };
   /** くんれんじょう（ホームの カード・きょうの 3つ から） */
   const goTraining = () => {
@@ -511,7 +619,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
     if (!trialOpen('sortie')) return;
     void beginScope();
-    setHomeNotice(null); setTrainingFrom('home'); setView('training');
+    setHomeNotice(null); setTrainingFrom('home'); setTrainingUnit(null); setView('training');
   };
   /** きょうの 3つ：押した先へ（どれも ホームの カードと おなじ道。関門・鍵は そのまま） */
   const goToday = (go: Today3Go) => {
@@ -611,6 +719,10 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           {trialOpen('sortie') && (
             <ExpeditionCard expedition={expedition} locked={homeLock}
               onOpen={() => { sfx.select(); setHomeNotice(null); setView('expedition'); }} />
+          )}
+          {trialOpen('sortie') && (
+            <TerritoryCard flags={territoryFlags} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('territory'); }} />
           )}
           {trialOpen('sortie') && (
             <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />
