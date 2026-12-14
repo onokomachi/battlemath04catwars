@@ -64,3 +64,9 @@ export const SAVE_KEY_LIST: readonly string[] = Object.values(SAVE_KEYS);
 export const TRAINING_KEY_PREFIX = 'cw_train_';
 /** くんれんじょうで 解いたときに 実際に付いた 記録の名前の覚え（portal/training.ts）。前の部分は TRAINING_KEY_PREFIX と同じ */
 export const TRAINING_LEARNED_KEY = `${TRAINING_KEY_PREFIX}learned`;
+/**
+ * おためし・体験（学級コードなし）の「区画の 4つの 条件」の台帳（2026-12-14。portal/townLedger.ts・training/ledgerCore.ts）。
+ * 本番テストの 8わりの 日・練習した 日を 数える。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。鍵が TRAINING_KEY_PREFIX ではじまるので
+ * 学級／おためし の 入れかえの 対象（学級は サーバが 数えるので この台帳は 学級では 使わない）。
+ */
+export const TOWN_LEDGER_KEY = `${TRAINING_KEY_PREFIX}ledger_v1`;
