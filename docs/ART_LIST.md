@@ -1,6 +1,6 @@
 # 絵の一覧（CW-4c 収集）
 
-絵の表（2026-11-16）。シール・バッジ・はた は 手で書いた SVG ができた（`public/assets/` の下。「SVG」と書いたもの）。敵とボスは 持ち主が Gemini で作った PNG（2026-11-17）。
+絵の表（2026-11-16）。シール・バッジ・はた は 手で書いた SVG ができた（`public/assets/` の下。「SVG」と書いたもの）。ネコ・敵・ボス・案内役は 先生の ポップ調の 新しい絵（2026-12-14。下の「ネコ軍団 33体」「敵」「案内役」）。
 絵は、シールは `catwars/collection/stickers.ts` の `image`、バッジは `badges.ts` の `image`、かざりは `catwars/collection/titles.ts` の `image` に入れる（id は変えない。保存は id で持っている）。
 **絵のきまり（線・色・大きさ・ダイカット・メダルの台）は `docs/ART_STYLE.md`**。SVG・`viewBox 0 0 128 128`・背景透過。**同じ名前で上書きしない**（新しい名前で足す）。
 バッジの「段」の色は 絵柄とは別の メダルの台（`badges/frame-bronze|silver|gold|solo.svg`）で変える。
@@ -43,15 +43,15 @@
 | st-compass | コンパス | ふつう | SVG（`stickers/st-compass.svg`） | まいごに ならない ための どうぐ。（わくの色 #2dd4bf） |
 | st-sun | たいよう | ふつう | SVG（`stickers/st-sun.svg`） | ぽかぽか。ひなたぼっこの ばしょ。（わくの色 #fb923c） |
 | st-snow | ゆきの けっしょう | ふつう | SVG（`stickers/st-snow.svg`） | よく 見ると きれいな かたち。（わくの色 #bae6fd） |
-| st-cat-melee | けんしにゃん | レア | `chars/melee-1.png` | 近接系の はじまりの すがた。（わくの色 #f4814e） |
-| st-cat-ranged | にゃーちゃー | レア | `chars/ranged-1.png` | 遠距離系の はじまりの すがた。（わくの色 #facc15） |
-| st-cat-tank | にゃいあんと | レア | `chars/tank-1.png` | タンク系の はじまりの すがた。（わくの色 #94a3b8） |
-| st-cat-magic | みにゃじょ | レア | `chars/magic-1.png` | 魔法系の はじまりの すがた。（わくの色 #a78bfa） |
-| st-cat-speed | にゃぶりん | レア | `chars/speed-1.png` | 高速系の はじまりの すがた。（わくの色 #4ade80） |
-| st-cat-flying | こにゃうもり | レア | `chars/flying-1.png` | 飛行系の はじまりの すがた。（わくの色 #38bdf8） |
-| st-cat-healer | なーすにゃん | レア | `chars/healer-1.png` | 回復系の はじまりの すがた。（わくの色 #f9a8d4） |
-| st-cat-bomber | ぼむにゃー | レア | `chars/bomber-1.png` | 爆発系の はじまりの すがた。（わくの色 #fb923c） |
-| st-alien | なぞの うちゅうせいぶつ | レア | `chars/alien-1.png` | ときどき 戦場に まよいこむ。（わくの色 #c084fc） |
+| st-cat-melee | スケにゃん | レア | `pop/chars/melee-1.webp` | 近接系の はじまりの すがた。（わくの色 #f4814e） |
+| st-cat-ranged | ショットにゃん | レア | `pop/chars/ranged-1.webp` | 遠距離系の はじまりの すがた。（わくの色 #facc15） |
+| st-cat-tank | ガードにゃん | レア | `pop/chars/tank-1.webp` | タンク系の はじまりの すがた。（わくの色 #94a3b8） |
+| st-cat-magic | DJにゃん | レア | `pop/chars/magic-1.webp` | 魔法系の はじまりの すがた。（わくの色 #a78bfa） |
+| st-cat-speed | ローラーにゃん | レア | `pop/chars/speed-1.webp` | 高速系の はじまりの すがた。（わくの色 #4ade80） |
+| st-cat-flying | ジェットにゃん | レア | `pop/chars/flying-1.webp` | 飛行系の はじまりの すがた。（わくの色 #38bdf8） |
+| st-cat-healer | ケアにゃん | レア | `pop/chars/healer-1.webp` | 回復系の はじまりの すがた。（わくの色 #f9a8d4） |
+| st-cat-bomber | クラッカーにゃん | レア | `pop/chars/bomber-1.webp` | 爆発系の はじまりの すがた。（わくの色 #fb923c） |
+| st-alien | なぞの うちゅうせいぶつ | レア | `pop/chars/alien-1.webp` | ときどき 戦場に まよいこむ。（わくの色 #c084fc） |
 | st-core | ネコ軍団の コア | レア | `town-hall.png` | これが こわれると まけ。（わくの色 #22d3ee） |
 | st-cannon | ほうだい | レア | `cannon.png` | とおくまで とどく まもりの かなめ。（わくの色 #f87171） |
 | st-tesla | でんげき トラップ | レア | `hidden-tesla.png` | かくれていて、ちかづくと ビリッ。（わくの色 #67e8f9） |
@@ -60,15 +60,15 @@
 | st-camp | キャンプ | レア | `army-camp.png` | じゅもんの じゅんびを する ばしょ。（わくの色 #4ade80） |
 | st-galaxy | ぎんがの うず | レア | SVG（`stickers/st-galaxy.svg`） | ネコ軍団が めざす ぎんがの まんなか。（わくの色 #818cf8） |
 | st-meteor | ながれぼし | レア | SVG（`stickers/st-meteor.svg`） | ねがいごとは 「まちがえずに とけますように」。（わくの色 #fde047） |
-| st-hydra | はいどらにゃん | スーパーレア | `chars/boss-titan-1.png` | 3つの 頭の 宇宙かいじゅう。（わくの色 #a855f7・むらさきの光） |
-| st-mecha | めかにゃー | スーパーレア | `chars/boss-artillery-1.png` | かたの 大砲で とおくを ねらう。（わくの色 #64748b・むらさきの光） |
-| st-darth | だーすにゃん | スーパーレア | `chars/boss-overlord-1.png` | やみの 光の 剣を もつ。（わくの色 #ef4444・むらさきの光） |
-| st-titan | ぎんがの ヌシ | スーパーレア | `chars/titan-1.png` | 戦場の まんなかで ねむる 大きな いきもの。（わくの色 #7c3aed・むらさきの光） |
-| st-demonyan | でもにゃろーど | スーパーレア | `chars/melee-3.png` | 王冠と 大きな 剣の 近接系の 王さま。（わくの色 #f4814e・むらさきの光） |
-| st-kaiser | めかかいざー | スーパーレア | `chars/boss-artillery-3.png` | たてものを 一撃で こわす きかいの 王。（わくの色 #64748b・むらさきの光） |
-| st-darkmage | にゃーくめいじ | スーパーレア | `chars/magic-3.png` | まほうの 本を あやつる 大まほうつかい。（わくの色 #a78bfa・むらさきの光） |
-| st-emperor | にゃーすべいだー | でんせつ | `chars/boss-overlord-3.png` | 銀河の 皇帝。マントの かげが 戦場に のびる。（わくの色 #facc15・金の光） |
-| st-cosmic | こずみっくはいどら | でんせつ | `chars/boss-titan-3.png` | 宇宙に ひろがる でんせつの かいじゅう。（わくの色 #facc15・金の光） |
+| st-hydra | トリオにゃん | スーパーレア | `pop/chars/boss-titan-1.webp` | 3つの 頭と しょくしゅの 宇宙ネコ。（わくの色 #a855f7・むらさきの光） |
+| st-mecha | ラジカセにゃー | スーパーレア | `pop/chars/boss-artillery-1.webp` | かたの スピーカー砲で とおくを ねらう。（わくの色 #64748b・むらさきの光） |
+| st-darth | ダークにゃん | スーパーレア | `pop/chars/boss-overlord-1.webp` | 赤い ネオンの バットを もつ やみの ボス。（わくの色 #ef4444・むらさきの光） |
+| st-titan | ぎんがの ヌシ | スーパーレア | `chars/titan-1.png`（新しい絵なし） | 戦場の まんなかで ねむる 大きな いきもの。（わくの色 #7c3aed・むらさきの光） |
+| st-demonyan | パークキングにゃん | スーパーレア | `pop/chars/melee-3.webp` | 王冠を かぶった スケートパークの 王さま。（わくの色 #f4814e・むらさきの光） |
+| st-kaiser | サウンドカイザー | スーパーレア | `pop/chars/boss-artillery-3.webp` | たてものを 一撃で こわす きかいの 王。（わくの色 #64748b・むらさきの光） |
+| st-darkmage | DJキングにゃん | スーパーレア | `pop/chars/magic-3.webp` | うかぶ ターンテーブルを あやつる 大DJ。（わくの色 #a78bfa・むらさきの光） |
+| st-emperor | ギャラクシーボス | でんせつ | `pop/chars/boss-overlord-3.webp` | 銀河の 皇帝。星の コートの かげが 戦場に のびる。（わくの色 #facc15・金の光） |
+| st-cosmic | コズミックトリオ | でんせつ | `pop/chars/boss-titan-3.webp` | 宇宙に ひろがる でんせつの 宇宙ネコ。（わくの色 #facc15・金の光） |
 
 ## バッジ（34こ。絵柄は1まい。段の色は メダルの台で変える）
 
@@ -109,29 +109,71 @@
 | unit-solid | 直方体と立方体 マスター | 銅・銀・金 | SVG（`badges/unit-solid.svg`） | その単元の 道具（わり算＝筆算の かぎ、面積＝ます目、など）＋💎 |
 | unit-ratio | 倍の見方 マスター | 銅・銀・金 | SVG（`badges/unit-ratio.svg`） | その単元の 道具（わり算＝筆算の かぎ、面積＝ます目、など）＋💎 |
 
+## ネコ軍団 33体（新しい絵と名前。2026-12-14）
+
+先生の ポップな 新しい絵（ストリート調・白い背景の JPEG）を `scripts/import-pop-sprites.mjs` で 320×320 の WebP（透過）にして、**`public/assets/sprites/pop/chars/<系統>-<段>.webp`** に 置いた（ほかに 宇宙人 `alien-1.webp`）。
+読むのは `catwars/data/characters.ts` の `getCharacterSprite`／`charSpriteByName` だけ。むかしの png（`public/assets/sprites/chars/`）は 端末の 覚えのため 消さない（`titan-1.png` は 新しい絵が 無いので いまも これ）。
+ネコは 右むき・敵は 左むき。系統の id・強さ・セーブの 鍵・`skill_id` は かえていない（表示の 名前と 文だけ）。
+
+| 絵の名前 | 系統 | 段 | 名前 | いまの絵 | ようす |
+|---|---|---|---|---|---|
+| melee-1 | 近接 | 1 | スケにゃん | `pop/chars/melee-1.webp` | スケボーで どこへでも すべっていく 元気な ネコ。まずは この子から！ |
+| melee-2 | 近接 | 2 | ボーダーにゃん | `pop/chars/melee-2.webp` | ワッペンだらけの スタジャンの クルーリーダー。ひかる ボードで ぶつかっていく。 |
+| melee-3 | 近接 | 3 | パークキングにゃん | `pop/chars/melee-3.webp` | 王冠を かぶった スケートパークの 王さま。大きな ボードで まとめて けちらす。 |
+| ranged-1 | 遠距離 | 1 | ショットにゃん | `pop/chars/ranged-1.webp` | スポンジだまの パチンコで とおくから ポンポン うつ。 |
+| ranged-2 | 遠距離 | 2 | ダブルショットにゃん | `pop/chars/ranged-2.webp` | パチンコ 2つで れんしゃ。ゴーグルが かっこいいニャ。 |
+| ranged-3 | 遠距離 | 3 | ロングショットにゃん | `pop/chars/ranged-3.webp` | とても とおくまで とどく ねらいの 名人。王冠つきの キャップが トレードマーク。 |
+| tank-1 | タンク | 1 | ガードにゃん | `pop/chars/tank-1.webp` | 道路ひょうしきの たてで 敵の こうげきを うけとめる。 |
+| tank-2 | タンク | 2 | パフにゃん | `pop/chars/tank-2.webp` | もこもこの ダウンと ボクシンググローブの じょうぶな ネコ。 |
+| tank-3 | タンク | 3 | グランドガードにゃん | `pop/chars/tank-3.webp` | 大きな コーンの ハンマーを もつ でんせつの 大ネコ。 |
+| magic-1 | 魔法 | 1 | DJにゃん | `pop/chars/magic-1.webp` | ヘッドホンと スプレーかんで ひかる 音を とばす 見ならいDJ。 |
+| magic-2 | 魔法 | 2 | リミックスにゃん | `pop/chars/magic-2.webp` | ひかる レコードを なげて 音の まほうを はなつ。 |
+| magic-3 | 魔法 | 3 | DJキングにゃん | `pop/chars/magic-3.webp` | うかぶ ターンテーブルを あやつる 大DJ。 |
+| speed-1 | 高速 | 1 | ローラーにゃん | `pop/chars/speed-1.webp` | ローラースケートで すばやく すべる。発電所が 大すき。 |
+| speed-2 | 高速 | 2 | ヨーヨーにゃん | `pop/chars/speed-2.webp` | フードを かぶり、ひかる ヨーヨーで いっしゅんで ちかづく。 |
+| speed-3 | 高速 | 3 | パルクールにゃん | `pop/chars/speed-3.webp` | かべも とびこえて きらきら ひかりを のこす 名人。 |
+| flying-1 | 飛行 | 1 | ジェットにゃん | `pop/chars/flying-1.webp` | 小さな ジェットパックで パタパタ とぶ。 |
+| flying-2 | 飛行 | 2 | ホバーにゃん | `pop/chars/flying-2.webp` | ひかる ホバーボードで 空を すべる。 |
+| flying-3 | 飛行 | 3 | スカイライダーにゃん | `pop/chars/flying-3.webp` | ドラゴンの フードで 大きな ボードを のりこなす でんせつの 空の ネコ。 |
+| healer-1 | 回復 | 1 | ケアにゃん | `pop/chars/healer-1.webp` | ハートの ワッペンの やさしい ネコ。ジュースで げんきに する。 |
+| healer-2 | 回復 | 2 | ビートケアにゃん | `pop/chars/healer-2.webp` | ハートの ラジカセから いやしの 音を ながす。 |
+| healer-3 | 回復 | 3 | アイドルにゃん | `pop/chars/healer-3.webp` | ひかりの わの ヘッドセットで みんなを はげます いやしの アイドル。 |
+| bomber-1 | 爆発 | 1 | クラッカーにゃん | `pop/chars/bomber-1.webp` | 大きな クラッカーを かかえた いたずらずきの ネコ。 |
+| bomber-2 | 爆発 | 2 | コンフェティにゃん | `pop/chars/bomber-2.webp` | 紙ふぶきの 大砲を かつぐ。たてものに 大ダメージ。 |
+| bomber-3 | 爆発 | 3 | パーティーキングにゃん | `pop/chars/bomber-3.webp` | クラッカーで 壁も 砲台も ふきとばす パーティーの 王さま。 |
+| boss-titan-1 | ボス titan | 1 | トリオにゃん | `pop/chars/boss-titan-1.webp` | 3つの 頭と しょくしゅで まわりを いっぺんに こうげきする。 |
+| boss-titan-2 | ボス titan | 2 | ギガトリオにゃん | `pop/chars/boss-titan-2.webp` | ヘッドホンの 3つの 頭。ひかる しょくしゅで 戦場を おさえこむ。 |
+| boss-titan-3 | ボス titan | 3 | コズミックトリオ | `pop/chars/boss-titan-3.webp` | 宇宙に ひろがる しょくしゅで、たくさんの 敵を いっぺんに こうげきする でんせつの 宇宙ネコ。 |
+| boss-artillery-1 | ボス artillery | 1 | ラジカセにゃー | `pop/chars/boss-artillery-1.webp` | かたの スピーカー砲で、とおくの 施設を ねらう ロボネコ。 |
+| boss-artillery-2 | ボス artillery | 2 | ギガラジカセ | `pop/chars/boss-artillery-2.webp` | からだが ぜんぶ ラジカセの ロボネコ。1つ目の センサーで 敵を 見つける。 |
+| boss-artillery-3 | ボス artillery | 3 | サウンドカイザー | `pop/chars/boss-artillery-3.webp` | とても とおくまで とどく スピーカー砲で、たてものを 一撃で こわす きかいの 王。 |
+| boss-overlord-1 | ボス overlord | 1 | ダークにゃん | `pop/chars/boss-overlord-1.webp` | むらさきの コートを なびかせ、赤い ネオンの バットを もつ やみの ボス。 |
+| boss-overlord-2 | ボス overlord | 2 | ダークにゃんII | `pop/chars/boss-overlord-2.webp` | むねの 赤い 宝石が はげしく 光る。その 一撃は とても つよい。 |
+| boss-overlord-3 | ボス overlord | 3 | ギャラクシーボス | `pop/chars/boss-overlord-3.webp` | 銀河の 皇帝。星の コートの かげが 戦場に のびる、さいごの ボス。 |
+
 ## 敵（図鑑。17）
 
-持ち主が Gemini で作った絵（2026-11-17）。`public/assets/sprites/enemies/`（256×256・背景透過・もとから左むき）。どの絵を出すかは `catwars/data/enemySprites.ts`。兵は戦闘・図鑑・ステージえらびの「出てくる敵」に、章のボスは図鑑・ステージえらび（章のボタンと敵の紹介）・開戦ブリーフィング・勝ったときの結果画面に出す。
+先生の ポップな 新しい絵（2026-12-14。むかしは 持ち主が Gemini で作った 絵＝2026-11-17）。`public/assets/sprites/pop/enemies/`（320×320 の WebP・背景透過・左むき。右むきで 届いた `enemy-runner`・`boss-ch5` は 左右はんてん ずみ）。むかしの png（`sprites/enemies/`）は 端末の 覚えのため 消さない。どの絵を出すかは `catwars/data/enemySprites.ts`。兵は戦闘・図鑑・ステージえらびの「出てくる敵」に、章のボスは図鑑・ステージえらび（章のボタンと敵の紹介）・開戦ブリーフィング・勝ったときの結果画面に出す。
 
 | 図鑑の鍵 | 名前 | いまの絵 | どんな絵か |
 |---|---|---|---|
-| unit:grunt | ノラ兵 | Gemini（2026-11-17。`enemies/enemy-grunt.png`） | いちばん よく 出てくる ガラクタの 兵。数は 多いが うたれよわい。 |
-| unit:shooter | スナイパー | Gemini（2026-11-17。`enemies/enemy-shooter.png`） | すこし はなれた ところから うってくる。 |
-| unit:runner | かけぬけ兵 | Gemini（2026-11-17。`enemies/enemy-runner.png`） | 足が はやい。基地まで いっきに かけこんでくる。 |
-| unit:brute | 重装ロボ | Gemini（2026-11-17。`enemies/enemy-brute.png`） | HPが とても 多い 重たい ロボ。兵舎が あると 出てくる。 |
-| unit:guard | たてロボ | Gemini（2026-11-17。`enemies/enemy-guard.png`） | たてを もった ロボ。 |
-| unit:medic | しゅうりドローン | Gemini（2026-11-17。`enemies/enemy-medic.png`） | なかまを なおす ドローン。 |
-| unit:kamikaze | ばくだんロボ | Gemini（2026-11-17。`enemies/enemy-kamikaze.png`） | ネコには 目もくれず 施設に つっこむ。 |
-| unit:flyer | 飛行ドローン | Gemini（2026-11-17。`enemies/enemy-flyer.png`） | 空を とぶ ドローン。 |
-| unit:boss | 皇帝の親衛隊 | Gemini（2026-11-17。`enemies/enemy-elite.png`） | 皇帝を まもる つよい 兵。シールドを もつことが ある。 |
-| boss:ch1 | ガラクタ隊長 | Gemini（2026-11-17。`enemies/boss-ch1.png`） | ノラボット隊 隊長。宇宙にすてられたガラクタが集まって生まれたロボネコ。ひろった部品を勝手に組み立てて、月のはずれに小さ |
-| boss:ch2 | ウエニャン＆シタニャン | Gemini（2026-11-17。`enemies/boss-ch2.png`） | ふたごの見張り番。いつもケンカばかりしている双子の見張りネコ。ふたりで峡谷の上の道と下の道を1本ずつ守っている。 |
-| boss:ch3 | ロックニャン | Gemini（2026-11-17。`enemies/boss-ch3.png`） | 隕石王。隕石をあやつって自分のなわばりをつくる、いばりんぼうのネコ。中央に大きな隕石のかべを積み上げて通せんぼしている。 |
-| boss:ch4 | ヨロイニャン | Gemini（2026-11-17。`enemies/boss-ch4.png`） | 要塞の守備隊長。「まもりこそ最強」が口ぐせの、かたい鎧を着たネコ。自分の基地を分厚い装甲壁でぐるりと囲んでしまった。 |
-| boss:ch5 | ブリッジャ | Gemini（2026-11-17。`enemies/boss-ch5.png`） | 橋の番人。軌道ブリッジの通行料をとって暮らしているネコ。橋は2本しかないと知っていて、その両方に砲台をすえつけた。 |
-| boss:ch6 | グラビニャ | Gemini（2026-11-17。`enemies/boss-ch6.png`） | 重力使い。重力をあやつって、あたり一面を歩きにくい沼に変えてしまったネコ。沼の中では、どんなに足のはやいネコもゆっくりに |
-| boss:ch7 | アステロ | Gemini（2026-11-17。`enemies/boss-ch7.png`） | 小惑星帯の破壊者。小惑星をくだいて宇宙をちらかす、あばれんぼうのネコ。岩と沼のふくざつな地形を、自分の庭のように使いこな |
-| boss:ch8 | クロマント | Gemini（2026-11-17。`enemies/boss-ch8.png`） | 銀河皇帝。黒いマントをまとった銀河の支配者。三重の防衛線をもつ最終要塞シタデルの奥で、じっとこちらを見つめている。 |
+| unit:grunt | ノラ兵 | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-grunt.webp`） | いちばん よく 出てくる ガラクタの 兵。数は 多いが うたれよわい。 |
+| unit:shooter | スナイパー | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-shooter.webp`） | すこし はなれた ところから うってくる。 |
+| unit:runner | かけぬけ兵 | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-runner.webp`） | 足が はやい。基地まで いっきに かけこんでくる。 |
+| unit:brute | 重装ロボ | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-brute.webp`） | HPが とても 多い 重たい ロボ。兵舎が あると 出てくる。 |
+| unit:guard | たてロボ | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-guard.webp`） | たてを もった ロボ。 |
+| unit:medic | しゅうりドローン | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-medic.webp`） | なかまを なおす ドローン。 |
+| unit:kamikaze | ばくだんロボ | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-kamikaze.webp`） | ネコには 目もくれず 施設に つっこむ。 |
+| unit:flyer | 飛行ドローン | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-flyer.webp`） | 空を とぶ ドローン。 |
+| unit:boss | 皇帝の親衛隊 | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-elite.webp`） | 皇帝を まもる つよい 兵。シールドを もつことが ある。 |
+| boss:ch1 | ガラクタ隊長 | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch1.webp`） | ノラボット隊 隊長。宇宙にすてられたガラクタが集まって生まれたロボネコ。ひろった部品を勝手に組み立てて、月のはずれに小さ |
+| boss:ch2 | ウエニャン＆シタニャン | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch2.webp`） | ふたごの見張り番。いつもケンカばかりしている双子の見張りネコ。ふたりで峡谷の上の道と下の道を1本ずつ守っている。 |
+| boss:ch3 | ロックニャン | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch3.webp`） | 隕石王。隕石をあやつって自分のなわばりをつくる、いばりんぼうのネコ。中央に大きな隕石のかべを積み上げて通せんぼしている。 |
+| boss:ch4 | ヨロイニャン | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch4.webp`） | 要塞の守備隊長。「まもりこそ最強」が口ぐせの、かたい鎧を着たネコ。自分の基地を分厚い装甲壁でぐるりと囲んでしまった。 |
+| boss:ch5 | ブリッジャ | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch5.webp`） | 橋の番人。軌道ブリッジの通行料をとって暮らしているネコ。橋は2本しかないと知っていて、その両方に砲台をすえつけた。 |
+| boss:ch6 | グラビニャ | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch6.webp`） | 重力使い。重力をあやつって、あたり一面を歩きにくい沼に変えてしまったネコ。沼の中では、どんなに足のはやいネコもゆっくりに |
+| boss:ch7 | アステロ | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch7.webp`） | 小惑星帯の破壊者。小惑星をくだいて宇宙をちらかす、あばれんぼうのネコ。岩と沼のふくざつな地形を、自分の庭のように使いこな |
+| boss:ch8 | クロマント | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch8.webp`） | 銀河皇帝。黒いマントをまとった銀河の支配者。三重の防衛線をもつ最終要塞シタデルの奥で、じっとこちらを見つめている。 |
 
 ## 基地の かざり（はた。6）
 
@@ -148,32 +190,17 @@
 
 しんまい たいいん・もんだい ハンター・コツコツ ネコ・ふくしゅう はかせ・シール あつめ・ぎんがの まなびや・せいかく むひ・アルバム めいじん・はかせネコ・でんせつの たいちょう・げきむずの ほし
 
-## 案内役「サクにゃん」（4まい。2026-12-09）
+## 案内役「スケにゃん」（4まい。2026-12-14 に「サクにゃん」から 差しかえ）
 
-チュートリアルの案内役（月の基地の 作戦参謀ネコ）。**先生が あとで 4まい 作る**。いまは 手書きの SVG（`public/assets/guide/sakunyan-{smile,idea,hmm,serious}.svg`。128の枠・紺のりんかく・フラット）で 動いている。
-置き場は **`public/assets/guide/sakunyan-{smile,idea,hmm,serious}.png`**（透明背景・正方形・512px いか）。**PNG を 置くだけで 先に 使われる**（`catwars/guide/guides.ts` の `guideArt`＝PNG → SVG の順）。
-**同じ名前で 上書きしない**（端末に 古い絵が 残ることが ある）：描きなおすときは `sakunyan-smile-2.png` のように 新しい名前で 足して、`guides.ts` の `GUIDE_ART_BASE` と `guideArt` を 書きかえる。
-どの顔も **同じキャラ・同じ大きさ・同じ位置**（顔が 切りかわっても ずれない）。キャラ：しろい ネコ・あおい 作戦帽（きいろい ほしの バッジ）・あおい 上着・ほっぺは ピンク。
+チュートリアルの案内役。ネコ軍団 近接系1段目と 同じ ネコ「**スケにゃん**」（赤い バンダナ・オレンジの トラネコ）。設定：月の ストリートを スケボーで すべる ネコ・クルーの リーダー。はじめて 来た 子に 戦いかたを おしえる 先ぱい。一人称は「ぼく」。
+絵は 先生の 4まい。**`public/assets/guide/sukenyan-{smile,idea,hmm,serious}.webp`**（320×320・透過・胸から上。`scripts/import-pop-sprites.mjs`）。読むのは `catwars/guide/guides.ts` の `guideArt`（WebP → 読めなければ むかしの 手書き `sakunyan-<顔>.svg`。SVG は 消さない）。
+**同じ名前で 上書きしない**（端末に 古い絵が 残ることが ある）：描きなおすときは `sukenyan-smile-2.webp` のように 新しい名前で 足して、`guides.ts` の `GUIDE_ART_BASE` と `guideArt` を 書きかえる。
+**いまの smile は serious と 同じ 絵**（グッドサインの にっこり顔）。先生の 4まいめ（目を とじて わらう 顔）が 来たら 新しい 名前で 足して 差しかえる。
 
 | ファイル | 表情 | 出る場面 |
 |---|---|---|
-| `sakunyan-smile.png` | にっこり（目を とじて わらう・口が ひらく） | あいさつ・ほめる・つぎへ |
-| `sakunyan-idea.png` | ひらめき（目が まんまる・あたまの 上に 電球） | 説明・コツ |
-| `sakunyan-hmm.png` | うーん（まゆが 片方 上がる・ひとしずく） | こまったとき・「べつの もんだい」 |
-| `sakunyan-serious.png` | きりっ（まゆが 下がる・口が 一文字） | 大事なきまり・場所の せつめい |
+| `sukenyan-smile.webp` | にっこり（グッドサイン） | あいさつ・ほめる・つぎへ |
+| `sukenyan-idea.webp` | ひらめき（電球・ゆびを 立てる） | 説明・コツ |
+| `sukenyan-hmm.webp` | うーん（あごに 手・まゆが よる） | こまったとき・「べつの もんだい」 |
+| `sukenyan-serious.webp` | きりっ（グッドサイン） | 大事なきまり・場所の せつめい |
 
-画像生成の プロンプト（英語。4まいとも 同じ STYLE と キャラの 説明を 使い、表情だけ かえる。1まいずつ 生成。透明背景で 出せないときは 無地の白で 出して `node scripts/import-art.mjs`（白消し）を 使う）：
-
-```
-STYLE: flat 2D vector mascot character design, Sanrio-style, EXTREMELY SIMPLE, transparent background (alpha PNG, no ground shadow, no frame), centered, square canvas, head and shoulders (bust) only, thick dark navy outline (#1e1b4b), solid flat colors with ZERO gradient shading, ZERO fur texture, ZERO realistic anatomy, one simple crescent-shaped darker tone on the lower right of each shape as the only shading, 1-2 small white highlight dots, cute and gentle for 9-year-old children. Huge simple round eyes (solid navy circle with one white highlight dot).
-
-CHARACTER (identical in all four images): a round white cat named "Sakunyan", the mission-planning staff officer of a cat army on the moon. White round head with two small pointed ears (pink inside), pink round cheeks, tiny pink nose, small mouth. Wearing a small blue captain-style cap with a yellow star badge and a dark blue brim, and a bright blue jacket with a white collar and one small yellow button. No text, no weapons, no extra characters.
-
-NEGATIVE: no painterly digital art, no semi-realistic shading, no gradient shading, no detailed fur or hair texture, no scary or creepy expression, no background scene, no text, no watermark.
-
-EXPRESSION (change only this line):
- smile:   eyes closed in happy upward arcs, open smiling mouth with a small pink tongue
- idea:    eyes wide open, small round open mouth, a bright yellow light bulb floating above the right ear
- hmm:     eyes open, one eyebrow raised and the other lowered, wavy small mouth, one small cyan sweat drop at the side of the head
- serious: eyebrows angled down toward the center, eyes slightly smaller, straight flat mouth, confident and calm (not angry)
-```
