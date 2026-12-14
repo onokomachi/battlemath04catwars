@@ -402,6 +402,8 @@ export interface ExpeditionPlayOptions {
   maxSeconds?: number;
   /** 想定装備を 差しかえる（無ければ loadoutForLevel(level, いまの章)） */
   loadout?: Loadout;
+  /** 個体の クセ（段階2。出撃の枠の 系統ごと）。画面（BattleScene）と同じく 試合の前に 性能表に かける */
+  quirks?: QuirkPicks;
 }
 
 /** 遠征を1試合（同じ week・level・seed なら必ず同じ結果） */
@@ -476,16 +478,19 @@ export function playFriend(target: FriendTarget, level: number, seed: number, op
 // ── 月の ちず（区画の 戦い・主。2026-12-14）──────────────────────────────
 // 画面（CatWars.tsx → BattleScene）と同じ組み立て：territorySetup（戦場＝区画の 章の マップ・難易度＝手持ちに合わせる・主は ボスが わりこむ）。
 import { territorySetup } from '../catwars/territory/setup';
+import { applyIndividualsToConfig } from '../catwars/individuals/apply';
+import type { QuirkPicks } from '../catwars/individuals/core';
 
 /** 区画の 戦い（boss=false）・主の 戦い（boss=true）を 1試合（同じ key・level・seed なら必ず同じ結果） */
 export function playTerritory(key: string, boss: boolean, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
   const su = territorySetup(key, boss, level);
   if (!su) throw new Error(`区画が ない: ${key}`);
   const kit = opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal');
-  const cfg = buildSimConfig({
+  const built = buildSimConfig({
     mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
   });
+  const cfg = opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built;
   const runner = new SimRunner(cfg, {
     defenderBuildings: su.map.enemyBase,
     playerBuildings: kit.buildings,
