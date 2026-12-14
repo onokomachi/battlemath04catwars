@@ -121,7 +121,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 開発の 確かめ：`window.__cwPortalMock({ closedApps: [...] })`（名乗っている子）・`{ trial: true, trialApps: [...] }`（体験・おためし）。通しの確かめは `scripts/e2e/failclosed.mjs`（下の「読めないときは 閉じる」）。
 
 ## 週がわりの遠征（CW-6a・2026-11-17）
-仕様は `docs/REBUILD_SPEC.md` §5a。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-expedition.sql`（**まだ流していない**。試験用 `…dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-expedition.sql`）。
+仕様は `docs/REBUILD_SPEC.md` §5a。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-expedition.sql`（**流しずみ**。サーバに `catwars_expedition` がある〔2026-12-14 に確認〕。試験用 `…dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-expedition.sql`）。
 - 置き場所：`catwars/expedition/`（`week.ts` 週の きまり・`rules.ts` ルール・`expedition.ts` 週 → 遠征・難易度）、`store/useExpeditionStore.ts`（自分の星。鍵 `SAVE_KEYS.expedition`＝`catwars-expedition-v1`・サーバのセーブに入る）、
   `portal/expeditionSync.ts`（サーバ）、`utils/settleExpedition.ts`（結果を入れる）、`components/expedition/ExpeditionParts.tsx`（ホームのカード・説明・結果画面の欄）。
 - 鍵・関門・スタミナ・体験版は **出撃と同じ**（別の鍵を足さない。`catwarsTrialKeyOf('expedition')` は `sortie`。遊んでいる とちゅうで閉じたら ホームにもどす の対象にも入れた）。
@@ -135,7 +135,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 開発のときだけ：`window.__cwExpeditionMock({ total, size, me, lastAchieved, trial })` で 学級の合計を差しかえる（本番のビルドには入らない）。
 
 ## なかまの 基地に いく（CW-6b・2026-11-17）
-仕様は `docs/REBUILD_SPEC.md` §5b。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-base.sql`（**まだ流していない**。先に 6a の `2026-11-17-catwars-expedition.sql`。試験用 `…base.dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-base.sql`）。
+仕様は `docs/REBUILD_SPEC.md` §5b。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-base.sql`（**流しずみ**。サーバに `catwars_base` がある〔2026-12-14 に確認。6a の SQL のあと〕。試験用 `…base.dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-base.sql`）。
 - 置き場所：`catwars/friend/`（`baseShape.ts` 基地の形・見なおし・反転・下限／`samples.ts` みほん6つ／`friendAttack.ts` その日の3つ・戦場・敵の強さの合わせかた）、`store/useFriendStore.ts`（自分の きょうの星・💠の日。鍵 `SAVE_KEYS.friend`＝`catwars-friend-v1`・サーバのセーブに入る・約60バイト）、
   `portal/friendSync.ts`（サーバ）、`utils/settleFriend.ts`（結果を入れる）、`components/friend/FriendParts.tsx`（ホームのカード・相手をえらぶ画面・結果の欄）。
 - 鍵・関門・スタミナ・体験版は **出撃と同じ**（別の鍵を足さない。`catwarsTrialKeyOf('friend')` は `sortie`。遊んでいる とちゅうで閉じたら ホームにもどす の対象にも入れた）。
@@ -153,7 +153,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 開発のときだけ：`window.__cwFriendMock({ count, fail, student })` で サーバを差しかえる（送ったものは `window.__cwFriendCalls`。本番のビルドには入らない）。
 
 ## 同時対戦（CW-6c・2026-11-17）
-仕様は `docs/REBUILD_SPEC.md` §5c。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-versus.sql`（**まだ流していない**。試験用 `…versus.dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-versus.sql`）。
+仕様は `docs/REBUILD_SPEC.md` §5c。サーバの SQL は PRISM の `supabase/sql/2026-11-17-catwars-versus.sql`（**流しずみ**。サーバに 対戦の関数がある〔2026-12-14 に確認〕。試験用 `…versus.dryrun.sql`・戻し用 `rollback/2026-11-17-before-catwars-versus.sql`）。
 - 置き場所：`catwars/versus/`（`rules.ts` きまり・おきかたの見なおし・前半/後半の準備と計算・点／`match.ts` ラウンドの状態機械〔画面も通信も知らない。時計と送り先を外から もらう〕／`bot.ts` コンピュータの手・メモリの通り道・れんしゅう試合）、
   `net/broadcastLink.ts`（Realtime Broadcast。`@supabase/realtime-js` 2.116.0 を足した。SANMON と同じ版。対戦に入るまで読みこまない）、`portal/versusSync.ts`（へやの関数5つ）、`components/versus/VersusParts.tsx`（ホームのカード・へや・とく・おく・みる・結果）、`portal/versusDevMock.ts`（開発のときだけ）。
   **前の `net/lockstep.ts`・`net/transport.ts`（tick ごとの バケット）は つかわない**：ラウンド制なので 交換するのは ラウンドごとの「おきかた」と「結果の要約」だけ。2つの端末が 同じ入力から 同じ計算を する（ロックステップの考え方）。
@@ -167,9 +167,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - 開発のときだけ：`window.__cwVersusMock({ student })`（サーバの関数は `window.__vsRpc`・合図は `window.__vsSend`／`__vsDeliver`。Playwright の `exposeFunction` で 2つの ページを つなぐ。本番のサーバ・Realtime には つながない）。`window.__cwVersusMatch`＝いまの 状態機械。
 
 ## まだ していないこと
-- 同時対戦のサーバの SQL（PRISM `supabase/sql/2026-11-17-catwars-versus*.sql`。前提は 流しずみの `…catwars-mode.sql`。試験用 → 本番 の順）。
-- 週がわりの遠征のサーバの SQL（PRISM `supabase/sql/2026-11-17-catwars-expedition*.sql`。試験用 → 本番 の順）。
-- なかまの 基地に いく のサーバの SQL（PRISM `supabase/sql/2026-11-17-catwars-base*.sql`。**遠征の SQL の あと**。試験用 → 本番 の順）。
+- （2026-12-14 に 流しずみと 確認）同時対戦（`…catwars-versus*.sql`）・週がわりの遠征（`…catwars-expedition*.sql`）・なかまの 基地（`…catwars-base*.sql`）のサーバの SQL。遠征の表 `catwars_expedition`・基地の表 `catwars_base` は サーバの `_export_tables()` に入っている。
 - （2026-11-16 に済んだ）サーバの SQL（`docs/CW5B_SERVER_PLAN.md` §5）。先生が SANMON タブで CAT-WARS を開ける → 名乗った子が出撃できる・たまっていた記録が送られる。
 - Vercel の本番の環境変数（上の「本番の Vercel に入れる手順」）。
 - 1問の最初のまちがいの型：いまの `apps/` の `onMiss` は 何も わたさないので 入れていない。

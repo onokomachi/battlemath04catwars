@@ -17,15 +17,8 @@ import { useClassExpedition, refreshClassExpedition, flushExpedition, expedition
 import { usePortal } from '../../portal/usePortal';
 import { isPortalConfigured } from '../../portal/config';
 import { isDemo } from '../../portal/demoMode';
+import { StarRow, useClassRefresh } from '../home/HomeCards';
 import { Button, Card, Chip, Disclosure, Icon, Panel, ProgressBar, ScreenBackdrop, SectionTitle, TitleBar, RULE_ICON, TRAIT_ICON, iconOr } from '../ui';
-
-export const StarRow: React.FC<{ n: number | null | undefined; size?: number }> = ({ n, size = 14 }) => (
-  <span aria-label={n == null ? 'まだ' : `ほし ${n}`} className="inline-flex gap-0.5 align-middle">
-    {[1, 2, 3].map((i) => (
-      <Icon key={i} name="star" size={Math.max(size, 16)} style={n != null && n >= i ? undefined : { filter: 'grayscale(1) brightness(0.55)', opacity: 0.7 }} />
-    ))}
-  </span>
-);
 
 /** 名乗っているか（学級の合計に入るか） */
 function useCounts(): 'class' | 'trial' | 'demo' | 'offline' {
@@ -55,37 +48,6 @@ const ClassGoalBar: React.FC<{ w: ClassWeek; sample?: boolean; compact?: boolean
         </p>
       )}
     </div>
-  );
-};
-
-/** 学級の合計を読む（ホーム・説明を開いたとき。名乗っていなければ 何もしない） */
-function useClassRefresh(): void {
-  const student = usePortal((s) => s.student);
-  useEffect(() => { void flushExpedition().finally(() => { void refreshClassExpedition(); }); }, [student?.studentId]);
-}
-
-/** ホームの 遠征のカード */
-export const ExpeditionCard: React.FC<{ expedition: Expedition; locked?: string | null; onOpen: () => void }> = ({ expedition: e, locked, onOpen }) => {
-  useClassRefresh();
-  const mine = useExpeditionStore((s) => s.best[e.weekStart]);
-  const left = daysLeftInWeek(Date.now());
-  return (
-    <Card icon="expedition" title="週がわりの 遠征" data-testid="expedition-card"
-      sub={<>「{e.rule.name}」・あと {left}日で つぎの 遠征</>}
-      right={<span className="flex flex-col items-end"><span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>今週の きみ</span><StarRow n={mine ?? null} size={16} /></span>}
-      lockReason={locked ?? undefined} locked={!!locked}
-      onClick={onOpen} />
-  );
-};
-
-/** 学級の もくひょうを たっせいしたときの ごほうび（ホームの カードの下） */
-export const ExpeditionRewardNote: React.FC = () => {
-  const reward = useClassExpedition((s) => s.reward);
-  if (reward <= 0) return null;
-  return (
-    <p className="mt-2 text-center text-cw-14 font-bold" style={{ color: 'var(--cw-growth)' }} role="status" data-testid="expedition-reward">
-      🎉 学級の もくひょう たっせいの ごほうび 🪙{reward} を もらったよ！
-    </p>
   );
 };
 

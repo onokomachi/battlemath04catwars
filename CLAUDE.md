@@ -74,6 +74,8 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
   遠征の星は 名乗っている子の「まちがえずに 1問いじょう といた戦い」だけ サーバへ。**ほかの子の星・順位は 画面に出さない**（サーバも返さない）。週は サーバの時計（日本時間の月曜 0:00）。
 - **なかまの 基地では 子どもの 番号・名前を 出さない・送らない・読まない。攻めた記録・勝ち負けの数を サーバに 残さない・相手に 見せない**（`friend/`・`portal/friendSync.ts`。名乗っていない子は 送らず みほんの基地）。相手の 強さは 手持ちに 合わせ 上限・下限を つける（`friend/friendAttack.ts`）。数を変えたら `npm run test:friend:balance`。
 - **同時対戦では 勝ち負けで 💠・XP・コイン・星を 動かさない・勝ち負けの数／順位／あいての番号・名前を サーバにも 端末にも 残さない・出さない**（ごほうびは まちがえずに とけた 問題の `grantStudyReward` だけ。`versus/`・`portal/versusSync.ts`）。2人の計算は 同じ入力（おきかた）から 同じ結果にし（`sim/` は さわらない）、数を変えたら `npm run test:versus` と `test:versus:balance`。
+- **`vercel.json` の `/assets/([^/]+)`（直下＝ビルドが作る版つきの名前）だけ 1年 immutable。`public/assets/` の絵・音（`/assets/<フォルダ>/…`）は 1日＋stale-while-revalidate**（版の入らない名前なので 1年にしない。絵は 同じ名前で上書きせず 新しい名前で足す）。
+- **ホームに要らない画面は `lazyScreen`（`components/lazyScreen.tsx`）で遅れ読みこみ**（戦闘・基地・収集・遠征・なかま・対戦・くんれんじょう）。ホームに出す小さな カードは `components/home/HomeCards.tsx` に置き、画面（重い部品）を 静的に import しない。問題の部品（`apps/registry`）は `loadPack()` の動的 import だけで読む。
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
 

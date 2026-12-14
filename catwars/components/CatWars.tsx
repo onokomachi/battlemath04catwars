@@ -8,7 +8,6 @@ import { useBattleSetupStore } from '../store/useBattleSetupStore';
 import { computeBattleLoadout, splitActiveLayout, unlockedFamilies } from '../utils/battleLoadout';
 import { useStudyStore } from '../store/useStudyStore';
 import { activeFacilityLimit, facilityMult, powerPlantBonus, LEVELED_COMBAT } from '../data/facilities';
-import { FormationScreen } from './army/FormationScreen';
 import { effectiveFormation } from '../store/useArmyStore';
 import { BATTLE_MAP_BY_ID, BATTLE_MAPS, tierEnemyBase } from '../data/battleMaps';
 import {
@@ -16,14 +15,8 @@ import {
 } from '../data/campaign';
 import { useCampaignStore } from '../store/useCampaignStore';
 import { useArmyStore } from '../store/useArmyStore';
-import { BattleScene } from './game/BattleScene';
-import { StageSelectScreen } from './game/StageSelectScreen';
-import { RangeSelect } from './game/RangeSelect';
-import { ArmyRosterScreen } from './army/ArmyRosterScreen';
 import { DailyBuffsPanel } from './learn/DailyBuffsPanel';
 import { ExchangePanel } from './learn/ExchangePanel';
-import { BaseBuilder } from './BaseBuilder';
-import { CollectionScreen } from './collection/CollectionScreen';
 import { NewBadgeNotice, TitleChip, DecorFlag } from './collection/CollectionParts';
 import { useCollectionStore } from '../store/useCollectionStore';
 import { refreshCollection } from '../collection/record';
@@ -32,7 +25,6 @@ import { sfx } from '../utils/audioEngine';
 import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope } from '../portal/usePortal';
 import { narrowToScope } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
-import { TrainingScreen } from './training/TrainingScreen';
 import { training } from '../portal/training';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
 import { isTrial } from 'learning-app-kit/sync';
@@ -41,19 +33,34 @@ import { catwarsTrialKeyOf, CATWARS_TRIAL_LABEL, type CatwarsTrialKey } from '..
 import {
   currentExpedition, expeditionForWeek, expeditionChapter, expeditionDifficulty, expeditionEnemyBase, expeditionEnemyLevel, tuneExpeditionConfig,
 } from '../expedition/expedition';
-import { ExpeditionCard, ExpeditionRewardNote, ExpeditionScreen, ExpeditionResultNote } from './expedition/ExpeditionParts';
+import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard } from './home/HomeCards';
 import { settleExpedition } from '../utils/settleExpedition';
-import { FriendCard, FriendScreen, FriendResultNote } from './friend/FriendParts';
-import { VersusCard, VersusScreen } from './versus/VersusParts';
 import { friendSetup, type FriendTarget } from '../friend/friendAttack';
 import { noteLayoutEdited, flushShare } from '../portal/friendSync';
 import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
+import { lazyScreen } from './lazyScreen';
 import {
   Button, Card, Chip, FacilityImg, Icon, Panel, ProgressBar, ScreenBackdrop, StatPill, TitleBar, useOptionalImage, RULE_ICON, iconOr,
 } from './ui';
 
 const font = { fontFamily: 'var(--cw-font)' };
+// 戦闘・基地・出撃のじゅんび・収集・くんれんじょうなどの 画面は、ひらくときに はじめて 読みこむ（lazyScreen。ホームだけ 先に出す）
+const FormationScreen = lazyScreen(() => import('./army/FormationScreen').then((m) => m.FormationScreen));
+const BattleScene = lazyScreen(() => import('./game/BattleScene').then((m) => m.BattleScene));
+const StageSelectScreen = lazyScreen(() => import('./game/StageSelectScreen').then((m) => m.StageSelectScreen));
+const RangeSelect = lazyScreen(() => import('./game/RangeSelect').then((m) => m.RangeSelect));
+const ArmyRosterScreen = lazyScreen(() => import('./army/ArmyRosterScreen').then((m) => m.ArmyRosterScreen));
+const BaseBuilder = lazyScreen(() => import('./BaseBuilder').then((m) => m.BaseBuilder));
+const CollectionScreen = lazyScreen(() => import('./collection/CollectionScreen').then((m) => m.CollectionScreen));
+const ExpeditionScreen = lazyScreen(() => import('./expedition/ExpeditionParts').then((m) => m.ExpeditionScreen));
+const FriendScreen = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendScreen));
+const VersusScreen = lazyScreen(() => import('./versus/VersusParts').then((m) => m.VersusScreen));
+// 結果画面に足す 小さな 表示（戦闘が おわったあとに 出る。読みこむあいだは 何も 出さない）
+const ExpeditionResultNote = lazyScreen(() => import('./expedition/ExpeditionParts').then((m) => m.ExpeditionResultNote), null);
+const FriendResultNote = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendResultNote), null);
+const TrainingScreen = lazyScreen(() => import('./training/TrainingScreen').then((m) => m.TrainingScreen));
+
 /** 体験版で 先生が閉じた項目の ボタンの下の文（押すと kit の TrialLock） */
 const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 

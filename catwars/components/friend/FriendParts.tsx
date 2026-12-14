@@ -17,7 +17,7 @@ import { useFriendOffers, loadFriendOffers, friendNamed } from '../../portal/fri
 import { useFriendStore } from '../../store/useFriendStore';
 import { usePortal } from '../../portal/usePortal';
 import { isDemo } from '../../portal/demoMode';
-import { StarRow } from '../expedition/ExpeditionParts';
+import { StarRow } from '../home/HomeCards';
 import { Button, Card, Chip, Disclosure, FacilityImg, Icon, Notice, Panel, ScreenBackdrop, TitleBar, TRAIT_ICON, iconOr } from '../ui';
 
 /** 基地の ちいさな ずの 色（トークン）：コア＝行動・砲台＝危険・電撃＝ごほうび・かべ＝うす・キャンプ＝成長 */
@@ -46,13 +46,6 @@ function useCounts(): 'class' | 'sample' {
   usePortal((s) => s.student);
   return !isDemo() && friendNamed() ? 'class' : 'sample';
 }
-
-/** ホームの カード */
-export const FriendCard: React.FC<{ locked?: string | null; onOpen: () => void }> = ({ locked, onOpen }) => (
-  <Card icon="friend" title="なかまの 基地に いく" data-testid="friend-card"
-    sub="同じ学級の なかまの 基地の 配置に せめこもう"
-    lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
-);
 
 /** 基地の くみあわせ（コア・砲台・電撃・かべ・キャンプ）を 施設の 絵で */
 const Legend: React.FC<{ d: { cannons: number; teslas: number; walls: number; camps: number } }> = ({ d }) => (
