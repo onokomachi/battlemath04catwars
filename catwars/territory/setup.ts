@@ -7,7 +7,7 @@
  *   手持ちが その章の めやすより 育っていないときは 出現と 砲台を 少し ゆるめる（遠征と同じ BEHIND_*）。上限・下限は 遠征と 同じ。
  * - 区画の 戦い：ボス無し。週の敵 1種が まざる。問題は **その区画の 単元だけ**（quizSubtopics＝[区画の key]）。
  * - 区画の 主：ボスが 1体 わりこむ（シールドつき＝ふくしゅうカードで わる）。主の 戦いは 敵の 出現が 少し 速く 砲台が 少し 強い（BOSS_*）。
- * - 数（REGION_*・BOSS_*）は scripts/territoryTest.ts の BALANCE=1 で 決めた（区画の 戦い ふつう 75〜90%・主 55〜75%・とかない 0%）。
+ * - 数（REGION_*・BOSS_*・CHAPTER_EASE）は scripts/territoryTest.ts の BALANCE=1 で 決めた（区画の 戦い ふつう 88%・主 63%・とかない 0%。RUNS=4・Lv1/6/12/24/40/60・2026-12-14）。
  */
 import {
   CAMPAIGN, tierDifficulty, chapterBaseLevel, withThreat, type CampaignChapter, type ChapterDifficulty,
@@ -23,9 +23,11 @@ import { REGION_BY_KEY, regionUnitName, type RegionDef } from './regions';
 import { WINS_FOR_BOSS } from './core';
 
 /** 区画の 戦い：砲台・電撃トラップの こうげきに かける（1.0＝遠征と おなじ） */
-export const REGION_DEFENSE = 0.85;
+export const REGION_DEFENSE = 1.0;
 /** 区画の 戦い：敵の 出る はやさに かける */
-export const REGION_SPAWN = 1.0;
+export const REGION_SPAWN = 1.25;
+/** 区画の 戦い：敵の 兵の HP・こうげきに かける */
+export const REGION_POWER = 1.36;
 /** 主：何体めの 増援のところで 主が わりこむか */
 export const BOSS_AT = 8;
 /** 主の シールドの まいすう（ふくしゅうカードを といて わる） */
@@ -33,9 +35,12 @@ export const BOSS_SHIELD = 2;
 /** 主の 戦い：砲台・電撃トラップの こうげきに かける */
 export const BOSS_DEFENSE = 1.0;
 /** 主の 戦い：敵の 出る はやさに かける */
-export const BOSS_SPAWN = 1.2;
+export const BOSS_SPAWN = 1.25;
 /** 主の 戦い：敵の 兵（主を ふくむ）の HP・こうげきに かける */
-export const BOSS_POWER = 1.25;
+export const BOSS_POWER = 1.4;
+
+/** 第7・8章の 戦場は 守りが 厚いので 兵の 強さを 少し ゆるめる（想定プレイヤーで 測って 決めた） */
+export const CHAPTER_EASE: Record<number, number> = { 7: 0.95, 8: 0.9 };
 
 export const chapterOfRegion = (r: RegionDef): CampaignChapter => CAMPAIGN.find((c) => c.no === r.chapterNo) ?? CAMPAIGN[1];
 
@@ -58,7 +63,7 @@ export function territoryDifficulty(r: RegionDef, boss: boolean, avgLevel: numbe
   const d = tierDifficulty(ch, 'normal');
   const k = levelMult(EXPEDITION_BASE_LEVEL) / levelMult(chapterBaseLevel(ch, 'normal'));
   const pool = d.unitPool.includes(r.extra) ? d.unitPool : [...d.unitPool, r.extra];
-  const power = boss ? BOSS_POWER : 1;
+  const power = (boss ? BOSS_POWER : REGION_POWER) * (CHAPTER_EASE[r.chapterNo] ?? 1);
   const defense = boss ? BOSS_DEFENSE : REGION_DEFENSE;
   const spawn = boss ? BOSS_SPAWN : REGION_SPAWN;
   const base: ChapterDifficulty = {
