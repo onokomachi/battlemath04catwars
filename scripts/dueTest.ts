@@ -62,7 +62,7 @@ console.log('[1] 受け皿');
   setDue('s1', { ok: true, due: all, at: NOW });
   let st = useDue.getState();
   check(st.known && st.items.length === 2 && st.kinds[dueKey(unitA.appId, skillA)] === 'forgetting', 'setDue：しるし（わすれかけ・にがて）を 引ける');
-  const t0 = Date.now();
+  const t0 = NOW;
   const k = markDone(unitA.appId, skillA, t0);
   check(k === 'forgetting' && !useDue.getState().kinds[dueKey(unitA.appId, skillA)], 'markDone：1問 答えたら しるしが 消える（消す前の しるしを 返す）');
   check(markDone(unitA.appId, skillA, t0) === null, '2回めは 何も 返さない（ごほうびの 二重取り なし）');
@@ -146,8 +146,6 @@ console.log('[3] ごほうび');
 {
   _resetDueForTest();
   memLocal.clear();
-  const e0 = () => useProgressStore.getState().todayEnergy ?? 0;
-  void e0;
   const stars = (): number => useProgressStore.getState().getTodayDailyStars();
   setDue('s1', { ok: true, due: [mk(unitA.appId, skillA, 'forgetting'), mk(unitA.appId, skillA2, 'weak')], at: Date.now() });
   const item = (sk: string) => ({ unitKey: unitA.key, skillId: sk, appId: unitA.appId, label: sk, difficulty: 3 });
@@ -209,6 +207,14 @@ console.log('[6] 保存');
 {
   check(SAVE_KEYS.today === 'catwars-today-v1' && (NON_STORE_KEYS as readonly string[]).includes('today') && !(STORE_IDS as readonly string[]).includes('today'), 'today は ストアでない鍵（サーバに送る セーブに 入れない）');
   check(isProfileKey(SAVE_KEYS.today), '学級／おためし の入れかえの対象（その子の きょうの分）');
+}
+
+
+console.log('[7] 読む前（kit の はじめの 値）');
+{
+  _resetDueForTest();
+  setDue('s1', { ok: true, due: [], at: 0 });
+  check(!useDue.getState().known, 'kit が 読む前に 返す { ok: true, at: 0 } では「分かった」に しない（きょうの 3つを 早く 決めない）');
 }
 
 console.log(fails === 0 ? '\nぜんぶ 合格' : `\n${fails} こ 不合格`);

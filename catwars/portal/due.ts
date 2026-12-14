@@ -109,7 +109,8 @@ export function setDue(studentId: string | null, res: { ok: boolean; due: readon
   const cleared = prev.studentId === studentId ? prev.cleared : readToday().cleared;
   const raw = dueForPack(res.due);
   const at = res.at;
-  const known = res.ok || res.at > 0;
+  // 読めたかは at（読んだ時刻）で 決める。kit の useDueSkills は 読む前に { ok: true, at: 0 } を 返すので、ok だけでは「読めて 0こ」と まちがえる
+  const known = res.at > 0;
   useDue.setState({ studentId, raw, at, known, cleared, ...derive({ raw, at, cleared }) });
 }
 

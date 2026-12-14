@@ -33,7 +33,7 @@ export const ExpeditionCard: React.FC<{ expedition: Expedition; locked?: string 
   return (
     <Card icon="expedition" title="週がわりの 遠征" data-testid="expedition-card"
       sub={<>「{e.rule.name}」・あと {left}日で つぎの 遠征</>}
-      right={<span className="flex flex-col items-end"><span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>今週の きみ</span><StarRow n={mine ?? null} size={16} /></span>}
+      right={<span className="hidden min-[480px]:flex flex-col items-end"><span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>今週の きみ</span><StarRow n={mine ?? null} size={16} /></span>}
       lockReason={locked ?? undefined} locked={!!locked}
       onClick={onOpen} />
   );
