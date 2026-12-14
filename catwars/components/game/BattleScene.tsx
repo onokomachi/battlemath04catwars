@@ -1393,8 +1393,9 @@ export const BattleScene: React.FC<Props> = ({
                 }
 
                 const isDamaged = damagedEntities.has(e.id);
-                // 絵の表示だけ 大きくする（sim の座標・当たり・箱の大きさは そのまま）。小さい子ほど 大きく（さいだい ×1.6。体が 58px 以上の子は そのまま）
-                const spriteScale = e.type === 'TROOP' ? Math.max(1, Math.min(1.6, 58 / width)) : 1;
+                // 絵の表示だけ 大きくする（sim の座標・当たり・箱の大きさは そのまま）。小さい子ほど 大きく（さいだい ×1.9。体が 68px 以上の子は そのまま）。
+                // 2026-12-14：新しい絵は 背が高く 細いので、まるい むかしの絵と 同じ くらいに 見えるよう 58→68・×1.6→×1.9 に 少し 大きくした（強さ・当たりは かえない）
+                const spriteScale = e.type === 'TROOP' ? Math.max(1, Math.min(1.9, 68 / width)) : 1;
                 const lift = Math.round((spriteScale - 1) * height * 0.62);
 
                 return (

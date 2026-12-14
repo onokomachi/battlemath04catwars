@@ -63,8 +63,9 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
                   className="cw-card cw-press flex flex-col items-center p-3 text-center" style={famTone(fam.accent)}>
                   <div className="relative">
                     <img src={getCharacterSprite(fam.spriteFamily, stage)} alt={form.name}
-                      style={{ width: 72, height: 72, objectFit: 'contain' }} draggable={false} />
-                    <span className="cw-chip font-cw-num absolute -top-1 -right-3" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', boxShadow: `inset 0 0 0 1.5px ${fam.accent}` }}>Lv{entry.level}</span>
+                      style={{ width: 80, height: 80, objectFit: 'contain' }} draggable={false} />
+                    {/* Lv の しるしは 絵の すぐ そと（新しい絵は 背が高く、右上に ボードや 武器が くるため 絵に かさねない） */}
+                    <span className="cw-chip font-cw-num absolute -top-1 -right-11" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', boxShadow: `inset 0 0 0 1.5px ${fam.accent}` }}>Lv{entry.level}</span>
                   </div>
                   <div className="font-extrabold text-cw-16 mt-1 leading-tight" style={{ color: 'var(--cw-fg)' }}>{form.name}</div>
                   <div className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>{fam.displayName}・進化{stage}</div>
