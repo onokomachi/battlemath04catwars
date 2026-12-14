@@ -46,13 +46,6 @@ import {
 } from '../../portal/versusSync';
 import { openLink, type LinkHandle } from '../../net/broadcastLink';
 
-// ── ホームの カード ───────────────────────────────────────────────
-export const VersusCard: React.FC<{ locked?: string | null; onOpen: () => void }> = ({ locked, onOpen }) => (
-  <Card icon="versus" title="となりの 子と たいせん" data-testid="versus-card"
-    sub="2人で 同時に。コンピュータとの れんしゅうも できる"
-    lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
-);
-
 // ── つかう 文 ─────────────────────────────────────────────────────
 const ERROR_TEXT: Record<VersusErrorKind, string> = {
   closed: 'せんせいが まだ ひらいていないよ',

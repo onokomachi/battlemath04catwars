@@ -269,5 +269,7 @@ button.cw-card:hover:not([aria-disabled="true"]) { box-shadow: var(--cw-shadow-p
 /* スマホ縦の 戦闘（BattleScene の compact。docs/UI_STYLE.md §9）：kit の 体験の帯（TrialBanner。下に fixed・z-index 9990・クラス名なし）は
    下の ボタンを ふさぐので かくし、上の帯の「たいけん」チップに かえる。条件は usePortraitPhone.ts の PORTRAIT_PHONE_QUERY と同じ */
 @media (orientation: portrait) and (max-width: 600px) {
-  body.cw-battle-compact [style*="z-index: 9990"] { display: none !important; }
+  /* 今の kit は クラス名なし（style の z-index）・新しい kit は .lak-trial-banner。どちらでも 当たるように 2つ ならべる */
+  body.cw-battle-compact [style*="z-index: 9990"],
+  body.cw-battle-compact .lak-trial-banner { display: none !important; }
 }
