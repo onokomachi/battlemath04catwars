@@ -206,7 +206,7 @@ button.cw-card:hover:not([aria-disabled="true"]) { background: #2e2170; }
 @keyframes cw-fade { from { opacity: 0; } to { opacity: 1; } }
 
 
-/* 案内役（サクにゃん）の 光る枠：まわりを うす暗く（枠の外だけ）・枠は 行動の色の 3px。点滅しない。うつるときだけ 動く（「動きを減らす」では 止める） */
+/* 案内役（スケにゃん）の 光る枠：まわりを うす暗く（枠の外だけ）・枠は 行動の色の 3px。点滅しない。うつるときだけ 動く（「動きを減らす」では 止める） */
 .cw-guide-ring {
   position: fixed; pointer-events: none; border-radius: var(--cw-r-md);
   box-shadow: 0 0 0 3px var(--cw-action), 0 0 0 6px var(--cw-ink), 0 0 0 9999px rgba(10, 5, 32, 0.66);

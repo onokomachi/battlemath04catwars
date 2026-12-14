@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button';
 import { Panel } from '../components/ui/Panel';
 import { Icon } from '../components/ui/icons';
 import { useOptionalImage } from '../components/ui/useOptionalImage';
+import { PopVideo, popVideoSeenToday, markPopVideoSeen } from '../components/ui/PopVideo';
 import { GUIDES, GUIDE_NAME, guideArt, type GuideFace, type GuideId } from './guides';
 import { useGuideStore, openGuide } from './useGuide';
 
@@ -23,6 +24,15 @@ export const GuideFaceImg: React.FC<{ face: GuideFace; size?: number; className?
   return src
     ? <img src={src} alt="" draggable={false} width={size} height={size} className={`object-contain flex-shrink-0 ${className}`} style={{ width: size, height: size }} data-testid="guide-face" data-face={face} />
     : <span aria-hidden className={`flex-shrink-0 ${className}`} style={{ width: size, height: size }} />;
+};
+
+/** 1こま目の 顔：その日 はじめてなら あいさつの 動画（guide-hello）。無い・動きを減らす・2回目は いつもの 顔（docs/UI_STYLE.md §10） */
+const GuideHello: React.FC<{ face: GuideFace }> = ({ face }) => {
+  const [play] = useState(() => !popVideoSeenToday('guide-hello'));
+  const img = <GuideFaceImg face={face} size={96} />;
+  if (!play) return img;
+  return <PopVideo name="guide-hello" maxMs={8000} className="object-contain flex-shrink-0" style={{ width: 96, height: 96 }}
+    fallback={img} onReady={() => markPopVideoSeen('guide-hello')} data-testid="guide-hello-video" />;
 };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -92,7 +102,7 @@ export const GuideTour: React.FC = () => {
         <Panel strong className="cw-enter w-full max-w-[640px] pointer-events-auto" data-testid="guide-panel"
           style={{ boxShadow: 'var(--cw-lit-action)' }}>
           <div className="flex items-start gap-3">
-            <GuideFaceImg face={step.face} size={96} />
+            {active.step === 0 ? <GuideHello key={def.id} face={step.face} /> : <GuideFaceImg face={step.face} size={96} />}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-action)' }}>{GUIDE_NAME}</span>

@@ -6,7 +6,7 @@
 export const MEDIA_BASE = 'https://learning-media-snowy.vercel.app/videos/catwars';
 
 /** 動画の名前（置き場の `<name>.webm`（先）→ `<name>.mp4`） */
-export type PopVideoName = 'home-loop' | 'sortie' | 'victory' | 'evolve' | 'capsule-open';
+export type PopVideoName = 'home-loop' | 'sortie' | 'victory' | 'evolve' | 'capsule-open' | 'guide-hello';
 
 export const popVideoUrls = (name: PopVideoName): { webm: string; mp4: string } => ({
   webm: `${MEDIA_BASE}/${name}.webm`,

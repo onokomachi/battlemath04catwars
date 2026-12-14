@@ -15,7 +15,7 @@ interface TitleBarProps {
   backTestId?: string;
   /** 右がわ（💠などの 数・ボタン） */
   right?: React.ReactNode;
-  /** 案内役（サクにゃん）の「？」ボタン。おすと この画面の あんないを 何度でも 見られる（guide/guides.ts） */
+  /** 案内役（スケにゃん）の「？」ボタン。おすと この画面の あんないを 何度でも 見られる（guide/guides.ts） */
   help?: GuideId;
   className?: string;
   'data-testid'?: string;
