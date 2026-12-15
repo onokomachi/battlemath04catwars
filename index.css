@@ -307,3 +307,7 @@ button.cw-card:hover:not([aria-disabled="true"]) { background: #2e2170; }
   body.cw-battle-compact [style*="z-index: 9990"],
   body.cw-battle-compact .lak-trial-banner { display: none !important; }
 }
+
+/* 体験版：kit の 下の 帯（TrialBanner。下に fixed）は 下の ボタン・出撃ボタンを ふさぐので どの画面でも かくす。
+   かわりに 画面の 上の 帯（TitleBar）の よこに 小さな「たいけん」（ui/TrialChip。押すと「おわる」）。 */
+.lak-trial-banner, [data-lak="trial-banner"] { display: none !important; }

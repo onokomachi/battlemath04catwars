@@ -20,6 +20,7 @@ import { CREDIT_PER_CORRECT } from '../../data/rewards';
 import { difficultyFactor } from '../../data/problemWeights';
 import { useReviewStore } from '../../store/useReviewStore';
 import { sfx } from '../../utils/audioEngine';
+import { quickDeployCell, laneOf } from '../../utils/quickDeploy';
 import { TerrainLayer } from '../game/TerrainLayer';
 import { RangeSelect } from '../game/RangeSelect';
 import { DetRNG } from '../../sim/rng';
@@ -752,6 +753,17 @@ const PlacePanel: React.FC<{ match: VersusMatch; oppLabel: string }> = ({ match,
     if (!sel || troopCost(sel) > left || draft.length >= MAX_PLACED || count(sel) >= MAX_PER_FAMILY) { sfx.incorrect?.(); return; }
     match.setDraft([...draft, { id: sel, x, y }]); sfx.select?.();
   };
+  /** 同じ ネコの 札を もういちど おすと、いちばん 前（あいて がわ）で レーンの まん中に 近い ますに おく（2026-12-15）。ますを おして おく やりかたも そのまま */
+  const quickPut = (id: string) => {
+    if (done) return;
+    if (troopCost(id) > left || draft.length >= MAX_PLACED || count(id) >= MAX_PER_FAMILY) { sfx.incorrect?.(); return; }
+    const cells = placeableCells(map);
+    const lane = laneOf(cells, GRID_W);
+    const used = new Set(draft.map((u) => `${u.x},${u.y}`));
+    const cell = lane ? quickDeployCell(cells, { towardRight: true, centerY: lane.centerY, occupied: used, blocked: (x, y) => used.has(`${x},${y}`) }) : null;
+    if (!cell) { sfx.incorrect?.(); return; }
+    match.setDraft([...draft, { id, x: cell.x, y: cell.y }]); sfx.select?.();
+  };
   const auto = () => {
     if (done) return;
     match.setDraft(smartPlacement(new DetRNG((Date.now() >>> 0) || 1), match.formation, energy, map));
@@ -780,7 +792,7 @@ const PlacePanel: React.FC<{ match: VersusMatch; oppLabel: string }> = ({ match,
             const c = troopCost(id);
             const can = c <= left && count(id) < MAX_PER_FAMILY;
             return (
-              <button key={id} type="button" onClick={() => setSel(id)} disabled={done} data-testid={`unit-${id}`} aria-pressed={sel === id}
+              <button key={id} type="button" onClick={() => { if (sel === id) quickPut(id); else setSel(id); }} disabled={done} data-testid={`unit-${id}`} aria-pressed={sel === id}
                 className={`cw-seg cw-press cw-tone-action min-h-[52px] px-2 flex items-center gap-2 text-left ${sel === id ? 'is-on' : ''}`}
                 style={{ opacity: done || can || sel === id ? 1 : 0.6 }}>
                 <img src={spriteOf(id)} alt="" className="w-9 h-9 object-contain flex-shrink-0" draggable={false} />

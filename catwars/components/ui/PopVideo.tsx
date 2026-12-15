@@ -30,11 +30,11 @@ function readSeen(): SeenMap {
   try { return JSON.parse(localStorage.getItem(SAVE_KEYS.popVideo) ?? '{}') as SeenMap; } catch { return {}; }
 }
 /** その日は もう 見せたか（端末にだけ のこす） */
-export function popVideoSeenToday(name: PopVideoName): boolean {
+export function popVideoSeenToday(name: PopVideoName | 'title'): boolean {
   return readSeen()[name] === todayKey();
 }
 /** 「その日は 見せた」と 覚える */
-export function markPopVideoSeen(name: PopVideoName): void {
+export function markPopVideoSeen(name: PopVideoName | 'title'): void {
   try { localStorage.setItem(SAVE_KEYS.popVideo, JSON.stringify({ ...readSeen(), [name]: todayKey() })); } catch { /* のこせなくても 遊べる */ }
 }
 
@@ -43,6 +43,8 @@ export type PopVideoEnd = 'ended' | 'failed' | 'skipped' | 'timeout';
 interface PopVideoProps {
   name: PopVideoName;
   loop?: boolean;
+  /** 音を ミュートに するか（既定は ミュート。オープニングの「おと」ボタンだけ はずす） */
+  muted?: boolean;
   className?: string;
   style?: React.CSSProperties;
   /** 動画が 出ない（動きを減らす・データ節約・読めない）あいだ／出るまで 出す 代わりの 絵 */
@@ -59,7 +61,7 @@ interface PopVideoProps {
 }
 
 /** 短い 動画を 出す。出ない・読めないときは `fallback`（無ければ 何も 出さない） */
-export const PopVideo: React.FC<PopVideoProps> = ({ name, loop = false, className = '', style, fallback = null, onReady, onDone, maxMs, startMs = 4000, ...rest }) => {
+export const PopVideo: React.FC<PopVideoProps> = ({ name, loop = false, muted = true, className = '', style, fallback = null, onReady, onDone, maxMs, startMs = 4000, ...rest }) => {
   const allowed = useRef(popVideoAllowed()).current;
   const [state, setState] = useState<'loading' | 'ready' | 'gone'>(allowed ? 'loading' : 'gone');
   const ref = useRef<HTMLVideoElement | null>(null);
@@ -91,7 +93,7 @@ export const PopVideo: React.FC<PopVideoProps> = ({ name, loop = false, classNam
       {state === 'loading' && fallback}
       <video
         ref={ref}
-        muted playsInline preload="none" loop={loop} aria-hidden
+        muted={muted} playsInline preload="none" loop={loop} aria-hidden
         draggable={false}
         className={className}
         style={{ ...style, ...(state === 'loading' ? { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' } : null) }}

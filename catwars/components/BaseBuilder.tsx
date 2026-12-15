@@ -17,7 +17,8 @@ import { ResearchImg } from '../research/ResearchArt';
 import { BATTLE_MAP_BY_ID, zoneSize } from '../data/battleMaps';
 import { CampaignChapter } from '../data/campaign';
 import { sfx } from '../utils/audioEngine';
-import { Button, Chip, FacilityImg, Icon, ScrollFade, StatPill, TitleBar } from './ui';
+import { Button, Chip, FacilityImg, Icon, Panel, ScrollFade, StatPill, TitleBar } from './ui';
+import { usePortraitPhone } from '../utils/usePortraitPhone';
 
 // 陣地に置ける施設（コアは必須・いつも1つ）／戦場には出ないが、持っていると はたらく施設
 const PLACEABLE: BuildingType[] = PLACEABLE_FACILITIES;
@@ -65,6 +66,9 @@ interface Props {
  */
 export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proceedSlot, proceedBusy, enemyBase, onLayoutEdited }) => {
   useFirstVisitGuide('base');
+  /** スマホ縦：注釈は 1行の 小さな 札に まとめ・盤面は 自陣のまわりだけ 大きく・施設カードは 小さく・出撃ボタンは 下に 固定（2026-12-15。docs/UI_STYLE.md §11） */
+  const phone = usePortraitPhone();
+  const [infoOpen, setInfoOpen] = useState(false);
   const map: BattleMap = BATTLE_MAP_BY_ID[chapter.mapId];
   const base = useBaseStore();
   const credits = Math.floor(usePlayerStore(s => s.resources.gold));
@@ -212,6 +216,9 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   // 固定サイズだと iPad 横向きで盤面が小さく、まわりが余ってしまう。
   const boardRef = React.useRef<HTMLDivElement | null>(null);
   const [cell, setCell] = useState(22);
+  // スマホ縦：自陣ゾーンの まわり（左はしから ゾーンの 右 +3 マス）だけを 大きく 出す（全体を 入れると 1マスが 14px で おしにくい）
+  const xOff = phone ? Math.max(0, zone.xMin - 1) : 0;
+  const viewCols = phone ? Math.min(GRID_W, zone.xMax + 1 + 3) - xOff : GRID_W;
   React.useLayoutEffect(() => {
     const fit = () => {
       const el = boardRef.current;
@@ -219,7 +226,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
       const w = el.clientWidth - 8;
       const h = el.clientHeight - 8;
       if (w <= 0 || h <= 0) return;
-      setCell(Math.max(14, Math.min(44, Math.floor(Math.min(w / GRID_W, h / GRID_H)))));
+      setCell(Math.max(14, Math.min(44, Math.floor(Math.min(w / viewCols, h / GRID_H)))));
     };
     fit();
     const el = boardRef.current;
@@ -230,7 +237,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [viewCols]);
   const CELL = cell;
   const enemyBaseList = (enemyBase ?? map.enemyBase).filter(e => !placedFootprintHidden(e));
 
@@ -253,12 +260,12 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
     const canBuy = bCost != null && credits >= bCost;
     const canUp = uCost != null && credits >= uCost;
     return (
-      <div className="flex-shrink-0 flex flex-col gap-1.5 w-[128px] min-[900px]:w-[100px] min-[1200px]:w-[128px]" data-facility={type}>
-        <button type="button" className={`cw-card cw-press cw-tone-action flex flex-col items-center gap-0.5 px-2 py-2 w-full flex-1 ${sel ? 'cw-card-on' : ''}`}
+      <div className={`flex-shrink-0 flex flex-col gap-1.5 ${phone ? 'w-[104px]' : 'w-[128px] min-[900px]:w-[100px] min-[1200px]:w-[128px]'}`} data-facility={type}>
+        <button type="button" className={`cw-card cw-press cw-tone-action flex flex-col items-center gap-0.5 ${phone ? 'px-1 py-1.5' : 'px-2 py-2'} w-full flex-1 ${sel ? 'cw-card-on' : ''}`}
           aria-pressed={sel} aria-disabled={!placeable || own <= 0 || undefined}
           style={{ background: sel ? 'var(--tone-bg)' : undefined, opacity: own > 0 ? 1 : 0.8 }}
           onClick={() => { if (placeable && own > 0) setSelected(sel ? null : type); }}>
-          <FacilityImg type={type} size={40} style={{ filter: own > 0 ? undefined : 'grayscale(1) brightness(.8)' }} />
+          <FacilityImg type={type} size={phone ? 32 : 40} style={{ filter: own > 0 ? undefined : 'grayscale(1) brightness(.8)' }} />
           <span className="text-cw-14 font-extrabold leading-tight" style={{ color: 'var(--cw-fg)' }}>{isCore ? 'コア' : st.name}</span>
           <span className="flex items-center gap-2 text-cw-12 font-bold">
             <span className="font-cw-num" style={{ color: 'var(--cw-reward)' }}>Lv{lv}</span>
@@ -267,7 +274,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
           <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-growth)' }}>
             {isCore ? 'いつも動く' : placeable && own > 0 ? `のこり${sp}` : '\u00A0'}
           </span>
-          <span className="text-cw-12 leading-tight text-center" style={{ color: 'var(--cw-fg-2)' }}>{effectNote(type, lv, isCore ? 1 : own, fx)}</span>
+          {!phone && <span className="text-cw-12 leading-tight text-center" style={{ color: 'var(--cw-fg-2)' }}>{effectNote(type, lv, isCore ? 1 : own, fx)}</span>}
           {marks.map((d) => (
             <span key={d.key} data-testid={`mod-${d.key}`} className="text-cw-12 font-bold leading-tight text-center rounded-cw-pill px-1.5" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-rare)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)' }}>
               <Icon name="bulb" size={14} className="inline-block align-[-2px] mr-0.5" />改造 {d.name}
@@ -296,7 +303,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col overflow-hidden">
       <TitleBar title="陣地づくり" onBack={onBack} help="base" subtitle={<>第{chapter.no}章「{chapter.title}」／{map.name}</>}
-        right={<StatPill icon="credit" value={credits} label="クレジット" data-testid="credits" />} />
+        right={phone ? undefined : <StatPill icon="credit" value={credits} label="クレジット" data-testid="credits" />} />
 
       {msg && (
         <div role="status" className="cw-panel cw-panel-strong cw-enter fixed top-[72px] left-1/2 -translate-x-1/2 z-40 text-cw-14 font-bold px-5 py-2 rounded-cw-pill max-w-[92vw] text-center"
@@ -305,8 +312,38 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
         </div>
       )}
 
+      {/* スマホ縦：ゾーン・きょうの力を 1行の 小さな 札に まとめる（くわしくは「?」） */}
+      {phone && (
+        <div className="px-3 pt-2 pb-1 flex-shrink-0">
+          <div className="flex items-center gap-2">
+            <StatPill icon="credit" value={credits} label="クレジット" data-testid="credits" />
+            <span data-testid="active-limit" className="cw-chip cw-tone-reward !text-cw-14 !px-2.5 min-w-0 flex-1 justify-center">
+              <span className="truncate">動かせる {runnable}/{ownedPlaceable}・あと {toNext}問で +1</span>
+            </span>
+            <button type="button" aria-expanded={infoOpen} aria-label="くわしく" data-testid="base-info"
+              onClick={() => { sfx.tap(); setInfoOpen((v) => !v); }}
+              className={`cw-btn cw-press cw-btn-secondary min-h-[44px] min-w-[44px] !px-0 flex-shrink-0 ${infoOpen ? 'cw-card-on' : ''}`}><Icon name="bulb" size={26} /></button>
+          </div>
+          {infoOpen && (
+            <Panel pad={false} className="mt-2 p-3 cw-enter" data-testid="base-info-panel">
+              <ul className="text-cw-14 space-y-1.5" style={{ color: 'var(--cw-fg)' }}>
+                <li><Icon name="target" size={18} className="inline-block align-[-3px] mr-1.5" />この章の陣地 {zs.w}×{zs.h}マス（{zs.w >= 9 ? 'ひろい！' : zs.w <= 5 ? 'せまい…' : 'ふつうの広さ'}）</li>
+                <li data-testid="reach-note"><Icon name="cats" size={18} className="inline-block align-[-3px] mr-1.5" />ネコを 出せるのは コアと キャンプの まわり</li>
+                <li><Icon name="buff" size={18} className="inline-block align-[-3px] mr-1.5" />まちがえずに といた数で きょう 動かせる 施設が ふえるよ</li>
+                <li className="flex items-center gap-3 text-cw-12" style={{ color: 'var(--cw-fg-2)' }}>
+                  <span className="flex items-center gap-1"><Icon name="cats" size={18} />{loadout.unlockedTroopTypes.length}系統</span>
+                  <span className="flex items-center gap-1"><Icon name="heal" size={18} />ヒール{loadout.healCharges}</span>
+                  <span className="flex items-center gap-1"><Icon name="rage" size={18} />レイジ{loadout.rageCharges}</span>
+                  {inactive.length > 0 && <span>「ねむり」＝きょうは 止まっている</span>}
+                </li>
+              </ul>
+            </Panel>
+          )}
+        </div>
+      )}
+
       {/* ゾーン・きょうの力 */}
-      <div className="px-4 py-2 flex items-center gap-x-2 gap-y-1 flex-wrap flex-shrink-0">
+      {!phone && <div className="px-4 py-2 flex items-center gap-x-2 gap-y-1 flex-wrap flex-shrink-0">
         <Chip tone="action">この章の陣地 {zs.w}×{zs.h}マス（{zs.w >= 9 ? 'ひろい！' : zs.w <= 5 ? 'せまい…' : 'ふつうの広さ'}）</Chip>
         <span data-testid="reach-note"><Chip tone="cat">ネコを 出せるのは コアと キャンプの まわり</Chip></span>
         <span data-testid="active-limit"><Chip tone="reward">きょう 動かせる施設：{runnable}／{ownedPlaceable}　あと {toNext}問 まちがえずに とくと +1</Chip></span>
@@ -316,11 +353,12 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
           <span className="flex items-center gap-1"><Icon name="rage" size={20} />レイジ{loadout.rageCharges}</span>
         </span>
         {inactive.length > 0 && <span className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>「ねむり」＝きょうは 止まっている（先に おいた順に 動く）</span>}
-      </div>
+      </div>}
 
       {/* 盤面 */}
       <div ref={boardRef} className="flex-1 min-h-0 overflow-auto px-2 py-1 flex items-center justify-center" data-guide="base-field">
-        <div className="cw-board" style={{ position: 'relative', width: GRID_W * CELL, height: GRID_H * CELL, flexShrink: 0 }}>
+        <div style={{ width: viewCols * CELL, height: GRID_H * CELL, overflow: phone ? 'hidden' : undefined, flexShrink: 0 }}>
+        <div className="cw-board" style={{ position: 'relative', width: GRID_W * CELL, height: GRID_H * CELL, flexShrink: 0, marginLeft: -xOff * CELL }}>
           {Array.from({ length: GRID_H }, (_, y) =>
             Array.from({ length: GRID_W }, (_, x) => {
               const t = terrainAt(x, y);
@@ -377,6 +415,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
             background: 'var(--cw-action)', color: 'var(--cw-on-color)', pointerEvents: 'none',
           }}>じぶんの 陣地</span>
         </div>
+        </div>
       </div>
 
       {/* 施設のカード・出撃 */}
@@ -396,16 +435,16 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
               </div>
             ))}
           </ScrollFade>
-          <p className="text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }}>
+          {(!phone || selected) && <p className="text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }}>
             {selected
               ? `青いわくの中をタップして「${BUILDING_STATS[selected].name}」をおく。おいたものをタップすると はずれるよ`
               : '💠で 施設を 買って レベルを 上げよう。施設は ずっと のこるよ。きょう 動かせる数は、まちがえずに といた数で ふえる'}
-          </p>
+          </p>}
         </div>
         {onProceed && (
           <div className="min-[900px]:w-[210px] min-[1200px]:w-[260px] flex-shrink-0 flex flex-col justify-end">
             {proceedSlot}
-            <Button variant="primary" size="xl" fullWidth className="mb-1 min-[900px]:max-[1199px]:!text-cw-16 min-[900px]:max-[1199px]:!px-3" disabled={proceedBusy} data-testid="sortie-go"
+            <Button variant="primary" size={phone ? 'lg' : 'xl'} fullWidth className="mb-1 min-[900px]:max-[1199px]:!text-cw-16 min-[900px]:max-[1199px]:!px-3" disabled={proceedBusy} data-testid="sortie-go"
               onClick={() => { if (proceedBusy) return; sfx.select(); onProceed(); }}>
               <Icon name="sortie" size={30} />{proceedBusy ? 'じゅんびちゅう…' : 'この陣地で 出撃！'}
             </Button>
