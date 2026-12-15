@@ -8,6 +8,8 @@ import { useArmyStore, effectiveFormation, FORMATION_SIZE } from '../../store/us
 import { useBaseStore } from '../../store/useBaseStore';
 import { useProgressStore } from '../../store/useProgressStore';
 import { unlockedFamilies } from '../../utils/battleLoadout';
+import { useResearchStore } from '../../store/useResearchStore';
+import { effectsOf } from '../../research/core';
 import { barracksNeededFor } from '../../data/facilities';
 import { sfx } from '../../utils/audioEngine';
 import { useStudyStore } from '../../store/useStudyStore';
@@ -65,7 +67,8 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
   /** 開いているスキルの数を ★ で（スキルの無い系統は 空） */
   const skillStars = (id: string): string => (skillsForFamily(id).length ? '★'.repeat(familySkillIds(id, perfect).length) : '');
 
-  const unlocked = useMemo(() => unlockedFamilies(owned, permanentUnlocks), [owned, permanentUnlocks]);
+  const researchRows = useResearchStore(s => s.r);
+  const unlocked = useMemo(() => unlockedFamilies(owned, permanentUnlocks, effectsOf({ r: researchRows })), [owned, permanentUnlocks, researchRows]);
   const formation = useMemo(() => effectiveFormation(saved, unlocked), [saved, unlocked]);
   const td = difficulty ?? tierDifficulty(chapter, tier);
   const warnings = formationWarnings(formation, td.unitPool);
