@@ -26,8 +26,8 @@ import { WINS_FOR_BOSS } from './core';
 export const REGION_DEFENSE = 1.0;
 /** 区画の 戦い：敵の 出る はやさに かける */
 export const REGION_SPAWN = 1.25;
-/** 区画の 戦い：敵の 兵の HP・こうげきに かける */
-export const REGION_POWER = 1.36;
+/** 区画の 戦い：敵の 兵の HP・こうげきに かける（段階5で 1.36 → 1.5。「ふつう」90% → 84%。docs/REBUILD_SPEC.md §10・§14） */
+export const REGION_POWER = 1.5;
 /** 主：何体めの 増援のところで 主が わりこむか */
 export const BOSS_AT = 8;
 /** 主の シールドの まいすう（ふくしゅうカードを といて わる） */
@@ -40,7 +40,7 @@ export const BOSS_SPAWN = 1.25;
 export const BOSS_POWER = 1.4;
 
 /** 第7・8章の 戦場は 守りが 厚いので 兵の 強さを 少し ゆるめる（想定プレイヤーで 測って 決めた） */
-export const CHAPTER_EASE: Record<number, number> = { 7: 0.95, 8: 0.9 };
+export const CHAPTER_EASE: Record<number, number> = { 7: 0.92, 8: 0.87 };
 
 export const chapterOfRegion = (r: RegionDef): CampaignChapter => CAMPAIGN.find((c) => c.no === r.chapterNo) ?? CAMPAIGN[1];
 

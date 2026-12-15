@@ -15,9 +15,9 @@ import { territoryDifficulty, territoryChapter, territorySetup, chapterOfRegion,
 import { LEGEND_BY_ID, REPEL_WINS, type LegendDef, type LegendId } from './core';
 
 /** 撃退戦：区画の 戦いの 敵の HP・こうげきに かける */
-export const REPEL_POWER = 1.2;
+export const REPEL_POWER = 1.1;
 /** 試練：区画の 戦いの 敵の HP・こうげきに かける */
-export const TRIAL_POWER = 1.3;
+export const TRIAL_POWER = 1.2;
 /** 試練：敵の 出る はやさに かける */
 export const TRIAL_SPAWN = 1.06;
 

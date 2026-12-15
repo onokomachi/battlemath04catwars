@@ -296,7 +296,9 @@ async function balance(): Promise<void> {
   const MAXSEC = Number(process.env.MAXSEC ?? 300);
   const only = process.env.ONLY?.split(',');
   console.log(`月の ちずの バランス（15区画 × レベル ${LEVELS.join('/')}・各 ${RUNS}回）  ふ＝ふつう と＝とかない（勝った数）・ふつうが勝つまでに 解いた問題の平均`);
+  const part = process.env.PART;   // region＝区画の 戦いだけ・boss＝主だけ（数を 調整する とき 早く 測るため）
   for (const boss of [false, true]) {
+    if ((part === 'region' && boss) || (part === 'boss' && !boss)) continue;
     let w = 0, n = 0, ns = 0, prob = 0, probN = 0;
     const byLv: Record<number, [number, number]> = {};
     const weak: string[] = [];

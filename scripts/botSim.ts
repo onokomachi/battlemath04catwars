@@ -596,3 +596,43 @@ export function playLegend(id: LegendId, trial: boolean, level: number, seed: nu
     peakEntities: peak, problems: bot.problems, corrects: bot.corrects, checksum,
   };
 }
+
+// ── パトロール（段階5・2026-12-15）──────────────────────────────
+// 画面（CatWars.tsx → BattleScene）と同じ組み立て：patrolSetup（小さい 波・小さい 敵の 基地・問題カード 3まい）。
+import { patrolSetup } from '../catwars/patrol/setup';
+import { PATROL_CARDS, type PatrolPlan } from '../catwars/patrol/core';
+
+/** パトロールを 1試合（同じ unit・level・seed なら必ず同じ結果）。カードは 3まいまで（根気より 小さい） */
+export function playPatrol(unit: string, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
+  const plan: PatrolPlan = { source: 'units', items: [], units: [unit] };
+  const su = patrolSetup(plan, level);
+  if (!su) throw new Error(`パトロールを 組めない: ${unit}`);
+  const kit = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, su.map);
+  const built = buildSimConfig({
+    mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
+    p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
+  });
+  const cfg = withResearchCfg(opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built, opts.research);
+  const runner = new SimRunner(cfg, {
+    defenderBuildings: su.enemyBase,
+    playerBuildings: kit.buildings,
+    spellCharges: { P1: { HEAL: 2, RAGE: 2 }, P2: { HEAL: 0, RAGE: 0 } },
+  });
+  const special = su.difficulty.unitPool.some(k => k === 'flyer' || k === 'guard' || k === 'medic' || k === 'kamikaze');
+  const bot = new BotPlayer(runner, opts.skill ?? NORMAL_SKILL, seed ^ 0x5bf03635, special, PATROL_CARDS);
+  const maxTicks = (opts.maxSeconds ?? 300) * TICKS_PER_SEC;
+  let peak = 0;
+  for (let i = 0; i < maxTicks; i++) {
+    bot.think();
+    runner.advance(TICK_MS, bot);
+    if (i % 20 === 0 && runner.state.entities.length > peak) peak = runner.state.entities.length;
+    if (runner.state.result) break;
+  }
+  const s = runner.state;
+  const checksum = `${s.tick}|${s.result}|${s.ai.spawnCount}|${s.entities.length}|${s.rngState}|${Math.round(s.players.P1.energy)}|`
+    + s.entities.map(x => `${x.id}:${Math.round(x.hp)}:${x.x.toFixed(2)},${x.y.toFixed(2)}`).join(';');
+  return {
+    win: s.result === 'P1', seconds: runner.tick / TICKS_PER_SEC, enemySpawned: s.ai.spawnCount,
+    peakEntities: peak, problems: bot.problems, corrects: bot.corrects, checksum,
+  };
+}

@@ -11,11 +11,13 @@ Vite 6 + React 19 + TypeScript + Tailwind 3 + Zustand 5。Next.js ではない�
 
 ```bash
 npm run dev
-npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役・くんれんじょう・通信の間かくの試験・個体・研究・ビルド（終わる前に必ず）
+npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役・くんれんじょう・通信の間かくの試験・個体・研究・伝説・パトロール・ビルド（終わる前に必ず）
 npm run test:balance   # 全章の勝率（数値を変えたら流す）
 npm run test:progress  # 進み方の計算（XP・値段を変えたら流す。数秒）
 npm run test:expedition:balance  # 週がわりの遠征の 全部の戦場×ルール×レベル（遠征・sim の数値を変えたら流す。約30分）
-npm run test:territory:balance  # 月の ちず：区画の 戦い・主の 勝率（区画・主・エリアの 数を 変えたら流す。約5分。RUNS=4）
+npm run test:territory:balance  # 月の ちず：区画の 戦い・主の 勝率（区画・主・エリアの 数を 変えたら流す。約5分。RUNS=4。PART=region|boss で片方だけ）
+npm run test:patrol:balance  # パトロールの 勝率（パトロールの 数・区画の 戦いの 数を 変えたら流す。約5分）
+npm run test:28day  # 28日の 通し（仮定の 数の 見つもり。check には 入れない。数秒）
 npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あたり（対戦の数を変えたら流す。約70秒）
 ```
 
@@ -47,6 +49,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `catwars/individuals/`・`store/useIndividualStore.ts`・`components/individuals/` … **ネコの 個体と クセ**（2026-12-14 段階2。区画の 戦いに 勝つと 救出＝30％・5回めは かならず・30匹まで。クセ6しゅるい×Lv1〜4＝+5〜25％。`docs/REBUILD_SPEC.md` §11・`npm run test:individuals`・`test:individuals:balance`・e2e `scripts/e2e/individuals.mjs`）
 - `catwars/research/`・`store/useResearchStore.ts`・`components/research/` … **研究所**（2026-12-15 段階3。区画を 制圧すると 研究が ひらく・その単元で まちがえずに 3問 × ちがう3日で かんせい（日本時間・戦い と くんれんじょうの れんしゅう だけが 数える）・新しい 施設 5＋改造 10。`docs/REBUILD_SPEC.md` §12・`npm run test:research`・`test:research:balance`・e2e `scripts/e2e/research.mjs`）
 - `catwars/legends/`・`store/useLegendStore.ts`・`components/legends/` … **伝説の 宇宙ネコ（6体）**（2026-12-15 段階4。区画を ぜんぶ 制圧 → うわさ → 戦いで 15％ 出会う → げきたい3 → 試練 → 仲間（特別な 個体・出撃に 1匹まで・クセ +20%）。`docs/REBUILD_SPEC.md` §13・`npm run test:legends`・`test:legends:balance`・e2e `scripts/e2e/legends.mjs`）
+- `catwars/patrol/`・`store/usePatrolStore.ts`・`utils/settlePatrol.ts`・`components/patrol/` … **パトロール**（2026-12-15 段階5。わすれかけ 3項目から 3問の ミニ戦・問題カード 3まい・出撃の関門を とおす・その日 1回の ごほうび。`docs/REBUILD_SPEC.md` §14・`npm run test:patrol`・`test:patrol:balance`・e2e `scripts/e2e/patrol.mjs`）。28日の 通しの 見つもりは `scripts/catwars28day.ts`（`npm run test:28day`）
 - `catwars/portal/scope.ts` … **出題の範囲**（先生が SOL で閉じた単元・体験版に出していない単元は出さない。**読めないときは閉じる**。出撃のはじめに1回だけ読む。§7b）
 - `catwars/portal/netPolicy.ts` … **通信の間かくのきまり**（ばらつき・指数バックオフ・`NET` の表。通信は ぜんぶ ここの数を使う。`docs/PORTAL.md`「通信の間かくのきまり」・`npm run test:net`）
 - `docs/CATWARS_DESIGN.md` … 以前の設計の経緯（古い本体と一緒だったころのもの。経済・陣地の節は作り直しの対象）
@@ -79,6 +82,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **個体の 強さは 試合の 前に 性能表（`unitStats.P1`）へ かけるだけ（`individuals/apply.ts`）。sim は 個体・ストアを 読まない・対戦（versus）には 使わない。** 救出は「勝ち＋まちがえずに 1問いじょう」のときだけ・確率 30％と 天井（はずれ 4回→5回めは かならず）・クセの 確率・30匹を 画面に 出す・乱数は `DetRNG`（`Math.random` なし）・速さ／勝ちの数／順位を 条件にしない・クセの 上限は +25％（5枠 Lv4 でも「とかない」0％。数を変えたら `npm run test:individuals` と `test:individuals:balance`）。セーブは 1匹 約18バイト・bundle 7KB めやすの 中（`test:individuals` で 見る）。
 - **研究の 効きめは 試合の 前に 入力（`research/apply.ts`）へ かけるだけ。sim は 研究・ストアを 読まない・同時対戦には かけない。研究は 学習だけ で すすむ（まちがえずに 3問 × ちがう 3日・日本時間・💠／待つ／放置では すすまない・新しい 通信は 足さない）。** 数を かえたら `npm run test:research` と `test:research:balance`（研究ぜんぶ でも「とかない」0%・「ふつう」は 研究なしの 8割いか へらない）・`test:territory:balance`・`test:progress`。
 - **伝説の 宇宙ネコは 出会うまで 名前・すがた・絵の URL・作戦を 画面にも DOM にも 読みこみにも 出さない（かげだけ。絵は `LegendArt` が `isMet` の あとだけ）。** 出会いの 抽選は 出撃の 関門を とおした あとの `DetRNG`（`Math.random` なし）・げきたい戦／試練は「勝ち＋まちがえずに 1問いじょう」だけ 数える・戦いの 強さは 入力（`legends/setup.ts`）と 試合の 前の 性能表（`legends/apply.ts`）だけ＝sim は さわらない・クセは +20% 固定（個体の 上限 +25% を こえない）・新しい 通信は 足さない・出撃に 1匹まで。数を変えたら `npm run test:legends:balance`（げきたい 60〜80%・試練 45〜65%・とかない 0%）と `test:progress`。
+- **パトロールは わすれかけ（`portal/due.ts`）の 出題の 範囲の 中だけを まわる・わすれかけ 0 は 戦わせない（「きょうは パトロール なし。くんれんじょうへ」）・読めなくて 覚えも 無いときは 閉じる。** 戦いは 出撃の 関門（`startSortie`）を とおし、記録は 戦闘の 道（app_id `catwars`・`answerSync.ts`）の まま（新しい 通信を 足さない）。強さは 入力（`patrol/setup.ts`）だけ・sim は さわらない。ごほうびは「勝ち＋まちがえずに 1問いじょう」で **その日 1回だけ**（日本時間。💠 少し＋研究の 数 +1）・速さ／勝ちの 数は 条件に しない・セーブは `{l,n}` の 20バイト。数を 変えたら `npm run test:patrol:balance`（「ふつう」75〜90%・「とかない」0%）と `test:territory:balance`（パトロールは 区画の 戦いの 数に のる）・`test:progress`。
 - **開け閉めの読み取りは「読めないときは閉じる」・通信は `portal/netPolicy.ts` の間かく（ばらつき・指数バックオフ）を通す**（2026-12-10。kit 0.38〜の openCache）。名乗っている子は きょう読めた覚え、無ければ 出撃・くんれんじょうを止めて「つうしんが うまく いかないよ」（`UnitScope.unavailable`・`_unavailable`。自動でやりなおす）。「読めなければ 全部／開く」に戻さない。失敗をすぐ送り直さない・同じセーブ／記録を毎回送らない・固定の `setInterval` を足さない・対戦ロビーの読みなおしを 10秒より ふやさない（35人がいっせいにやり直して 全通信が 504 になった）。`docs/PORTAL.md`・`npm run test:net`。
 - **サーバに送るセーブ（`saveBundle.ts`）は めやす 7KB**（CW-6a で 遠征ぶん +0.5KB・単元が12→15になって +0.5KB。2026-12-11）。使わない記録をストアに ためない（`progress.mastery` を消した。`npm run test:portal` の [8] で大きさを見る）。
 - **週がわりの遠征のルールは 試合の前に 入力（難易度・敵の基地・ネコの性能表）を変えるだけ**（`expedition/rules.ts`）。sim の中で ルールを見ない。ルール・遠征の数を変えたら `npm run test:expedition:balance`（「とかない」0%・「ふつう」85%いじょう）。
