@@ -269,7 +269,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       if (scope.open && scope.open.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
       const p = await prepare(narrowToScope(units, scope.open), seed);
       if (!p) { setMsg('その はんいの もんだいが たりないよ'); setStep('menu'); return; }
-      // 名乗っている子は 出撃と同じ（スタミナ 1回ぶん。サーバが 数を きめる）。おためし・体験版・デモは つかわない
+      // 出撃と同じ（スタミナ 1回ぶん。名乗っている子は サーバが 数を きめる。おためし・体験版は くんれんじょうで ためた スタミナを つかう）
       // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
       const r = await startSortie(form);
       if (r.ok === false) { setMsg(r.message); setStep('menu'); return; }
@@ -441,7 +441,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       )}
 
       <Panel>
-        <SectionTitle tone="growth" right={named ? 'スタミナを 1回ぶん つかうよ' : undefined}>コンピュータと れんしゅう</SectionTitle>
+        <SectionTitle tone="growth" right={named ? 'スタミナを 1回ぶん つかうよ' : 'くんれんじょうで ためた スタミナを つかうよ'}>コンピュータと れんしゅう</SectionTitle>
         <Segmented<BotLevel> className="mt-3" label="コンピュータの つよさ" value={level} onChange={setLevel}
           options={(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => ({ value: l, label: BOT_LEVELS[l].label, tone: 'growth' as const, attrs: { 'data-testid': `bot-${l}` } }))} />
         <p className="text-cw-14 mt-2 leading-snug" style={{ color: 'var(--cw-fg-2)' }}>{BOT_LEVELS[level].blurb}</p>
