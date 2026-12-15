@@ -15,6 +15,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -55,7 +56,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
@@ -139,7 +140,7 @@ async function solveOne(page) {
 
 /** 月の ちずの 伝説の 戦い：出撃 → 作戦説明（legend-plan）→ 1問 ノーミス → 勝つ → 結果の 知らせの testid を かえす */
 async function fightLegend(page, btn, shot) {
-  await tid(page, 'territory-card').dispatchEvent('click');
+  await (await hubTid(page, 'territory-card')).dispatchEvent('click');
   await tid(page, 'territory-screen').waitFor();
   await tid(page, btn).dispatchEvent('click');
   await tid(page, 'formation-screen').waitFor({ timeout: 8000 });
@@ -169,7 +170,7 @@ for (const [tag, opts] of [
     requests.length = 0;
     page.on('request', (r) => requests.push(r.url()));
     await seed(page, legendSave());
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     await tid(page, 'legend-rumor').first().waitFor();
     assert.equal(await page.locator('[data-testid="legend-rumor"]').count(), 1, 'オーロラの 区画だけ 制圧 → うわさは 1つ');
@@ -210,7 +211,7 @@ for (const [tag, opts] of [
     assert.equal(s.stage[2], 1, '出会った（段階 1）');
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'legend-aurora').waitFor();
     assert.match(await text(page, 'legend-name'), /オーロラにゃ/);
     assert.match(await text(page, 'legend-wins'), /0\/3/);
@@ -244,7 +245,7 @@ for (const [tag, opts] of [
     await ctx?.close();
     ({ ctx, page } = await newPage(opts));
     await seed(page, legendSave({ stage: [0, 1, 3, 0, 0, 0], wins: [0, 1, 3, 0, 0, 0] }));
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     await tid(page, 'region-fight-fraction').dispatchEvent('click');
     await tid(page, 'formation-screen').waitFor({ timeout: 8000 });
@@ -260,7 +261,7 @@ for (const [tag, opts] of [
     // ずかん
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'hub-collection').dispatchEvent('click');
+    await (await hubTid(page, 'hub-collection')).dispatchEvent('click');
     await tid(page, 'collection-screen').waitFor();
     await page.locator('[data-tab="dex"]').dispatchEvent('click');
     await page.locator('[data-sub="legends"]').dispatchEvent('click');

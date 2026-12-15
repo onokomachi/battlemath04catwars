@@ -16,6 +16,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -56,7 +57,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
@@ -118,7 +119,7 @@ for (const [tag, opts] of [
   await step(`[${tag}] 区画の 戦い → 出撃メンバーの 枠で 個体を えらぶ（その系統の 個体だけ）`, async () => {
     ({ ctx, page } = await newPage(opts));
     await seed(page, SEED_INDIV);
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     assert.match(await text(page, 'rescue-chance'), /救出の チャンス 30％（この たたかいで かならず！）/);
     await uiRules(page, `${tag} 月の ちず`);
@@ -189,7 +190,7 @@ for (const [tag, opts] of [
     await ctx?.close();
     ({ ctx, page } = await newPage(opts));
     await seed(page, SEED_INDIV);
-    await tid(page, 'hub-army').dispatchEvent('click');
+    await (await hubTid(page, 'hub-army')).dispatchEvent('click');
     await tid(page, 'army-screen').waitFor();
     await page.locator('[data-tab="individual"]').dispatchEvent('click');
     await tid(page, 'indiv-tab').waitFor();
@@ -218,7 +219,7 @@ for (const [tag, opts] of [
     assert.equal((await saved(page)).l.length, 3);
     // ずかん「クセの 記録」
     await page.getByTestId('title-back').first().dispatchEvent('click');
-    await tid(page, 'hub-collection').dispatchEvent('click');
+    await (await hubTid(page, 'hub-collection')).dispatchEvent('click');
     await tid(page, 'collection-screen').waitFor();
     await page.locator('[data-tab="dex"]').dispatchEvent('click');
     await page.locator('[data-sub="quirks"]').dispatchEvent('click');
@@ -234,7 +235,7 @@ for (const [tag, opts] of [
     ({ ctx, page } = await newPage(opts));
     const full = { l: Array.from({ length: 30 }, (_, i) => [i + 1, i % 8, (i % 6) + 1, (i % 4) + 1, i % 15, 2]), n: 32, m: 0, p: [31, 3, 4, 4, 0, 5], k: {}, s: Array.from({ length: 24 }, () => 0) };
     await seed(page, full);
-    await tid(page, 'hub-army').dispatchEvent('click');
+    await (await hubTid(page, 'hub-army')).dispatchEvent('click');
     await tid(page, 'army-screen').waitFor();
     await page.locator('[data-tab="individual"]').dispatchEvent('click');
     await tid(page, 'indiv-pending').waitFor();
@@ -253,7 +254,7 @@ for (const [tag, opts] of [
     await page.evaluate(() => { const k = 'catwars-individuals-v1'; const j = JSON.parse(localStorage.getItem(k)); j.state.p = [33, 2, 3, 2, 1, 5]; localStorage.setItem(k, JSON.stringify(j)); });
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'hub-army').dispatchEvent('click');
+    await (await hubTid(page, 'hub-army')).dispatchEvent('click');
     await page.locator('[data-tab="individual"]').dispatchEvent('click');
     await tid(page, 'indiv-pending-release').dispatchEvent('click');
     await sleep(300);

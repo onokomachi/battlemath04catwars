@@ -20,6 +20,7 @@ import { CREDIT_PER_CORRECT } from '../../data/rewards';
 import { difficultyFactor } from '../../data/problemWeights';
 import { useReviewStore } from '../../store/useReviewStore';
 import { sfx } from '../../utils/audioEngine';
+import { quickDeployCell, laneOf } from '../../utils/quickDeploy';
 import { TerrainLayer } from '../game/TerrainLayer';
 import { RangeSelect } from '../game/RangeSelect';
 import { DetRNG } from '../../sim/rng';
@@ -268,7 +269,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       if (scope.open && scope.open.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
       const p = await prepare(narrowToScope(units, scope.open), seed);
       if (!p) { setMsg('その はんいの もんだいが たりないよ'); setStep('menu'); return; }
-      // 名乗っている子は 出撃と同じ（スタミナ 1回ぶん。サーバが 数を きめる）。おためし・体験版・デモは つかわない
+      // 出撃と同じ（スタミナ 1回ぶん。名乗っている子は サーバが 数を きめる。おためし・体験版は くんれんじょうで ためた スタミナを つかう）
       // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
       const r = await startSortie(form);
       if (r.ok === false) { setMsg(r.message); setStep('menu'); return; }
@@ -440,7 +441,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       )}
 
       <Panel>
-        <SectionTitle tone="growth" right={named ? 'スタミナを 1回ぶん つかうよ' : undefined}>コンピュータと れんしゅう</SectionTitle>
+        <SectionTitle tone="growth" right={named ? 'スタミナを 1回ぶん つかうよ' : 'くんれんじょうで ためた スタミナを つかうよ'}>コンピュータと れんしゅう</SectionTitle>
         <Segmented<BotLevel> className="mt-3" label="コンピュータの つよさ" value={level} onChange={setLevel}
           options={(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => ({ value: l, label: BOT_LEVELS[l].label, tone: 'growth' as const, attrs: { 'data-testid': `bot-${l}` } }))} />
         <p className="text-cw-14 mt-2 leading-snug" style={{ color: 'var(--cw-fg-2)' }}>{BOT_LEVELS[level].blurb}</p>
@@ -752,6 +753,17 @@ const PlacePanel: React.FC<{ match: VersusMatch; oppLabel: string }> = ({ match,
     if (!sel || troopCost(sel) > left || draft.length >= MAX_PLACED || count(sel) >= MAX_PER_FAMILY) { sfx.incorrect?.(); return; }
     match.setDraft([...draft, { id: sel, x, y }]); sfx.select?.();
   };
+  /** 同じ ネコの 札を もういちど おすと、いちばん 前（あいて がわ）で レーンの まん中に 近い ますに おく（2026-12-15）。ますを おして おく やりかたも そのまま */
+  const quickPut = (id: string) => {
+    if (done) return;
+    if (troopCost(id) > left || draft.length >= MAX_PLACED || count(id) >= MAX_PER_FAMILY) { sfx.incorrect?.(); return; }
+    const cells = placeableCells(map);
+    const lane = laneOf(cells, GRID_W);
+    const used = new Set(draft.map((u) => `${u.x},${u.y}`));
+    const cell = lane ? quickDeployCell(cells, { towardRight: true, centerY: lane.centerY, occupied: used, blocked: (x, y) => used.has(`${x},${y}`) }) : null;
+    if (!cell) { sfx.incorrect?.(); return; }
+    match.setDraft([...draft, { id, x: cell.x, y: cell.y }]); sfx.select?.();
+  };
   const auto = () => {
     if (done) return;
     match.setDraft(smartPlacement(new DetRNG((Date.now() >>> 0) || 1), match.formation, energy, map));
@@ -780,7 +792,7 @@ const PlacePanel: React.FC<{ match: VersusMatch; oppLabel: string }> = ({ match,
             const c = troopCost(id);
             const can = c <= left && count(id) < MAX_PER_FAMILY;
             return (
-              <button key={id} type="button" onClick={() => setSel(id)} disabled={done} data-testid={`unit-${id}`} aria-pressed={sel === id}
+              <button key={id} type="button" onClick={() => { if (sel === id) quickPut(id); else setSel(id); }} disabled={done} data-testid={`unit-${id}`} aria-pressed={sel === id}
                 className={`cw-seg cw-press cw-tone-action min-h-[52px] px-2 flex items-center gap-2 text-left ${sel === id ? 'is-on' : ''}`}
                 style={{ opacity: done || can || sel === id ? 1 : 0.6 }}>
                 <img src={spriteOf(id)} alt="" className="w-9 h-9 object-contain flex-shrink-0" draggable={false} />

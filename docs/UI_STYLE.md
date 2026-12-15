@@ -231,7 +231,8 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 
 | 名前 | 場面 | 出し方 |
 |---|---|---|
-| `home-loop` | ホームの ロゴの 横（エンブレムの 差しこみ口） | ループ・小さく（56px）。出ない間は 今までの エンブレム（`HomeEmblem`）。置いた 動画：月の クルー基地（正方形に 切り・行って 帰る 16秒で つなぎめなし・480×480） |
+| `home-loop` | **ホームの 背景**（`home/HomeBackdrop.tsx`。2026-12-15 から。前は ロゴの 横の 小さな ループ） | 全面・ループ・`blur(10px)`＋`brightness(.5)`＋暗い グラデで 文字が 4.5:1 を 割らない。タブが 見えない あいだは 止める（visibilitychange）。出ない間は 今までの 背景（`ScreenBackdrop`）。ロゴの 横は 静止画の エンブレム（同じ 動画を 2か所に 出さない＝小さな ループは やめた）。置いた 動画：月の クルー基地（480×480・16秒） |
+| `opening` | **オープニング**（`intro/Intro.tsx`。2026-12-15） | 1日1回（日本時間・端末だけ）・10秒・全面・音なしで 自動再生・「🔊 おと」（おして 音を 出す）と「とばす」（どちらも 44px）。読めない・「動きを減らす」・データ節約は タイトルの 絵だけ。**最長 12秒で 自動で すすむ**（待たせない）。メインの JS に 入れない（`index.tsx` で CatWars を 裏で 読みこみながら 出す） |
 | `sortie` | 出撃の関門を 通ったあと・戦闘の画面の 上に 重ねる（`CatWars.tsx` の 3つの `BattleScene` の となり） | `PopVideoOverlay`（`fit="contain" bg="#f2f2f2"`＝スマホ縦でも 切れない・動画の 白っぽい 地と 同じ色）。置いた 動画は 3秒に はやおくり（960×540）。最長 3秒・タップで とばす・**その日は 1回**（日本時間・端末にだけ `SAVE_KEYS.popVideo`。動画が 実際に 出たときに 覚える） |
 | `victory` | 勝った 結果の 画面の 上のすみ（`BattleScene`） | 1回・144×81px（横長のまま。3人の ハイタッチが 切れない）・ステッカー風の ふち。動画は 640×360・5.5秒（1.8倍） |
 | `evolve` | 結果の「進化！」の 行（`LevelUpSummary`） | 進化した ネコだけ・1回・48px。動画は 正方形 360×360・5.5秒 |
@@ -241,3 +242,20 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 **置き場の ファイル（2026-12-14 に 先生の 動画6本を 置いた）**：`learning-media` の `public/videos/catwars/<name>.webm`（VP9・crf 36）と `.mp4`（H.264 main・yuv420p・faststart）。音なし。元は 1280×720・24fps・音つき。使う大きさに 切って 縮めた（ホーム・案内役・進化は 正方形）。上書きしない（変えるときは 新しい名前で足して `PopVideoName` を かえる）。
 
 確かめは `node scripts/e2e/popvideo.mjs`（Playwright。置き場を route で まねる：404／webm あり／「動きを減らす」／データ節約。とばす 44px・3秒で とじる・その日 2回目は 出ない）。
+
+## 11. ホームの 4つの 大きな ボタン・スマホの 陣地づくり・たいけんの しるし・ダブルタップ・オープニング（2026-12-15）
+
+**ホーム**（`CatWars.tsx` の `view==='home'`）：「つぎに やること」1まい（`utils/nextStep.ts`＝パトロール → 主 → 区画 → 章 → カプセル → 遠征 → くんれんじょう の じゅん。通信は 足さない）→ **4つの 大きな ボタン**（`home/HomeGroups.tsx`）→ きょうの 3つ・学級メーターは 小さく。
+- たたかう（出撃・月の ちず・パトロール・遠征）／そだてる（ネコ・基地・研究所・くんれんじょう・バフ・傭兵）／あつめる（そのまま 図鑑の 画面）／なかま（なかまの 基地・対戦）。中の 画面は `GroupScreen`（`hub-<group>` を 押すと 開く・`group-back` で ホーム）。体験で 使えない ものは 🔒（`trialAllows`）。
+- 新しい 入口を 足すときは どの ボタンに 入れるか きめる（ホームに カードを ならべない）。e2e は `scripts/e2e/lib/hub.mjs` の `hubTid(page, id)` で 中の カードに 行く。
+- 背景は `home-loop` の 動画（§10）。
+
+**スマホ縦の 陣地づくり**（`BaseBuilder`）：注意の チップは 1行（14px）の「動かせる x/y」に まとめ、くわしい 説明は 電球の ボタン（44px）で ひらく。盤は 自陣ゾーン＋3列だけを 切りとって 大きく（マス 約30px）。施設の カードは 小さく（104px）。出撃ボタンは いちばん 下に 固定で かさならない。**iPad 横は 変えない**。TitleBar の もどる の 文字は 幅 420px 未満で かくす（矢印だけ・aria-label は のこす）。
+
+**たいけんの しるし**（`ui/TrialChip`）：kit の 下の 帯（`.lak-trial-banner`）は `index.css` で ぜんぶ かくす（下の ボタンを ふさぐため）。代わりに TitleBar の よこに 44px の「たいけん」。押すと「きろくは のこらないよ・おわる／つづける」（`ConfirmDialog`・おわる＝kit の `endTrial`）。戦闘の 上の 帯は 自前の `trial-chip-battle`（TitleBar に `noTrial`）。
+
+**ダブルタップで 出す**：出撃の ネコの ボタンを えらんだ まま もういちど 押すと、出せる ますの うち いちばん 前（敵に 近い 列）で レーンの まん中に 近い ますに すぐ 出る（`utils/quickDeploy.ts`）。出せる ますの 判定は 今までどおり `sim` の `inDeployReach`（`reachCells` / 対戦の `placeableCells`）の 1か所。無ければ いつもの 「出せないよ」。ますを えらんで 出す やりかたも そのまま。sim は さわらない。`npm run test:quick`。
+
+**オープニング → タイトル**（`intro/Intro.tsx`・`index.tsx`）：その日 はじめては オープニング（§10 `opening`）→ タイトルの 絵（`public/assets/title/title-catwars.webp`）1.5秒（タップで すぐ）→ ホーム。同じ日の 2回目は タイトルだけ 0.6秒。動画が 読めない・「動きを減らす」・データ節約は タイトルの 絵だけ。どの 場合も 待たせない（最長 12秒）。`node scripts/e2e/popvideo.mjs`（E1〜E6）。
+
+確かめ：`node scripts/e2e/ui2.mjs`（iPhone 390×844・360×740・iPad 1180×820。写真は `docs/shots/ui2-*.png`）・`npm run test:home`・`test:quick`。

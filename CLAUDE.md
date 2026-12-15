@@ -11,7 +11,7 @@ Vite 6 + React 19 + TypeScript + Tailwind 3 + Zustand 5。Next.js ではない�
 
 ```bash
 npm run dev
-npm run check   # 型・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役・くんれんじょう・通信の間かくの試験・個体・研究・伝説・パトロール・ビルド（終わる前に必ず）
+npm run check   # 型・ホームの 選びかた（test:home）・ダブルタップの 場所（test:quick）・学年パックの検査・戦闘の試験・収集・ポータル・遠征・なかま・対戦・案内役・くんれんじょう・通信の間かくの試験・個体・研究・伝説・パトロール・ビルド（終わる前に必ず）
 npm run test:balance   # 全章の勝率（数値を変えたら流す）
 npm run test:progress  # 進み方の計算（XP・値段を変えたら流す。数秒）
 npm run test:expedition:balance  # 週がわりの遠征の 全部の戦場×ルール×レベル（遠征・sim の数値を変えたら流す。約30分）
@@ -95,6 +95,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **ホームに要らない画面は `lazyScreen`（`components/lazyScreen.tsx`）で遅れ読みこみ**（戦闘・基地・収集・遠征・なかま・対戦・くんれんじょう）。ホームに出す小さな カードは `components/home/HomeCards.tsx` に置き、画面（重い部品）を 静的に import しない。問題の部品（`apps/registry`）は `loadPack()` の動的 import だけで読む。
 - **わすれかけ（kit の `useDueSkills`）は `CatWars.tsx` の 1か所で 読み `portal/due.ts` に 置く。「読めたか」は `at > 0` で 決める（`ok` だけで 決めない）・出題の 範囲の 中だけ・記録の 道は かえない**（`docs/PORTAL.md`・`npm run test:due`）。
 - **動画は 差しこみ口（`ui/PopVideo`・`ui/media.ts`）だけで 出す。`public/` に 動画を 入れない・無くても 動く（読めなければ 何も 出さない・「動きを減らす」「データ節約」では 出さない）・動画を 待たせて 先に すすめない作りに しない**（とばす 44px・最長3秒）。`docs/UI_STYLE.md` §10・`node scripts/e2e/popvideo.mjs`。
+- **ホームは「つぎに やること」1まい＋4つの 大きな ボタン（たたかう・そだてる・あつめる・なかま。`home/HomeGroups.tsx`）。新しい 入口は どれかの 中に 入れる**（ホームに カードを ならべない）。体験の しるしは TitleBar の「たいけん」（`ui/TrialChip`）で、kit の 下の 帯（`.lak-trial-banner`）は CSS で かくしてある。**同じ ネコの ボタンを 2回 押すと 前の まん中に 出る（`utils/quickDeploy.ts`。出せる ますの 判定は `inDeployReach` の 1か所）**。起動は オープニング（1日1回・`opening`）→ タイトル → ホーム（読めなくても 12秒で すすむ。`intro/Intro.tsx`）。`docs/UI_STYLE.md` §11・`node scripts/e2e/ui2.mjs`。
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
 

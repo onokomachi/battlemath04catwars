@@ -12,7 +12,8 @@ import { SimRunner, LocalCommandProvider } from '../../sim/runner';
 import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, SimInit } from '../../sim/simulate';
 import { buildSimConfig } from '../../sim/setup';
 import { stateChecksum } from '../../sim/checksum';
-import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS } from '../../sim/types';
+import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS, TEAM_OF } from '../../sim/types';
+import { quickDeployCell, laneOf } from '../../utils/quickDeploy';
 import type { LockstepSession, LockstepStatus } from '../../net/lockstep';
 import { ProblemCards, starsFor } from './ProblemCards';
 import { QUIZ_BASE_REWARD, cardLimitFor } from '../../data/campaign';
@@ -775,17 +776,41 @@ export const BattleScene: React.FC<Props> = ({
 
     // 出撃
     if (!selectedTroopId) return;
+    deployAt(selectedTroopId, x, y);
+  };
+
+  /** そのますに ネコを 出す（ますを えらんで 出すときも、同じ ネコの ボタンを もういちど 押したときも ここ） */
+  const deployAt = (troopId: string, x: number, y: number) => {
+    const r = runnerRef.current!;
     if (isBlockedCell(r.state, r.statics, x, y)) return;
     if (!canDeployAt(r.state, r.statics, localPlayer, x, y)) {
       showMessage(compact ? 'ここには 出せないよ！ 水色の ところに 出そう' : 'ここには 出せないよ！ コアや キャンプの まわりの 水色の ところから 出そう', 2200);
       return;
     }
-    const line = r.cfg.unitStats[localPlayer][selectedTroopId];
+    const line = r.cfg.unitStats[localPlayer][troopId];
     if (line && gold < Math.round(line.cost * r.cfg.costMult[localPlayer])) {
       showMessage('エナジーが たりない！ 問題カードを といて ためよう', 1600);
       return;
     }
-    issue({ type: 'DEPLOY', player: localPlayer, troopId: selectedTroopId, x, y });
+    issue({ type: 'DEPLOY', player: localPlayer, troopId, x, y });
+  };
+
+  /**
+   * 同じ ネコの ボタンを 2回 つづけて 押す（ダブルタップ）と、出せる ますの うち いちばん前（敵に 近い 列）で レーンの まん中に 近い ますに 出す（2026-12-15）。
+   * 出せる ますが 無ければ いつもの 文。ますを えらんで 出す 今までの やりかたも そのまま。sim は さわらない（置く場所を えらぶだけ）。
+   */
+  const quickDeploy = (troopId: string) => {
+    const r = runnerRef.current!;
+    if (r.state.result) return;
+    const lane = laneOf(reachCells, GRID_W);
+    const mine = new Set<string>();
+    for (const e of r.state.entities) if (e.type === 'TROOP' && e.team === TEAM_OF[localPlayer].troop && e.hp > 0) mine.add(`${Math.floor(e.x)},${Math.floor(e.y)}`);
+    const cell = lane ? quickDeployCell(reachCells, { ...lane, occupied: mine, blocked: (x, y) => isBlockedCell(r.state, r.statics, x, y) }) : null;
+    if (!cell) {
+      showMessage(compact ? 'ここには 出せないよ！ 水色の ところに 出そう' : 'ここには 出せないよ！ コアや キャンプの まわりの 水色の ところから 出そう', 2200);
+      return;
+    }
+    deployAt(troopId, cell.x, cell.y);
   };
 
   /** 出撃クールダウンの残り ms（表示用） */
@@ -958,6 +983,7 @@ export const BattleScene: React.FC<Props> = ({
            title={expedition ? <span className="inline-flex items-center gap-2"><Icon name={expedition.ruleIcon} size={24} />{expedition.label ?? '遠征'}</span> : `第${chapter.no}章`}
            subtitle={chapter.title}
            className="!z-50 !px-3 !gap-2 !py-1.5 !min-h-[56px]"
+           noTrial
            data-testid="battle-topbar"
            help={isPvp ? undefined : 'sortie'}
            right={<>
@@ -1817,7 +1843,7 @@ export const BattleScene: React.FC<Props> = ({
                  const sel = selectedTroopId === troop.id;
                  return (
                    <button key={troop.id} type="button" aria-pressed={sel} aria-disabled={!affordable || undefined} data-troop={troop.id}
-                     onClick={() => { setSelectedTroopId(troop.id); setSelectedSpell(null); setBuildMode(null); }}
+                     onClick={() => { if (sel) { quickDeploy(troop.id); return; } setSelectedTroopId(troop.id); setSelectedSpell(null); setBuildMode(null); }}
                      className={`cw-card cw-press cw-tone-cat relative min-h-[60px] min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${sel ? 'cw-card-on' : ''}`}
                      style={sel ? { background: 'var(--tone-bg)' } : undefined}>
                      <img src={sprite} alt={troop.id} style={{ width: 32, height: 32, objectFit: 'contain', imageRendering: 'crisp-edges' }} draggable={false} />
@@ -1982,6 +2008,7 @@ export const BattleScene: React.FC<Props> = ({
                     aria-disabled={!affordable || undefined}
                     data-troop={troop.id}
                     onClick={() => {
+                      if (sel) { quickDeploy(troop.id); return; }   // 同じ ネコを もういちど 押すと 前の まん中に 出る
                       setSelectedTroopId(troop.id);
                       setSelectedSpell(null);
                     }}

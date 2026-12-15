@@ -65,9 +65,9 @@ export const TodayThree: React.FC<TodayThreeProps> = ({ clearedChapters, totalCh
         {cards.map((c) => (
           <button key={c.id} type="button" onClick={() => onGo(c.go)} data-testid={`today3-${c.id}`} data-kind={c.kind} data-done={c.done ? '1' : '0'}
             aria-label={`${c.title}。${c.sub}${c.done ? '。できた' : ''}`}
-            className={`cw-card cw-press cw-tone-${c.done ? 'neutral' : TONE[c.id]} flex flex-col items-start gap-1 p-2.5 min-h-[88px] min-w-0 text-left`}>
+            className={`cw-card cw-press cw-tone-${c.done ? 'neutral' : TONE[c.id]} flex flex-col items-start gap-0.5 p-2 min-h-[72px] min-w-0 text-left`}>
             <span className="flex items-center justify-between w-full">
-              <Icon name={c.icon} size={28} />
+              <Icon name={c.icon} size={24} />
               {c.done && <span className="cw-chip cw-tone-growth" aria-hidden><Icon name="check" size={16} />できた</span>}
             </span>
             <span className="block w-full text-cw-14 font-extrabold leading-tight" style={{ color: 'var(--cw-fg)' }}>{c.title}</span>

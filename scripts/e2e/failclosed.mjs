@@ -18,6 +18,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -79,7 +80,7 @@ async function newPage(viewport, server, { seedApp = true } = {}) {
         }
         localStorage.setItem('lak_student_v1', JSON.stringify(s));
         localStorage.setItem('lak_join_choice_v1', 'named');
-        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
+        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
       }
     } catch { /* */ }
   }, { s: STUDENT, seen: ALL_GUIDES, seedApp });
@@ -133,16 +134,16 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   await step(`[${tag}][1] 通信障害（覚えも 無い）：出撃・くんれんじょうの 入口が 🔒 になる`, async () => {
     ({ ctx, page } = await newPage(viewport, A));
     await page.waitForFunction(() => /つうしんが うまく いかないよ/.test(document.querySelector('[data-testid="hub-sortie"]')?.innerText ?? ''), null, { timeout: 12000 });
-    assert.match(await tid(page, 'hub-sortie').innerText(), new RegExp(MSG));
-    assert.match(await tid(page, 'hub-training').innerText(), new RegExp(MSG));
+    assert.match(await (await hubTid(page, 'hub-sortie')).innerText(), new RegExp(MSG));
+    assert.match(await (await hubTid(page, 'hub-training')).innerText(), new RegExp(MSG));
     await smallText(page, `${tag} 障害中のホーム`);
     await shot(page, `${tag}-home-down`);
   });
   await step(`[${tag}][1] 押すと「${MSG}」・スタミナの通信は しない`, async () => {
     const spendBefore = A.count('sanmon_spend');
-    await tid(page, 'hub-sortie').click({ force: true });
+    await (await hubTid(page, 'hub-sortie')).click({ force: true });
     await page.getByText(MSG).first().waitFor({ timeout: 3000 });
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await sleep(300);
     assert.equal(await page.locator('[data-testid="training-screen"]').count(), 0, 'くんれんじょうは ひらかない');
     assert.equal(A.count('sanmon_spend'), spendBefore, '出撃の スタミナを 使う通信は しない');
@@ -151,7 +152,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   await step(`[${tag}][1] 復帰したら 自動で やりなおして 開く（ページは 読みなおさない）`, async () => {
     A.down = false;
     await page.waitForFunction(() => { const el = document.querySelector('[data-testid="hub-sortie"]'); return !!el && !/つうしんが うまく いかないよ/.test(el.innerText); }, null, { timeout: 60000 });
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-screen').waitFor({ timeout: 5000 });
     await tid(page, 'training-units').waitFor({ timeout: 10000 });
     await shot(page, `${tag}-recovered-training`);
@@ -165,7 +166,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   await step(`[${tag}][2] 単元の開け閉めが 読めない：出撃の 範囲の画面が 止まる`, async () => {
     ({ ctx, page } = await newPage(viewport, B));
     await page.waitForFunction(() => /第/.test(document.querySelector('[data-testid="hub-sortie"]')?.innerText ?? ''), null, { timeout: 8000 });
-    await tid(page, 'hub-sortie').click({ force: true });
+    await (await hubTid(page, 'hub-sortie')).click({ force: true });
     await tid(page, 'range-screen').waitFor({ timeout: 8000 });
     await tid(page, 'range-unavailable').waitFor({ timeout: 8000 });
     assert.match(await tid(page, 'range-unavailable').innerText(), new RegExp(MSG));
@@ -187,7 +188,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
     ({ ctx, page } = await newPage(viewport, C));
     await page.waitForFunction(() => /くんれんじょう/.test(document.querySelector('[data-testid="hub-training"]')?.innerText ?? ''), null, { timeout: 8000 });
     await sleep(800);
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-screen').waitFor({ timeout: 5000 });
     await tid(page, 'training-unavailable').waitFor({ timeout: 8000 });
     assert.match(await tid(page, 'training-unavailable').innerText(), new RegExp(MSG));
