@@ -33,6 +33,8 @@ import { useArmyStore } from '../../store/useArmyStore';
 import { useIndividualStore } from '../../store/useIndividualStore';
 import { applyIndividualsToConfig } from '../../individuals/apply';
 import { quirkPicksFor } from '../../individuals/core';
+import { applyResearchToConfig } from '../../research/apply';
+import { SpawnForecast } from '../research/SpawnForecast';
 import { CHARACTERS, CHARACTER_BY_ID, charSpriteByName, getCharacterSprite, spriteFamilyForSubType, stageForLevel } from '../../data/characters';
 import { PinchZoomLayer } from './PinchZoomLayer';
 import {
@@ -234,6 +236,8 @@ interface Props {
   formation: string[];
   /** 発電所による 勝利の 💠 の上乗せ（0.1＝+10%） */
   creditBonus?: number;
+  /** 研究「結晶の 採掘機」：勝ったときの 💠 に 足す 割合（といて 勝ったときだけ。章・遠征。研究所 段階3） */
+  crystalBonus?: number;
   /** 施設の種類 → レベルの倍率（HP・こうげき。試合の前に決めて sim に渡す） */
   facilityMults?: Partial<Record<BuildingType, number>>;
   /** 出撃前に選んだ出題範囲（戦闘中クイズで使う。空なら「といて⚡」は無効） */
@@ -273,6 +277,8 @@ interface Props {
     enemyArt?: (size: number) => React.ReactNode;
     /** 作戦説明（開戦ブリーフィング）に 足すもの（月の ちず：救出の チャンス） */
     introExtra?: React.ReactNode;
+    /** 問題を 1問 とくたび（単元の key・まちがえずに といたか）。月の ちずの 研究の 数えに 使う */
+    onAnswered?: (unitKey: string, perfect: boolean) => void;
   };
   /** 試合の前に SimConfig を書きかえる（遠征のルール。sim の外で1回だけ。決定的な関数を わたす） */
   tuneConfig?: (cfg: SimConfig) => SimConfig;
@@ -295,6 +301,7 @@ export const BattleScene: React.FC<Props> = ({
   formation,
   facilityMults = {},
   creditBonus = 0,
+  crystalBonus = 0,
   quizSubtopics = [],
   pvp,
   onSettle,
@@ -404,7 +411,8 @@ export const BattleScene: React.FC<Props> = ({
     });
     // 個体の クセ（段階2）：出撃の枠で えらんだ 個体の 倍率を 性能表に かける（試合の前に 1回。sim の中では ストアを 読まない。対戦は ここを 通らない）
     const tuned = tuneConfig ? tuneConfig(built) : built;
-    const cfg = applyIndividualsToConfig(tuned, quirkPicksFor(useIndividualStore.getState(), formation));
+    // 研究所の 研究（段階3）：シールド・はじめの ⚡ を 試合の 前に 1回だけ 入力に かける（sim の中では 研究を 見ない）
+    const cfg = applyResearchToConfig(applyIndividualsToConfig(tuned, quirkPicksFor(useIndividualStore.getState(), formation)));
     runnerRef.current = new SimRunner(cfg, {
       defenderBuildings: defenderBuildings.map(b => ({ type: b.type, x: b.x, y: b.y })),
       playerBuildings: playerDeployments.map(b => ({ type: b.type, x: b.x, y: b.y, mult: facilityMults[b.type] ?? 1 })),
@@ -657,7 +665,7 @@ export const BattleScene: React.FC<Props> = ({
     if (!win) return 0;
     if (expedition?.loot) return Math.max(0, Math.round(expedition.loot(win, quizStatsRef.current)));
     const lootMult = hasBuff('DOUBLE_LOOT') ? 1 + buffVal('DOUBLE_LOOT') / 100 : 1;
-    return Math.round(chapter.rewardCredits * TIER_INFO[tier].rewardMult * lootMult * (1 + creditBonus));
+    return Math.round(chapter.rewardCredits * TIER_INFO[tier].rewardMult * lootMult * (1 + creditBonus + (crystalBonus > 0 && quizStatsRef.current.perfect > 0 ? crystalBonus : 0)));
   };
   /** 勝ち負けが決まったときに入れた 💠 と ★（結果画面は これを出す） */
   const [settled, setSettled] = useState<{ gold: number; stars?: 1 | 2 | 3 } | null>(null);
@@ -998,6 +1006,7 @@ export const BattleScene: React.FC<Props> = ({
              quizStatsRef.current.answered += 1;
              if (perfect) quizStatsRef.current.perfect += 1;
              grantStudyReward(perfect, item, formation);
+             expedition?.onAnswered?.(item.unitKey, perfect);
            }}
            shieldLayers={shieldLayers}
            onShieldBreak={() => { shieldsBrokenRef.current += 1; issue({ type: 'BREAK_SHIELD', player: localPlayer }); }}
@@ -1078,6 +1087,9 @@ export const BattleScene: React.FC<Props> = ({
           >
             {/* Terrain Layer */}
             {battleMap && <TerrainLayer terrain={battleMap.terrain} />}
+
+            {/* 研究所「グラフ観測ステーション」：敵が 出てくる 場所と 時間の よこく（見た目だけ） */}
+            {!isPvp && !battleResult && <SpawnForecast state={simState} cfg={runner.cfg} />}
 
             {/* ネコを出せる場所（コア・キャンプの まわり）。うすい水色。ネコを えらんでいるときは すこし 濃く */}
             {!battleResult && reachCells.map(c => (

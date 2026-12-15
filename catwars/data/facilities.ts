@@ -12,6 +12,14 @@
 import { BuildingType } from '../types';
 
 export const MAX_FACILITY_LEVEL = 10;
+/** 研究（段階3）で ふえる Lv上限の いちばん 高い 値（10＋2）。レベルの 倍率の 計算は ここまで ゆるす */
+export const MAX_FACILITY_LEVEL_RESEARCHED = 12;
+
+/** 💠で 買える 施設（ランチャーは 研究で 手に入るので 入れない） */
+export const SHOP_FACILITIES: BuildingType[] = [
+  BuildingType.TOWN_HALL, BuildingType.GOLD_MINE, BuildingType.BARRACKS, BuildingType.ARMY_CAMP,
+  BuildingType.WALL, BuildingType.CANNON, BuildingType.HIDDEN_TESLA,
+];
 
 /** 持てる数の上限（コアは1つ・はじめから持っている） */
 export const FACILITY_MAX_COUNT: Record<BuildingType, number> = {
@@ -22,6 +30,8 @@ export const FACILITY_MAX_COUNT: Record<BuildingType, number> = {
   [BuildingType.ARMY_CAMP]: 2,
   [BuildingType.BARRACKS]: 3,
   [BuildingType.GOLD_MINE]: 2,
+  /** 紙ふぶきランチャー：研究（ratio）で 手に入る（買わない。数は research/core.ts の effects.launcher） */
+  [BuildingType.LAUNCHER]: 1,
 };
 
 /** 1つめを買う値段（💠）。2つめ以降は「n × この値段」（n＝何個めか） */
@@ -33,6 +43,7 @@ export const FACILITY_BUY_COST: Record<BuildingType, number> = {
   [BuildingType.ARMY_CAMP]: 300,
   [BuildingType.BARRACKS]: 300,
   [BuildingType.GOLD_MINE]: 400,
+  [BuildingType.LAUNCHER]: 0,
 };
 
 /** Lv1→2 に上げる値段（💠）。そこから 1レベルごとに ×UPGRADE_GROWTH */
@@ -44,6 +55,8 @@ export const FACILITY_UPGRADE_BASE: Record<BuildingType, number> = {
   [BuildingType.ARMY_CAMP]: 750,
   [BuildingType.BARRACKS]: 750,
   [BuildingType.GOLD_MINE]: 900,
+  /** ランチャーは 砲台と おなじ レベル（上げるのは 砲台のカード） */
+  [BuildingType.LAUNCHER]: 1050,
 };
 /**
  * 1レベルごとの値段の上がり方。仕様の出発点は ×1.6 だったが、トップ層（1日90分）の 💠 は エンジョイ勢の約21倍
@@ -71,12 +84,12 @@ export const LEVELED_COMBAT: BuildingType[] = [
 ];
 export function facilityMult(type: BuildingType, level: number): number {
   if (!LEVELED_COMBAT.includes(type)) return 1;
-  return 1 + 0.1 * (Math.max(1, Math.min(MAX_FACILITY_LEVEL, level)) - 1);
+  return 1 + 0.1 * (Math.max(1, Math.min(MAX_FACILITY_LEVEL_RESEARCHED, level)) - 1);
 }
 
 /** 戦場に置く施設（動かせる数に数える）。兵舎・発電所は置かず、持っているだけで はたらく */
 export const PLACEABLE_FACILITIES: BuildingType[] = [
-  BuildingType.WALL, BuildingType.CANNON, BuildingType.HIDDEN_TESLA, BuildingType.ARMY_CAMP,
+  BuildingType.WALL, BuildingType.CANNON, BuildingType.HIDDEN_TESLA, BuildingType.ARMY_CAMP, BuildingType.LAUNCHER,
 ];
 export const SUPPORT_FACILITIES: BuildingType[] = [BuildingType.BARRACKS, BuildingType.GOLD_MINE];
 

@@ -7,9 +7,13 @@ import { usePlayerStore } from '../store/usePlayerStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { computeBattleLoadout, splitActiveLayout } from '../utils/battleLoadout';
 import {
-  FACILITY_MAX_COUNT, MAX_FACILITY_LEVEL, PERFECT_PER_ACTIVE, PLACEABLE_FACILITIES, SUPPORT_FACILITIES,
-  activeFacilityLimit, buyCost, facilityMult, powerPlantBonus, upgradeCost,
+  FACILITY_MAX_COUNT, PERFECT_PER_ACTIVE, PLACEABLE_FACILITIES, SUPPORT_FACILITIES,
+  activeFacilityLimit, facilityMult, upgradeCost,
 } from '../data/facilities';
+import { useResearchStore } from '../store/useResearchStore';
+import { RESEARCH, effectsOf, isComplete, upgradesFor, type ResearchEffects } from '../research/core';
+import { facilityBuyCost, facilityMaxLevel, powerBonusWithResearch } from '../research/apply';
+import { ResearchImg } from '../research/ResearchArt';
 import { BATTLE_MAP_BY_ID, zoneSize } from '../data/battleMaps';
 import { CampaignChapter } from '../data/campaign';
 import { sfx } from '../utils/audioEngine';
@@ -20,8 +24,9 @@ const PLACEABLE: BuildingType[] = PLACEABLE_FACILITIES;
 const SUPPORT: BuildingType[] = SUPPORT_FACILITIES;
 
 /** 施設の効き目（レベルの説明。小4が読める短い文） */
-function effectNote(type: BuildingType, level: number, count: number): string {
-  if (type === BuildingType.GOLD_MINE) return `勝ったときの💠 +${Math.round(powerPlantBonus(Math.max(1, count), level) * 100)}%`;
+function effectNote(type: BuildingType, level: number, count: number, fx: ResearchEffects): string {
+  if (type === BuildingType.GOLD_MINE) return `勝ったときの💠 +${Math.round(powerBonusWithResearch(Math.max(1, count), level, fx) * 100)}%`;
+  if (type === BuildingType.LAUNCHER) return `HP・こうげき ×${(facilityMult(BuildingType.CANNON, level) * (fx.mult[BuildingType.CANNON] ?? 1)).toFixed(1)}・遠くまで`;
   if (type === BuildingType.BARRACKS) return '数で ネコの系統が ひらく';
   if (type === BuildingType.ARMY_CAMP) return 'まほう +1（おいた数）';
   return `HP・こうげき ×${facilityMult(type, level).toFixed(1)}`;
@@ -66,6 +71,9 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   const spendResources = usePlayerStore(s => s.spendResources);
   const todayPerfect = useStudyStore(s => (s.todayDate === new Date().toISOString().slice(0, 10) ? s.todayPerfect : 0));
   const limit = activeFacilityLimit(todayPerfect);
+  // 研究所（段階3）：完成した 研究の 効きめ（Lv上限・買う ねだん・ランチャー）
+  const researchRows = useResearchStore((s) => s.r);
+  const fx = useMemo(() => effectsOf({ r: researchRows }), [researchRows]);
 
   const [layout, setLayoutLocal] = useState<DeployedBuilding[]>(() => {
     const saved = base.getLayout(chapter.id);
@@ -79,7 +87,8 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   const [selected, setSelected] = useState<BuildingType | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const built = base.owned;
+  // ランチャーは 買わない（研究で 手に入る）ので 数は 研究から
+  const built = useMemo(() => ({ ...base.owned, [BuildingType.LAUNCHER]: fx.launcher }), [base.owned, fx]);
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(null), 1900); };
 
   // 自動配置したコアは、まだストアに入っていないので初回に保存しておく。
@@ -114,7 +123,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   const runnable = Math.min(limit, ownedPlaceable);
   const toNext = PERFECT_PER_ACTIVE - (todayPerfect % PERFECT_PER_ACTIVE);
 
-  const loadout = useMemo(() => computeBattleLoadout(built, active), [built, active]);
+  const loadout = useMemo(() => computeBattleLoadout(built, active, [], fx), [built, active, fx]);
   const zone = map.playerDeployZone;
   const zs = zoneSize(map);
 
@@ -185,7 +194,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   const buy = (t: BuildingType) => {
     const have = built[t] ?? 0;
     if (have >= FACILITY_MAX_COUNT[t]) { flash('これ以上は もてないよ'); return; }
-    const cost = buyCost(t, have + 1);
+    const cost = facilityBuyCost(t, have + 1, fx);
     if (credits < cost) { flash(`クレジットが ${cost - credits} たりない！問題をといて ためよう`); return; }
     if (base.buy(t, (n) => spendResources(n))) { sfx.correct(); flash(`${BUILDING_STATS[t].name}を 買った！（-${cost}💠）`); }
   };
@@ -193,7 +202,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   /** レベルを上げる（💠） */
   const upgrade = (t: BuildingType) => {
     const lv = base.levelOf(t);
-    if (lv >= MAX_FACILITY_LEVEL) return;
+    if (lv >= facilityMaxLevel(t, fx)) return;
     const cost = upgradeCost(t, lv);
     if (credits < cost) { flash(`クレジットが ${cost - credits} たりない！`); return; }
     if (base.upgrade(t, (n) => spendResources(n))) { sfx.correct(); flash(`${BUILDING_STATS[t].name} Lv${lv + 1}！（-${cost}💠）`); }
@@ -235,8 +244,12 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
     const lv = base.levelOf(type);
     const sp = isCore ? 0 : spare(type);
     const sel = selected === type;
-    const bCost = !isCore && own < max ? buyCost(type, own + 1) : null;
-    const uCost = own > 0 && lv < MAX_FACILITY_LEVEL ? upgradeCost(type, lv) : null;
+    const isLauncher = type === BuildingType.LAUNCHER;
+    const maxLv = facilityMaxLevel(isLauncher ? BuildingType.CANNON : type, fx);
+    // ランチャーは 買えない・レベルも 砲台と いっしょ（上げるのは 砲台の カード）
+    const bCost = !isCore && !isLauncher && own < max ? facilityBuyCost(type, own + 1, fx) : null;
+    const uCost = !isLauncher && own > 0 && lv < maxLv ? upgradeCost(type, lv) : null;
+    const marks = upgradesFor(isLauncher ? BuildingType.CANNON : type).filter((d) => isComplete({ r: researchRows }, d.key));
     const canBuy = bCost != null && credits >= bCost;
     const canUp = uCost != null && credits >= uCost;
     return (
@@ -254,21 +267,27 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
           <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-growth)' }}>
             {isCore ? 'いつも動く' : placeable && own > 0 ? `のこり${sp}` : '\u00A0'}
           </span>
-          <span className="text-cw-12 leading-tight text-center" style={{ color: 'var(--cw-fg-2)' }}>{effectNote(type, lv, isCore ? 1 : own)}</span>
+          <span className="text-cw-12 leading-tight text-center" style={{ color: 'var(--cw-fg-2)' }}>{effectNote(type, lv, isCore ? 1 : own, fx)}</span>
+          {marks.map((d) => (
+            <span key={d.key} data-testid={`mod-${d.key}`} className="text-cw-12 font-bold leading-tight text-center rounded-cw-pill px-1.5" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-rare)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)' }}>
+              <Icon name="bulb" size={14} className="inline-block align-[-2px] mr-0.5" />改造 {d.name}
+            </span>
+          ))}
+          {isLauncher && <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-rare)' }}>研究で できた</span>}
         </button>
         <div className="flex gap-1.5">
-          {!isCore && (
+          {!isCore && !isLauncher && (
             <Button size="sm" variant="primary" className="flex-1 !px-1 !text-cw-12 flex-col !gap-0 leading-tight" disabled={bCost == null}
               locked={bCost != null && !canBuy} onClick={() => buy(type)} aria-label={`${st.name}を買う`}>
               <span>{bCost == null ? 'MAX' : '買う'}</span>
               {bCost != null && <span className="font-cw-num">{bCost}<Icon name="credit" size={14} className="inline-block align-[-2px] ml-0.5" /></span>}
             </Button>
           )}
-          <Button size="sm" variant="reward" className="flex-1 !px-1 !text-cw-12 flex-col !gap-0 leading-tight" disabled={uCost == null}
+          {!isLauncher && <Button size="sm" variant="reward" className="flex-1 !px-1 !text-cw-12 flex-col !gap-0 leading-tight" disabled={uCost == null}
             locked={uCost != null && !canUp} onClick={() => upgrade(type)} aria-label={`${st.name}のレベルを上げる`}>
-            <span>{lv >= MAX_FACILITY_LEVEL ? 'Lv MAX' : 'Lv↑'}</span>
+            <span>{lv >= maxLv ? 'Lv MAX' : 'Lv↑'}</span>
             {uCost != null && <span className="font-cw-num">{uCost}<Icon name="credit" size={14} className="inline-block align-[-2px] ml-0.5" /></span>}
-          </Button>
+          </Button>}
         </div>
       </div>
     );
@@ -366,7 +385,16 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
         <div className="min-w-0 flex-1" data-guide="base-shop">
           <ScrollFade className="flex gap-2 pb-2">
             <FacilityCard type={BuildingType.TOWN_HALL} />
-            {[...PLACEABLE, ...SUPPORT].map(type => <FacilityCard key={type} type={type} />)}
+            {[...PLACEABLE, ...SUPPORT].filter(type => type !== BuildingType.LAUNCHER || fx.launcher > 0).map(type => <FacilityCard key={type} type={type} />)}
+            {/* 研究所の 施設（置かなくても はたらく。研究が かんせいすると ここに 出る） */}
+            {RESEARCH.filter(d => d.kind === 'facility' && d.facility && d.facility !== 'launcher' && isComplete({ r: researchRows }, d.key)).map(d => (
+              <div key={d.key} className="flex-shrink-0 w-[128px] min-[900px]:w-[100px] min-[1200px]:w-[128px] cw-card cw-tone-rare flex flex-col items-center gap-0.5 px-2 py-2" data-testid={`research-fac-${d.facility}`}>
+                <ResearchImg id={d.facility!} size={40} />
+                <span className="text-cw-14 font-extrabold leading-tight text-center" style={{ color: 'var(--cw-fg)' }}>{d.name}</span>
+                <span className="text-cw-12 font-bold" style={{ color: 'var(--cw-growth)' }}>はたらいているよ</span>
+                <span className="text-cw-12 leading-tight text-center" style={{ color: 'var(--cw-fg-2)' }}>{d.effect}</span>
+              </div>
+            ))}
           </ScrollFade>
           <p className="text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }}>
             {selected

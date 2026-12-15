@@ -7,7 +7,10 @@ import { useBaseStore } from '../store/useBaseStore';
 import { useBattleSetupStore } from '../store/useBattleSetupStore';
 import { computeBattleLoadout, splitActiveLayout, unlockedFamilies } from '../utils/battleLoadout';
 import { useStudyStore } from '../store/useStudyStore';
-import { activeFacilityLimit, facilityMult, powerPlantBonus, LEVELED_COMBAT } from '../data/facilities';
+import { activeFacilityLimit } from '../data/facilities';
+import { useResearchStore } from '../store/useResearchStore';
+import { battleFacilityMults, powerBonusWithResearch } from '../research/apply';
+import { completeCount, effectsOf, labBuilt } from '../research/core';
 import { effectiveFormation } from '../store/useArmyStore';
 import { BATTLE_MAP_BY_ID, BATTLE_MAPS, tierEnemyBase } from '../data/battleMaps';
 import {
@@ -33,7 +36,7 @@ import { catwarsTrialKeyOf, CATWARS_TRIAL_LABEL, type CatwarsTrialKey } from '..
 import {
   currentExpedition, expeditionForWeek, expeditionChapter, expeditionDifficulty, expeditionEnemyBase, expeditionEnemyLevel, tuneExpeditionConfig,
 } from '../expedition/expedition';
-import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard, TerritoryCard } from './home/HomeCards';
+import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard, TerritoryCard, ResearchCard } from './home/HomeCards';
 import { TodayThree, ClassGoalPanel } from './home/TodayParts';
 import { useDueSkills } from 'learning-app-kit/react';
 import { PORTAL } from '../portal/config';
@@ -75,6 +78,7 @@ const ExpeditionResultNote = lazyScreen(() => import('./expedition/ExpeditionPar
 const FriendResultNote = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendResultNote), null);
 const TrainingScreen = lazyScreen(() => import('./training/TrainingScreen').then((m) => m.TrainingScreen));
 const TerritoryScreen = lazyScreen(() => import('./territory/TerritoryScreen').then((m) => m.TerritoryScreen));
+const ResearchScreen = lazyScreen(() => import('./research/ResearchScreen').then((m) => m.ResearchScreen));
 
 /** 体験版で 先生が閉じた項目の ボタンの下の文（押すと kit の TrialLock） */
 const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
@@ -85,7 +89,7 @@ const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 // 同時対戦（CW-6c）: ホームのカード → 対戦の画面（versus。へや／れんしゅう → 出題範囲 → とく・おく・みる ×3。戦闘の画面・陣地づくりは 通らない。関門は 画面の中で 通す）
 // くんれんじょう（2026-12-10）: ホームのカード（または 陣地づくりで スタミナが たりないとき）→ 単元をえらぶ → 項目をえらぶ → 単元アプリと同じ問題を とく（戦闘の問題とは 別の道。記録は 単元アプリの app_id）。もどると 来た画面（home か prep）
 // なかまの 基地に いく（CW-6b）: ホームのカード → 相手をえらぶ（friend）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（戦場・敵の基地は 相手に あわせて きまる）
-type View = 'home' | 'army' | 'collection' | 'training' | 'territory' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
+type View = 'home' | 'army' | 'collection' | 'training' | 'territory' | 'research' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
 
 interface Props {
   /** 上の階のメニューがあるときだけ（いまは CAT-WARS だけで動くので無い） */
@@ -115,13 +119,16 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const owned = base.owned;
   const todayPerfect = useStudyStore(s => (s.todayDate === new Date().toISOString().slice(0, 10) ? s.todayPerfect : 0));
   const limit = activeFacilityLimit(todayPerfect);
-  const unlocked = useMemo(() => unlockedFamilies(owned, permanentUnlocks), [owned, permanentUnlocks]);
+  // 研究所（段階3）：完成した 研究の 効きめ（試合の 前の 入力・兵舎の 数え方・Lv上限）
+  const researchRows = useResearchStore((s) => s.r);
+  const fx = useMemo(() => effectsOf({ r: researchRows }), [researchRows]);
+  const unlocked = useMemo(() => unlockedFamilies(owned, permanentUnlocks, fx), [owned, permanentUnlocks, fx]);
   const savedFormation = useArmyStore((s) => s.formation);
   const formation = useMemo(() => effectiveFormation(savedFormation, unlocked), [savedFormation, unlocked]);
-  const loadout = useMemo(() => computeBattleLoadout(owned, [], permanentUnlocks), [owned, permanentUnlocks]);
+  const loadout = useMemo(() => computeBattleLoadout(owned, [], permanentUnlocks, fx), [owned, permanentUnlocks, fx]);
   const dailyStars = getTodayDailyStars();
   /** 発電所：勝ったときの 💠 の上乗せ（放置の収入は無い） */
-  const creditBonus = powerPlantBonus(owned[BuildingType.GOLD_MINE] ?? 0, base.levelOf(BuildingType.GOLD_MINE));
+  const creditBonus = powerBonusWithResearch(owned[BuildingType.GOLD_MINE] ?? 0, base.levelOf(BuildingType.GOLD_MINE), fx);
 
   useEffect(() => {
     updateDailyStreak();
@@ -131,6 +138,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   useEffect(() => { if (view === 'home') { try { refreshCollection(); } catch { /* noop */ } } }, [view]);
   const coins = useCollectionStore((s) => s.coins);
   const territoryFlags = useTerritoryStore((s) => flagCount(s));
+  const researchDone = useMemo(() => completeCount({ r: researchRows }), [researchRows]);
 
   // 学級ポータル（名乗り・スタミナ・モードの開け閉め・サーバのかけら）。CW-5a
   usePortalLifecycle();
@@ -177,7 +185,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   /** 出撃を ことわられた わけが スタミナの たりなさか（陣地づくりに「くんれんじょうへ」を 出す） */
   const [sortieShort, setSortieShort] = useState(false);
   /** くんれんじょうから もどる先（ホーム／陣地づくり） */
-  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep' | 'stage' | 'territory'>('home');
+  const [trainingFrom, setTrainingFrom] = useState<'home' | 'prep' | 'stage' | 'territory' | 'research'>('home');
 
   // 遊んでいる とちゅう（出撃の準備・戦闘）で モードが閉じたら（平日モードの時間になった・先生が閉じた・番号ごとの停止）、
   // すぐ ホームに もどす（CW-5b。SANMON の App.tsx と同じ）。モードは usePortal が 2分ごと・タブに もどったときに 読みなおす。
@@ -185,7 +193,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const playLock = playingLock(portalModes);
   useEffect(() => {
     if (!playLock) return;
-    if (!['training', 'territory', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
+    if (!['training', 'territory', 'research', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
     if (view === 'battle') afterBattle();
     setBattleTicket(null);
     setFriendPick(null);
@@ -326,6 +334,28 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         }} />
     );
   }
+  if (view === 'research') {
+    return (
+      <ResearchScreen onBack={() => setView('home')}
+        onDojo={(key) => {
+          if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          if (!training.available() || !trialOpen('sortie')) return;
+          sfx.select(); void beginScope();
+          setHomeNotice(null); setTrainingFrom('research'); setTrainingUnit(key); setView('training');
+        }}
+        onFight={(key) => {
+          if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          sfx.select(); void beginScope();
+          setSortieMsg(null); setSortieShort(false); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null);
+          setTerritoryPick({ key, boss: false });
+          setActiveChapterId(territoryChapter(REGION_BY_KEY[key], false).id);
+          setActiveTier('normal');
+          setView('formation');
+        }}
+        locked={homeLock}
+        onTerritory={() => { sfx.select(); setView('territory'); }} />
+    );
+  }
   if (view === 'collection') return <CollectionScreen onBack={() => setView('home')} />;
 
   if (view === 'range') {
@@ -449,8 +479,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const su = territorySetup(t.key, t.boss, topAvgLevel);
     if (!su) return null;
     const { active } = splitActiveLayout(base.getLayout(su.chapter.id), limit);
-    const facilityMults: Partial<Record<BuildingType, number>> = {};
-    for (const ty of LEVELED_COMBAT) facilityMults[ty] = facilityMult(ty, base.levelOf(ty));
+    const facilityMults = battleFacilityMults(base.levelOf, fx);
     return (
       <>
       <BattleScene
@@ -458,7 +487,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         defenderBuildings={su.map.enemyBase}
         playerDeployments={active}
         battleMap={su.map}
-        loadout={computeBattleLoadout(owned, active, permanentUnlocks)}
+        loadout={computeBattleLoadout(owned, active, permanentUnlocks, fx)}
         formation={formation}
         facilityMults={facilityMults}
         creditBonus={0}
@@ -475,6 +504,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           enemyArt: t.boss ? (size) => <BossArt regionKey={t.key} size={size} /> : undefined,
           hideBoss: !t.boss,
           loot: (win, q) => territoryLootFor(t.key, t.boss, win, q.perfect),
+          // 研究所：その区画の 単元を まちがえずに 1問 といたら 研究の 数に 足す（戦い・主。通信なし）
+          onAnswered: (unitKey, perfect) => { if (perfect && unitKey === t.key) useResearchStore.getState().notePerfect(unitKey); },
           introExtra: <RescueChanceNote />,
           resultExtra: <><TerritoryResultNote regionKey={t.key} boss={t.boss} perfect={territoryPerfect} /><RescueResultNote battleId={battleTicket.id} win={territoryWin} perfect={territoryPerfect} /></>,
         }}
@@ -491,8 +522,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const f = battleTicket.friend;
     const su = friendSetup(f.t, topAvgLevel);
     const { active } = splitActiveLayout(base.getLayout(su.chapter.id), limit);
-    const facilityMults: Partial<Record<BuildingType, number>> = {};
-    for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
+    const facilityMults = battleFacilityMults(base.levelOf, fx);
     return (
       <>
       <BattleScene
@@ -500,7 +530,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         defenderBuildings={su.enemyBase}
         playerDeployments={active}
         battleMap={su.map}
-        loadout={computeBattleLoadout(owned, active, permanentUnlocks)}
+        loadout={computeBattleLoadout(owned, active, permanentUnlocks, fx)}
         formation={formation}
         facilityMults={facilityMults}
         creditBonus={0}
@@ -529,8 +559,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     // 週がわりの遠征：戦場・敵・ルールは 週で決まる。敵の強さは 手持ちに合わせる（脅威レベルのしくみ・基準 Lv1）。サポートモードは無し
     const e = expeditionForWeek(battleTicket.expeditionWeek);
     const { active } = splitActiveLayout(base.getLayout(e.chapter.id), limit);
-    const facilityMults: Partial<Record<BuildingType, number>> = {};
-    for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
+    const facilityMults = battleFacilityMults(base.levelOf, fx);
     return (
       <>
       <BattleScene
@@ -538,10 +567,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         defenderBuildings={expeditionEnemyBase(e)}
         playerDeployments={active}
         battleMap={e.map}
-        loadout={computeBattleLoadout(owned, active, permanentUnlocks)}
+        loadout={computeBattleLoadout(owned, active, permanentUnlocks, fx)}
         formation={formation}
         facilityMults={facilityMults}
         creditBonus={creditBonus}
+        crystalBonus={fx.crystalPct}
         chapter={expeditionChapter(e)}
         difficulty={expeditionDifficulty(e, topAvgLevel)}
         assistLevel={0}
@@ -572,8 +602,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     const tMult = threatMultFor(topAvgLevel, baseLv);
     // 陣地づくりで組んだ配置のうち、きょう動かせるもの（先に置いた順）だけを戦場に出す
     const { active } = splitActiveLayout(base.getLayout(chapter.id), limit);
-    const facilityMults: Partial<Record<BuildingType, number>> = {};
-    for (const t of LEVELED_COMBAT) facilityMults[t] = facilityMult(t, base.levelOf(t));
+    const facilityMults = battleFacilityMults(base.levelOf, fx);
     return (
       <>
       <BattleScene
@@ -581,10 +610,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         defenderBuildings={tierEnemyBase(map, activeTier)}
         playerDeployments={active}
         battleMap={map}
-        loadout={computeBattleLoadout(owned, active, permanentUnlocks)}
+        loadout={computeBattleLoadout(owned, active, permanentUnlocks, fx)}
         formation={formation}
         facilityMults={facilityMults}
         creditBonus={creditBonus}
+        crystalBonus={fx.crystalPct}
         chapter={chapter}
         difficulty={effectiveDifficulty(chapter, assist, activeTier, tMult)}
         assistLevel={assist}
@@ -729,6 +759,10 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           {trialOpen('sortie') && (
             <TerritoryCard flags={territoryFlags} locked={homeLock}
               onOpen={() => { sfx.select(); setHomeNotice(null); setView('territory'); }} />
+          )}
+          {trialOpen('sortie') && (
+            <ResearchCard built={labBuilt(territoryFlags)} done={researchDone} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); setView('research'); }} />
           )}
           {trialOpen('sortie') && (
             <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />

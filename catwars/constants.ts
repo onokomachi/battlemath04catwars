@@ -130,6 +130,24 @@ export const BUILDING_STATS: Record<BuildingType, {
     color: 'bg-gradient-to-b from-cyan-400 to-blue-600 border-2 border-cyan-200',
     icon: '⚡',
     buildTime: 30
+  },
+  [BuildingType.LAUNCHER]: {
+    // 研究所の 研究（ratio「バイバイ塔」）で 手に入る。砲台の なかま：砲台より ひとまわり 弱いかわりに 遠くまで とどく（こうげき範囲が 広い）
+    // 6.5（砲台 4.5・遠距離のネコ 3.5〜5.0）。DPS は 6.0（砲台 10.8）。2026-12-15 段階3（docs/REBUILD_SPEC.md §12）
+    name: '紙ふぶきランチャー',
+    cost: { gold: 0 },
+    hp: 500,
+    damage: 9,
+    range: 6.5,
+    attackSpeed: 1500,
+    aimTimeMs: 800,
+    description: '研究で できた 紙ふぶきの 発射台。砲台より 遠くまで とどく。砲台と おなじ レベルで 強くなる。',
+    role: '防衛 [単体地上専用] (遠くまで)',
+    width: 1,
+    height: 1,
+    color: 'bg-gradient-to-b from-pink-400 to-fuchsia-700 border-2 border-pink-200',
+    icon: '🎉',
+    buildTime: 15
   }
 };
 
