@@ -189,6 +189,21 @@
 | fac-turret | 砲台（CANNON） | 紙ふぶきの クラッカーの 大砲 |
 | fac-trap | 電撃トラップ（HIDDEN_TESLA） | ゆかの 丸い 電撃の 板（けむりの 雲） |
 
+## 研究所の 施設 6（2026-12-15。段階3。**絵は これから**）
+
+先生の 新しい 絵が 来るまで、`catwars/research/ResearchArt.tsx`（`ResearchImg`）が **ふだんの 施設の 絵で 代わり**を する（`useOptionalImage` で 上から 順に さがす）。絵が 来たら 同じ 名前で `public/assets/sprites/pop/facilities/` に 置くだけ（コードは かえない）。**同じ 名前で 上書きしない**。
+
+| 名前 | 研究（区画の key） | 絵が 無いときの 代わり | 絵の ようす（案内） |
+|---|---|---|---|
+| fac-lab | 研究所（旗が 1つで 建つ） | `fac-core.webp` | 月の 基地の 小さな 研究室。ビーカーと 電球の ドーム |
+| fac-satellite | グラフ観測ステーション（graph） | `fac-lab` → `fac-core` | 丸い アンテナと 折れ線グラフの 画面 |
+| fac-radar | 分度器レーダーとう（angle） | `fac-lab` → `fac-core` | 分度器の 形の レーダー（くるくる 回る 針） |
+| fac-dome | バリアドーム（area） | `fac-lab` → `fac-core` | コアを つつむ 半透明の ドーム |
+| fac-crystal | 結晶の 採掘機（fraction） | `fac-lab` → `fac-core` | 分けた 水晶を ほる ドリル |
+| fac-launcher | 紙ふぶきランチャー（ratio・置ける） | `fac-turret.webp` → `fac-lab` → `fac-core` | 砲台より 長い 筒の ランチャー（紙ふぶきが ふく） |
+
+改造の 10こ（ギガ・コア ほか）は 新しい 絵を つくらない（その施設の カードに「改造」の しるし＝電球 `bulb` の アイコン）。
+
 ## 背景 6・しるし・カプセル（2026-12-14。先生の 新しい絵）
 
 `scripts/import-art.mjs`（`docs/UI_STYLE.md` §7）で 置いた。`bg-*` は 1376×768 の WebP（品質 82）。しるし・カプセルは 白を 消し 絵の まわりの 余白を 切って 512px に おさめた。
