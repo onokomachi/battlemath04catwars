@@ -23,6 +23,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -98,7 +99,7 @@ async function newPage(viewport, { student = true, server, seen = [...ALL_GUIDES
         localStorage.setItem('catwars_init_done', '1');
         if (s) localStorage.setItem('lak_student_v1', JSON.stringify(s));
         localStorage.setItem('lak_join_choice_v1', s ? 'named' : 'anonymous');
-        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
+        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
         if (demo) { localStorage.setItem('catwars_demo_v1', '1'); localStorage.setItem('catwars_active_profile', 'demo'); }
       }
     } catch { /* */ }
@@ -171,7 +172,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   let ctx; let page;
   await step(`[${tag}] ホームに「くんれんじょう」の入口（共通スタミナ つき）`, async () => {
     ({ ctx, page } = await newPage(viewport, { server, seen: tag === 'ipad' ? ALL_GUIDES : undefined }));
-    const card = tid(page, 'hub-training');
+    const card = (await hubTid(page, 'hub-training'));
     await card.waitFor();
     assert.match(await card.innerText(), /くんれんじょう/);
     assert.match(await card.innerText(), /スタミナが たまる/);
@@ -179,7 +180,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
     await shot(page, `${tag}-home`);
   });
   await step(`[${tag}] 単元の一覧（先生が ひらいた 単元・町のスタミナ）`, async () => {
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-screen').waitFor();
     if (tag === 'ipad') {
       // 案内役スケにゃん：はじめて来たとき 自動で 出る
@@ -280,9 +281,9 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   let ctx; let page;
   await step('[おためし] 端末だけ：出す単元は 体験に出している単元だけ・スタミナは 出ない', async () => {
     ({ ctx, page } = await newPage({ width: 1024, height: 768 }, { student: false, server }));
-    await tid(page, 'hub-training').waitFor();
+    await (await hubTid(page, 'hub-training')).waitFor();
     assert.match(await text(page, 'hub-training'), /おためしでは スタミナは たまらないよ/);
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-units').waitFor();
     assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 2, '体験に出している 2つの 単元（分数・がい数）だけ');
     assert.match(await text(page, 'training-local-note'), /おためし/);
@@ -316,7 +317,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   let ctx; let page;
   await step('[デモ] くんれんじょうは つかえない（鍵）', async () => {
     ({ ctx, page } = await newPage({ width: 1024, height: 768 }, { student: false, server, demo: true }));
-    const card = tid(page, 'hub-training');
+    const card = (await hubTid(page, 'hub-training'));
     await card.waitFor();
     assert.match(await card.innerText(), /デモでは つかえないよ/);
     await card.click({ force: true });
@@ -332,7 +333,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   await step('[範囲] 先生が 閉じた単元（分数）は 出ない', async () => {
     const server = makeServer({ closed: ['bunsuu4'] });
     const { ctx, page } = await newPage({ width: 1024, height: 768 }, { server });
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-units').waitFor();
     assert.equal(await page.locator('[data-testid="training-unit-fraction"]').count(), 0);
     assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 14);
@@ -341,7 +342,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   await step('[範囲] ぜんぶ 閉じても alwaysOpen の 3単元（大きい数・折れ線グラフ・角）は のこる（先生が 閉じられない）', async () => {
     const server = makeServer({ closed: ALL_APPS });
     const { ctx, page } = await newPage({ width: 1024, height: 768 }, { server });
-    await tid(page, 'hub-training').click({ force: true });
+    await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-units').waitFor();
     assert.equal(await page.locator('[data-testid^="training-unit-"]').count(), 3);
     for (const k of ['bignum', 'graph', 'angle']) assert.equal(await page.locator(`[data-testid="training-unit-${k}"]`).count(), 1, k);
@@ -353,7 +354,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
 await step('[たりない] 陣地づくり：「くんれんじょうで スタミナを ためる」→ くんれんじょう → もどると 陣地づくり', async () => {
   const server = makeServer({ common: 0, towns: {} });
   const { ctx, page } = await newPage({ width: 1024, height: 768 }, { server });
-  await tid(page, 'hub-sortie').click({ force: true });
+  await (await hubTid(page, 'hub-sortie')).click({ force: true });
   await tid(page, 'range-screen').waitFor();
   await tid(page, 'range-next').click({ force: true });
   await tid(page, 'stage-screen').waitFor();

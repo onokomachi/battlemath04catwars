@@ -14,6 +14,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -52,7 +53,7 @@ async function open({ media, reducedMotion, saveData, intro, mobile = true }) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
   await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
   // オープニング・タイトルは 別の 試験（E）で 見る。ほかの 試験は その日の 分を 見たことに して ホームまで 早く すすむ
-  if (!intro) await ctx.addInitScript(() => { try { const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d })); } catch { /* */ } });
+  if (!intro) await ctx.addInitScript(() => { try { const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } });
   if (saveData) await ctx.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }); });
   const page = await ctx.newPage();
   page.hits = [];
@@ -71,7 +72,7 @@ async function open({ media, reducedMotion, saveData, intro, mobile = true }) {
   return { ctx, page };
 }
 async function toSortie(page) {
-  const go = (id) => page.getByTestId(id).dispatchEvent('click');
+  const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
   await page.getByTestId('range-screen').waitFor({ timeout: 8000 });
   await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
