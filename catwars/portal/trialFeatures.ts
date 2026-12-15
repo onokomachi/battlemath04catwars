@@ -19,7 +19,7 @@ export function catwarsTrialKeyOf(view: string): CatwarsTrialKey | null {
   switch (view) {
     // 週がわりの遠征（CW-6a）・なかまの基地に いく（CW-6b）・同時対戦（CW-6c）も 出撃と同じ あつかい
     // くんれんじょう（2026-12-10）も 出撃と同じ あつかい（出撃に つかう スタミナを ためる 場所なので）
-    case 'range': case 'stage': case 'expedition': case 'friend': case 'versus': case 'formation': case 'prep': case 'battle': case 'training': case 'territory': return 'sortie';
+    case 'range': case 'stage': case 'expedition': case 'friend': case 'versus': case 'formation': case 'prep': case 'battle': case 'training': case 'territory': case 'research': return 'sortie';
     case 'army': case 'buffs': case 'mercs': return 'army';
     case 'collection': return 'collection';
     default: return null;

@@ -19,6 +19,7 @@
  *   おためし・体験：端末だけ（通信 0件）。同じ4つを 端末の記録から 数える（portal/townLedger.ts・territory/status.ts）。測る場面（テスト・階段）の 入口で forceSolo()。
  *   記録の道は 戦闘の問題（app_id `catwars`）と まぜない。
  */
+import { useResearchStore } from '../../store/useResearchStore';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staminaForTown, SANMON_RULES } from 'learning-app-kit/sanmon';
 import { forceSolo, type MySkillRow, type DueKind } from 'learning-app-kit/sync';
@@ -285,6 +286,8 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
         const rec = r as TrainingRecord;
         if (!training.record(p.item.app, p.item.key, rec)) return;
         if (!rec.abandoned) markDone(p.item.app, rec.skillId);   // わすれかけの しるしを 消す（とちゅうで やめた記録は 消さない）
+        // 研究所：その単元を まちがえずに 1問 といた（れんしゅうだけ。ほんばんテスト・階段は 数えない。通信なし）
+        if (rec.correct && (rec.mistakes ?? 0) === 0 && !rec.abandoned && unitKeyRef.current) useResearchStore.getState().notePerfect(unitKeyRef.current);
         if (classMode && rec.correct && !rec.abandoned) {
           // サーバが 数えなおすまで 見せる分（数え方は サーバと同じ。決めるのは サーバ）
           const add = provisionalGain(p.item, rec.skillId, todayRef.current, pendingItemsRef.current);

@@ -305,6 +305,38 @@ export class BotPlayer implements CommandProvider {
   }
 }
 
+
+// ── 研究所（段階3・2026-12-15）：研究が ぜんぶ 完成した 想定 ───────────────────────
+// 画面（BattleScene）と同じく 試合の 前の 入力だけを かえる（sim は さわらない）。
+import { applyResearchToConfig } from '../catwars/research/apply';
+import type { ResearchEffects } from '../catwars/research/core';
+import { MAX_FACILITY_LEVEL_RESEARCHED } from '../catwars/data/facilities';
+
+/** 研究の 効きめを 想定装備に かける：施設の Lv上限ぶん（＋cap）まで 育てた 前提・HP/こうげきの 倍率・ランチャー（砲台と おなじ 強さ） */
+export function withResearchKit(kit: Loadout, fx: ResearchEffects | undefined, map: { playerDeployZone: { xMin: number; xMax: number; yMin: number; yMax: number }; terrain: { type: string; x: number; y: number }[] }): Loadout {
+  if (!fx) return kit;
+  const buildings = kit.buildings.map(b => {
+    const fl = Math.round(((b.mult ?? 1) - 1) / 0.1) + 1;
+    const cap = fx.levelCap[b.type] ?? 0;
+    return { ...b, mult: facilityMult(b.type, Math.min(MAX_FACILITY_LEVEL_RESEARCHED, fl + cap)) * (fx.mult[b.type] ?? 1) };
+  });
+  const cannon = buildings.find(b => b.type === BuildingType.CANNON);
+  if (fx.launcher > 0 && cannon) {
+    const bad = new Set(map.terrain.filter(t => t.type !== 'GRASS').map(t => `${t.x},${t.y}`));
+    for (const b of buildings) { const st = BUILDING_STATS[b.type]; for (let dx = 0; dx < st.width; dx++) for (let dy = 0; dy < st.height; dy++) bad.add(`${b.x + dx},${b.y + dy}`); }
+    const z = map.playerDeployZone;
+    let placed = false;
+    for (let x = Math.min(4, z.xMax - 1); x >= 2 && !placed; x--) for (const y of [7, 6, 8, 5, 9, 4, 10, 3, 11]) {
+      if (bad.has(`${x},${y}`)) continue;
+      buildings.push({ type: BuildingType.LAUNCHER, x, y, mult: cannon.mult });
+      placed = true; break;
+    }
+  }
+  return { ...kit, buildings };
+}
+import type { SimConfig } from '../catwars/sim/types';
+export const withResearchCfg = (cfg: SimConfig, fx: ResearchEffects | undefined): SimConfig => (fx ? applyResearchToConfig(cfg, fx) : cfg);
+
 export interface PlayResult {
   win: boolean;
   seconds: number;
@@ -332,6 +364,8 @@ export interface PlayOptions {
   noSkills?: boolean;
   /** カードの まいすうを 差しかえる（null＝上限なし。無ければ 段のきまり） */
   cardLimit?: number | null;
+  /** 研究が かんせいした 想定（段階3。無ければ 研究なし） */
+  research?: ResearchEffects;
 }
 
 /** 1試合ぶんシミュレーションして結果を返す（同じ seed なら必ず同じ結果） */
@@ -341,17 +375,17 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   const tier = opts.tier ?? 'normal';
   const plus = opts.plusLevel ?? 0;
   const baseLevel = chapterBaseLevel(ch, tier);
-  const kit = opts.loadout ?? loadoutForChapter(chapterIndex, tier, plus);
+  const kit = withResearchKit(opts.loadout ?? loadoutForChapter(chapterIndex, tier, plus), opts.research, map);
   const skill = opts.skill ?? NORMAL_SKILL;
   const threat = opts.noThreat ? 1 : threatMultFor(baseLevel + plus, baseLevel);
   const difficulty = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
 
-  const cfg = buildSimConfig({
+  const cfg = withResearchCfg(buildSimConfig({
     mode: 'PVE', seed, chapter: ch,
     difficulty,
     battleMap: map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: opts.noSkills ? undefined : kit.skills },
-  });
+  }), opts.research);
   const runner = new SimRunner(cfg, {
     defenderBuildings: tierEnemyBase(map, tier),
     playerBuildings: kit.buildings,
@@ -404,17 +438,19 @@ export interface ExpeditionPlayOptions {
   loadout?: Loadout;
   /** 個体の クセ（段階2。出撃の枠の 系統ごと）。画面（BattleScene）と同じく 試合の前に 性能表に かける */
   quirks?: QuirkPicks;
+  /** 研究が かんせいした 想定（段階3） */
+  research?: ResearchEffects;
 }
 
 /** 遠征を1試合（同じ week・level・seed なら必ず同じ結果） */
 export function playExpedition(week: number, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
   const e = expeditionForWeek(week);
-  const kit = opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal');
+  const kit = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, e.map);
   const difficulty = expeditionDifficulty(e, level);
-  const cfg = tuneExpeditionConfig(e, buildSimConfig({
+  const cfg = withResearchCfg(tuneExpeditionConfig(e, buildSimConfig({
     mode: 'PVE', seed, chapter: expeditionChapter(e), difficulty, battleMap: e.map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
-  }));
+  })), opts.research);
   const runner = new SimRunner(cfg, {
     defenderBuildings: expeditionEnemyBase(e),
     playerBuildings: kit.buildings,
@@ -446,11 +482,11 @@ import { friendSetup, type FriendTarget } from '../catwars/friend/friendAttack';
 /** なかまの 基地を 1試合（同じ target・level・seed なら必ず同じ結果） */
 export function playFriend(target: FriendTarget, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
   const su = friendSetup(target, level);
-  const kit = opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal');
-  const cfg = buildSimConfig({
+  const kit = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, su.map);
+  const cfg = withResearchCfg(buildSimConfig({
     mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
-  });
+  }), opts.research);
   const runner = new SimRunner(cfg, {
     defenderBuildings: su.enemyBase,
     playerBuildings: kit.buildings,
@@ -485,12 +521,12 @@ import type { QuirkPicks } from '../catwars/individuals/core';
 export function playTerritory(key: string, boss: boolean, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
   const su = territorySetup(key, boss, level);
   if (!su) throw new Error(`区画が ない: ${key}`);
-  const kit = opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal');
+  const kit = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, su.map);
   const built = buildSimConfig({
     mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
   });
-  const cfg = opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built;
+  const cfg = withResearchCfg(opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built, opts.research);
   const runner = new SimRunner(cfg, {
     defenderBuildings: su.map.enemyBase,
     playerBuildings: kit.buildings,

@@ -3,8 +3,9 @@ import { persist } from 'zustand/middleware';
 import { BuildingType, DeployedBuilding } from '../types';
 import { SAVE_KEYS } from '../portal/saveKeys';
 import {
-  FACILITY_MAX_COUNT, MAX_FACILITY_LEVEL, buyCost, upgradeCost,
+  FACILITY_MAX_COUNT, MAX_FACILITY_LEVEL_RESEARCHED, upgradeCost,
 } from '../data/facilities';
+import { currentEffects, facilityBuyCost, facilityMaxLevel } from '../research/apply';
 
 // ── 基地ストア（持ちつづける施設・2026-11-15 CW-4a）─────────────────────────────
 //
@@ -43,21 +44,26 @@ export const useBaseStore = create<BaseStore>()(
       levels: {},
       layouts: {},
 
-      countOf: (type) => (type === BuildingType.TOWN_HALL ? 1 : get().owned[type] ?? 0),
-      levelOf: (type) => Math.max(1, Math.min(MAX_FACILITY_LEVEL, get().levels[type] ?? 1)),
+      // ランチャーは 買わない（研究で 手に入る）。数は 研究の 効きめ、レベルは 砲台と おなじ
+      countOf: (type) => (type === BuildingType.TOWN_HALL ? 1 : type === BuildingType.LAUNCHER ? currentEffects().launcher : get().owned[type] ?? 0),
+      levelOf: (type) => {
+        const t = type === BuildingType.LAUNCHER ? BuildingType.CANNON : type;
+        return Math.max(1, Math.min(MAX_FACILITY_LEVEL_RESEARCHED, get().levels[t] ?? 1));
+      },
 
       buy: (type, spend) => {
-        if (type === BuildingType.TOWN_HALL) return false;
+        if (type === BuildingType.TOWN_HALL || type === BuildingType.LAUNCHER) return false;
         const have = get().owned[type] ?? 0;
         if (have >= FACILITY_MAX_COUNT[type]) return false;
-        if (!spend(buyCost(type, have + 1))) return false;
+        if (!spend(facilityBuyCost(type, have + 1))) return false;
         set(s => ({ owned: { ...s.owned, [type]: have + 1 } }));
         return true;
       },
 
       upgrade: (type, spend) => {
+        if (type === BuildingType.LAUNCHER) return false;
         const lv = get().levelOf(type);
-        if (lv >= MAX_FACILITY_LEVEL) return false;
+        if (lv >= facilityMaxLevel(type)) return false;
         if (type !== BuildingType.TOWN_HALL && (get().owned[type] ?? 0) <= 0) return false;
         if (!spend(upgradeCost(type, lv))) return false;
         set(s => ({ levels: { ...s.levels, [type]: lv + 1 } }));

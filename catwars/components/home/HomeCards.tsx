@@ -64,6 +64,13 @@ export const TerritoryCard: React.FC<{ flags: number; locked?: string | null; on
     lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
 );
 
+/** ホームの 研究所の カード（制圧の 旗が 1つ できると 建つ。研究を すすめるのは まちがえずに とく 学習だけ） */
+export const ResearchCard: React.FC<{ built: boolean; done: number; locked?: string | null; onOpen: () => void }> = ({ built, done, locked, onOpen }) => (
+  <Card icon="bulb" tone="rare" title="研究所" data-testid="research-card"
+    sub={built ? `研究 ${done}/15 かんせい。まちがえずに とくと すすむよ` : '月の ちずで 区画を 1つ 制圧すると 建つよ'}
+    lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
+);
+
 export const VersusCard: React.FC<{ locked?: string | null; onOpen: () => void }> = ({ locked, onOpen }) => (
   <Card icon="versus" title="となりの 子と たいせん" data-testid="versus-card"
     sub="2人で 同時に。コンピュータとの れんしゅうも できる"
