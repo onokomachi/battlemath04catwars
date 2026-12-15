@@ -23,10 +23,12 @@ import { useTerritoryStore } from '../catwars/store/useTerritoryStore';
 import { usePlayerStore } from '../catwars/store/usePlayerStore';
 import { useArmyStore } from '../catwars/store/useArmyStore';
 import { settleTerritory, territoryLootFor } from '../catwars/utils/settleTerritory';
-import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
 import { catwarsTrialKeyOf } from '../catwars/portal/trialFeatures';
 import { noteLocalRecord, readTownLedger } from '../catwars/portal/townLedger';
+import { readOpened, markOpened, realOpenedDeps, type OpenedDeps } from '../catwars/portal/openedTowns';
+import { usePortalStore, refreshOpened, markOpenedRegions, refreshStatusSoft, __setPortalServiceForTest, type PortalService } from '../catwars/portal/usePortal';
 import { memLocal } from './lib/memStorage';
 import { playTerritory, NO_SOLVE_SKILL, NORMAL_SKILL, seedFor, loadoutForLevel, chapterNoForLevel } from './botSim';
 
@@ -118,6 +120,90 @@ console.log('[2] ひらく 条件：学級（名乗っている子）');
   check(regionLockOf('bignum', { open: closed.open!.filter((k) => k !== 'bignum'), down: false }, g, E)?.kind === 'teacher', 'alwaysOpen の 区画も 先生が 閉じたら 閉じる');
   check(lockShort({ kind: 'teacher' }) === LOCK_TEACHER, `わけの文：${LOCK_TEACHER}`);
   check(regionLockOf('div1', { open: [], down: true }, gateFromStatus(fullStatus('div1')), { open: ['div1'] })?.kind === 'unavailable', '範囲が 読めない（down）ときは いちど ひらいた 区画も 閉じる');
+}
+
+console.log('[2b] いちど ひらいた 区画の 一覧（3つの ゲームで 1つ。kit の loadOpenedTowns。2026-12-15）');
+{
+  const g = gateFromStatus(emptyStatus());
+  const closedAll = { kind: 'unavailable' } as const;
+  // 判定：「4つの 条件」または「一覧に ある」で ひらく
+  check(regionLockOf('div1', OPEN_SCOPE, g, E, ['div1']) === null, '条件が 足りなくても 一覧に ある 区画は ひらく');
+  check(regionLockOf('fraction', OPEN_SCOPE, g, E, ['div1'])?.kind === 'town', '一覧に 無い 区画は 4つの 条件のまま');
+  check(regionLockOf('div1', OPEN_SCOPE, g, E, null)?.kind === 'town' && regionLockOf('div1', OPEN_SCOPE, g, E, [])?.kind === 'town' && regionLockOf('div1', OPEN_SCOPE, g, E)?.kind === 'town', '一覧が 空・null・無し でも 今までどおり（kit が 古い／名乗っていない）');
+  check(regionLockOf('div1', OPEN_SCOPE, closedAll, E, ['div1']) === null, 'status が 読めなくて（通信障害）も 一覧に ある 区画は 閉じない');
+  check(regionLockOf('fraction', OPEN_SCOPE, closedAll, E, ['div1'])?.kind === 'unavailable', '…ほかの 区画は 「読めない」で 閉じる');
+  check(regionLockOf('div1', OPEN_SCOPE, null, E, ['div1']) === null, '材料が まだ 無い（null）でも 一覧に ある 区画は ひらく');
+  // 先生が 閉じた 単元は 一覧に あっても 閉じる／範囲が 読めない（down）ときも 閉じる
+  const closed: ScopeView = { open: PACK_UNITS.map((u) => u.key).filter((k) => k !== 'area'), down: false };
+  check(regionLockOf('area', closed, g, E, ['area'])?.kind === 'teacher', '先生が 閉じたら 一覧に あっても 閉じる（これは 今までどおり 勝つ）');
+  check(regionLockOf('div1', { open: [], down: true }, g, E, ['div1'])?.kind === 'unavailable', '範囲が 読めない（down）ときは 一覧に あっても 閉じる');
+  check(regionLockOf('nope', OPEN_SCOPE, g, E, ['nope']) !== undefined, '知らない key でも 落ちない');
+
+  // adapter（portal/openedTowns.ts）：名乗っていなければ 通信 0 件・kit が 古くても 動く・読めなければ 端末の 覚え
+  const log: string[] = [];
+  const mk = (over: Partial<OpenedDeps> = {}): OpenedDeps => ({
+    load: async (id) => { log.push(`load:${id}`); return { towns: ['div1'], ok: true, retryInMs: 0 }; },
+    mark: async (id, keys) => { log.push(`mark:${id}:${keys.join('+')}`); return true; },
+    onDevice: () => ['area'],
+    ...over,
+  });
+  check((await readOpened(null, mk())).towns.length === 0 && (await markOpened(null, ['div1'], mk())) === false && log.length === 0, '名乗っていない（studentId なし）：読まない・足さない（通信 0 件）');
+  const r1 = await readOpened('stu-1', mk());
+  check(r1.ok && r1.towns.sort().join() === 'area,div1', '読めた：サーバの 一覧 ∪ 端末の 覚え');
+  const r2 = await readOpened('stu-1', mk({ load: async () => ({ towns: ['area'], ok: false, retryInMs: 5000 }) }));
+  check(!r2.ok && r2.towns.join() === 'area' && r2.retryInMs === 5000, '読めない：端末の 覚えだけ（ok:false）');
+  const r3 = await readOpened('stu-1', mk({ load: async () => { throw new Error('x'); } }));
+  check(!r3.ok && r3.towns.join() === 'area', '例外でも 落ちない（端末の 覚え）');
+  const r4 = await readOpened('stu-1', mk({ load: async () => null }));
+  check(!r4.ok && r4.towns.join() === 'area', 'kit に 関数が 無い（null）：端末の 覚えだけ');
+  check(await markOpened('stu-1', ['div1', 'area'], mk()) === true && log.at(-1) === 'mark:stu-1:div1+area' && (await markOpened('stu-1', [], mk())) === false, '足す：まとめて 1回・空は 何もしない');
+  check(await markOpened('stu-1', ['div1'], mk({ mark: async () => { throw new Error('x'); } })) === false, '足すのが 失敗しても 落ちない');
+  // この アプリの kit（古い版でも）で 本物の つなぎが 通信しない・落ちない
+  const g0 = globalThis as unknown as { fetch?: unknown };
+  const realFetch = g0.fetch;
+  let net = 0;
+  g0.fetch = (() => { net++; return Promise.reject(new Error('通信しない')); }) as unknown;
+  const rr = await readOpened(null);
+  const rm = await markOpened(null, ['div1']);
+  g0.fetch = realFetch;
+  check(rr.towns.length === 0 && rm === false && net === 0, '本物の つなぎ：名乗っていなければ 通信 0 件');
+
+  // usePortal：名乗っている子だけ 読む・減らさない・名乗りが かわったら 空
+  const calls = { load: 0, mark: [] as string[] };
+  let student: { studentId: string; joinCode: string; number: number } | null = { studentId: 'stu-1', joinCode: 'ABC', number: 3 };
+  let server: { towns: string[]; ok: boolean } = { towns: ['div1', 'area'], ok: true };
+  const svc: PortalService = {
+    configured: () => true,
+    student: () => student,
+    fetchStatus: async () => ({ ok: true as const, status: emptyStatus() }),
+    fetchModes: async () => ({ ok: true as const, modes: { catwars: true } }),
+    spend: async () => ({ ok: true as const, stamina: 1 }),
+    reportLockHit: async () => { /* noop */ },
+    scopeDeps: () => ({ configured: () => true, isDemo: () => false, studentId: () => 'stu-1', fetchClosed: async () => ({ closed: new Set<string>(), retryInMs: 0 }), fetchTrial: async () => null }),
+    opened: { load: async () => { calls.load++; return { ...server, retryInMs: 0 }; }, mark: async (_id, keys) => { calls.mark.push(keys.join('+')); return true; }, onDevice: () => [] },
+  };
+  __setPortalServiceForTest(svc);
+  usePortalStore.setState({ opened: [] });
+  await refreshOpened();
+  check(calls.load === 1 && usePortalStore.getState().opened.sort().join() === 'area,div1', 'refreshOpened：名乗っていれば 読んで store に 入れる');
+  await refreshOpened();
+  check(calls.load === 1, '5秒いないに 続けて 呼んでも 通信しない（kit も 60秒は 通信しない）');
+  server = { towns: [], ok: false };      // 通信障害になった
+  const realNow = Date.now;
+  Date.now = () => realNow() + 10_000;      // 5秒の 間を すぎた ことに する
+  await refreshOpened();
+  Date.now = realNow;
+  check(calls.load === 2 && usePortalStore.getState().opened.length === 2, '読めなくなっても（通信障害）ひらいた 区画は へらさない');
+  await markOpenedRegions(['div1', 'area']);
+  check(calls.mark.join('|') === 'div1+area', 'markOpenedRegions：名乗っていれば サーバに あずける');
+  student = null;
+  await refreshOpened();
+  check(usePortalStore.getState().opened.length === 0, '名乗っていない（おためし・体験・デモ）：空にして 通信しない');
+  const before = calls.load + calls.mark.length;
+  await markOpenedRegions(['div1']); await refreshOpened(); await refreshStatusSoft();
+  check(calls.load + calls.mark.length === before, 'おためし・体験・デモ：読まない・足さない（通信 0 件）');
+  __setPortalServiceForTest(null);
+  usePortalStore.setState({ opened: [] });
 }
 
 console.log('[3] ひらく 条件：おためし・体験（端末の記録。通信 0件）');
@@ -221,7 +307,7 @@ console.log('[4] 勝ち・旗・ごほうび・セーブ');
   const bytes = measureBundle(bundle).total;
   check(SAVE_KEYS.territory === 'catwars-territory-v1' && !!bundle.stores.territory, 'サーバに 送る セーブに territory が 入る');
   check(JSON.stringify(bundle.stores.territory).length < 1100, `territory は 小さい（全部 そろって ${JSON.stringify(bundle.stores.territory).length} バイト）`);
-  check(bytes <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（${bytes} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(bytes <= SAVE_BUNDLE_RAW_BYTES, `セーブ全体（圧縮の 前）は めやす以内（${bytes} / ${SAVE_BUNDLE_RAW_BYTES}）`);
   st.getState().reset();
   check(importBundle(bundle) && flagCount(st.getState()) === 15 && st.getState().open.length === 15, 'セーブを もどすと 旗・ひらいた区画が もどる');
   st.getState().reset();

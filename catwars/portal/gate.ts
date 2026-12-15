@@ -1,7 +1,9 @@
 /**
  * 出撃の関門（CW-5a・2026-11-16）。**戦闘は かならず ここを通って始める**（CatWars.tsx の `battleTicket` は ここの成功でしか できない）。
  *
- * - おためし（学級コードなし・体験版・ポータルにつないでいないビルド）：スタミナを使わずに通す。
+ * - ポータルにつないでいないビルド・デモ：スタミナを使わずに通す。
+ * - おためし・体験版（学級コードなし）：**端末のスタミナ**（portal/trialStamina.ts。くんれんじょうの 正解で たまる）を使う（2026-12-15）。
+ *   たりなければ 名乗っている子と おなじ 文で 止める。通信 0件。
  * - 学級：サーバ（kit の spendStamina＝sanmon_spend）で 出撃1回ぶんのスタミナを使う。数は サーバが決める。
  *   reason は `catwars@<町の key>`（サーバが 町 → 共通 の順に使う）。
  *   eventId は 1出撃に1つ。通らなかった（通信が切れた・たりない）ときは 同じ eventId のまま やりなおす＝二重に引かれない。
@@ -35,10 +37,17 @@ export interface GateDeps {
   newEventId: () => string;
   /** 出題の範囲（portal/scope.ts の UnitScope）。無ければ 制限しない */
   unitScope?: () => Promise<UnitScope>;
+  /** デモモードか（デモは スタミナを 使わない）。無ければ デモではない */
+  demo?: () => boolean;
+  /** おためし・体験の 端末のスタミナ（portal/trialStamina.ts）。無ければ おためしも スタミナを 使わない */
+  local?: {
+    status: () => Pick<SanmonStatus, 'stamina' | 'towns' | 'apps'>;
+    spend: (townKey: string | null, cost: number) => boolean;
+  };
 }
 
 export type GateResult =
-  | { ok: true; spent: false; units: string[] | null }
+  | { ok: true; spent: false; units: string[] | null; local?: { townKey: string | null; cost: number } }
   | { ok: true; spent: true; eventId: string; townKey: string | null; stamina: number; units: string[] | null }
   | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'scope' | 'unavailable'; message: string; modes?: SanmonModes };
 
@@ -103,8 +112,14 @@ export function createSortieGate(deps: GateDeps) {
       const lock = sid ? lockMessage(input.modes) : null;
       return lock ? { ok: false, kind: 'mode', message: lock, modes: input.modes ?? undefined } : { ok: false, kind: 'scope', message: NO_UNITS_MESSAGE };
     }
-    // おためし：スタミナは使わない
-    if (!sid) return { ok: true, spent: false, units };
+    if (!sid) {
+      // デモ・ポータルにつないでいないビルド：スタミナは使わない
+      if (!deps.configured() || deps.demo?.() || !deps.local) return { ok: true, spent: false, units };
+      // おためし・体験：端末のスタミナ（通信 0件）。たりなければ 名乗っている子と おなじ 文で 止める
+      const lst = sortieStamina(input.formation, deps.local.status());
+      if (!lst.enough || !deps.local.spend(lst.townKey, lst.cost)) return { ok: false, kind: 'stamina', message: shortageMessage(lst) };
+      return { ok: true, spent: false, units, local: { townKey: lst.townKey, cost: lst.cost } };
+    }
     // 先に分かっている「閉じている」は サーバに聞かずに出す
     const pre = lockMessage(input.modes);
     if (pre) return { ok: false, kind: 'mode', message: pre, modes: input.modes ?? undefined };

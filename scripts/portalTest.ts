@@ -32,7 +32,18 @@ const sortieCost = sanmonBattleCost;
 import { CATWARS_MODE_KEY, CATWARS_SPEND_REASON } from '../catwars/portal/config';
 import { ensureProfile, activeProfile, stashKey, ACTIVE_KEY, trialOnClassDeviceFor } from '../catwars/portal/saveProfile';
 import { SAVE_KEYS, SAVE_KEY_LIST, STORE_IDS, NON_STORE_KEYS } from '../catwars/portal/saveKeys';
-import { STORES, exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { STORES, exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
+import { packBundle, unpackBundle, packedBytes } from '../catwars/portal/saveCodec';
+import { useTerritoryStore } from '../catwars/store/useTerritoryStore';
+import { useIndividualStore } from '../catwars/store/useIndividualStore';
+import { useLegendStore } from '../catwars/store/useLegendStore';
+import { useResearchStore } from '../catwars/store/useResearchStore';
+import { usePatrolStore } from '../catwars/store/usePatrolStore';
+import { useFriendStore } from '../catwars/store/useFriendStore';
+import { useReviewStore } from '../catwars/store/useReviewStore';
+import { REGIONS } from '../catwars/territory/regions';
+import { bossFlag } from '../catwars/territory/core';
+import { FAMILY_CODES } from '../catwars/individuals/core';
 import { setServerShards, unitShards, localShards, familyShards, MAX_SHARDS } from '../catwars/learn/shards';
 import { buildPortalLog, sendAnswerToPortal, catalogTownOf, CATWARS_APP_ID, CATWARS_LABEL_PREFIX, PORTAL_SEND_ENABLED, grantStudyReward } from '../catwars/bridge';
 import { createAnswerSync, ANSWER_WAIT_MS } from '../catwars/portal/answerSync';
@@ -63,6 +74,8 @@ import { openUnitKeys, narrowToScope, loadUnitScope, NO_UNITS_MESSAGE, SCOPE_UNA
 
 let fails = 0;
 let bundleBytes = 0;
+let packedBytesNow = 0;
+let packedBytesMax = 0;
 const check = (ok: boolean, msg: string) => { console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`); if (!ok) fails++; };
 
 /** 先生が CAT-WARS を開けた学級 */
@@ -270,12 +283,18 @@ console.log('[8] saveBundle');
   const b1 = exportBundle(1);
   const json = JSON.stringify(b1);
   const m = measureBundle(b1);
-  console.log(`    大きさ：${m.total} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  const packed1 = await packBundle(b1);
+  const pBytes = packedBytes(packed1);
+  console.log(`    大きさ：圧縮の前 ${m.total} バイト（めやす ${SAVE_BUNDLE_RAW_BYTES}）→ 送る形（gzip＋base64）${pBytes} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES}）`);
   for (const [id, sz] of Object.entries(m.byStore).sort((a, b) => b[1] - a[1])) console.log(`      ${id.padEnd(11)} ${sz}`);
   check(Object.keys(b1.stores).length === STORE_IDS.length && !('outbox' in b1.stores), 'ストアは ぜんぶ 入っている（送れていない記録は 入れない）');
   check(!json.includes('"mastery"') && !('mastery' in useProgressStore.getState()), 'progress.mastery は 入っていない（ストアからも消した）');
-  check(m.total <= SAVE_BUNDLE_TARGET_BYTES, `4週間で めやす以下（${m.total} ≦ ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(m.total <= SAVE_BUNDLE_RAW_BYTES, `4週間で 圧縮の前も めやす以下（${m.total} ≦ ${SAVE_BUNDLE_RAW_BYTES}）`);
+  check(pBytes <= SAVE_BUNDLE_TARGET_BYTES, `4週間で 送る形（圧縮の あと）が めやす以下（${pBytes} ≦ ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  const back = await unpackBundle(packed1);
+  check(!!back && JSON.stringify(back) === JSON.stringify(b1), '圧縮 → ほどく：まったく 同じ');
   bundleBytes = m.total;
+  packedBytesNow = pBytes;
   const before = JSON.stringify(exportBundle(1).stores);
   // ぜんぶ 消してから もどす
   for (const id of STORE_IDS) (STORES[id].getState() as { reset?: () => void }).reset?.();
@@ -289,7 +308,55 @@ console.log('[8] saveBundle');
   broken.stores.study = { perfect: 'x' };
   check(importBundle(broken) === true && typeof useCollectionStore.getState().coins === 'number'
     && typeof useStudyStore.getState().perfect === 'object', 'こわれた値は すてて 落ちない');
-  if (m.total > SAVE_BUNDLE_TARGET_BYTES) console.log(`    ※ めやすを こえた（いちばん大きいのは ${Object.entries(m.byStore).sort((a, b) => b[1] - a[1])[0][0]}）`);
+  if (m.total > SAVE_BUNDLE_RAW_BYTES) console.log(`    ※ めやすを こえた（いちばん大きいのは ${Object.entries(m.byStore).sort((a, b) => b[1] - a[1])[0][0]}）`);
+}
+
+// ── [8b] いちばん 大きい 想定（めやすを まもれるか）──
+console.log('[8b] セーブ：いちばん 大きい 想定（全項目・全章 3段・全区画・個体30匹・伝説6体・研究ぜんぶ・遠征8週・シールぜんぶ）');
+{
+  const keep = JSON.stringify(exportBundle(1));      // あとで もどす（この あとの 試験が 4週間の 状態を つかう）
+  // 学習：ぜんぶの 項目を たくさん（3桁）
+  const perfect: Record<string, number> = {};
+  for (const u of PACK_UNITS) for (const sk of unitSkillIds(u.key)) perfect[`${u.key}/${sk}`] = 100 + (perfect ? Object.keys(perfect).length % 899 : 0);
+  useStudyStore.setState({ perfect, todayPerfect: 120, todayDate: '2026-12-15' });
+  // 章：ぜんぶ クリア・星・挑戦の回数・連敗（0 では ない）・学習の条件
+  const ids = CAMPAIGN.map((c) => c.id);
+  const keys = ids.flatMap((id) => [id, `${id}:hard`, `${id}:extreme`]);
+  useCampaignStore.setState({
+    clearedChapters: ids, tierCleared: ids.flatMap((id) => [`${id}:hard`, `${id}:extreme`]),
+    lossStreak: Object.fromEntries(keys.map((k) => [k, 3])), attempts: Object.fromEntries(keys.map((k) => [k, 37])),
+    stars: Object.fromEntries(keys.map((k) => [k, 3 as const])), masteryMet: ids.slice(1), lastChapterId: ids[ids.length - 1], settledBattleId: 'catwars-1797344383061-abc123',
+  });
+  // 軍団：ぜんぶ Lv60・戦い 3桁
+  useArmyStore.setState({ army: Object.fromEntries(CHARACTERS.map((c, i) => [c.id, { level: 60, xp: 0, totalBattles: 100 + i * 37 }])), formation: ['barbarian', 'archer', 'giant', 'magic', 'healer'] });
+  usePlayerStore.setState((st) => ({ resources: { ...st.resources, gold: 9_876_543 } }));
+  // 区画・個体・研究・伝説・パトロール・遠征・なかま・まちがえた項目
+  useTerritoryStore.setState({ open: REGIONS.map((r) => r.key), wins: Object.fromEntries(REGIONS.map((r) => [r.key, 3])), flags: REGIONS.map((r) => bossFlag(r.key)), settledBattleId: 'battle-1765700000000-abcdef' });
+  useIndividualStore.setState({ list: Array.from({ length: 30 }, (_, i) => ({ n: i + 1, fam: FAMILY_CODES[i % 8], q: 'tough' as const, lv: 4 as const, region: REGIONS[i % 15].key, day: 3 })), next: 31, pending: null });
+  useResearchStore.setState({ r: Object.fromEntries(REGIONS.map((r, i) => [r.key, [3, 90 + i, 90 + i, 3] as [number, number, number, number]])) });
+  useLegendStore.setState({ stage: [3, 3, 3, 3, 3, 3], wins: [3, 3, 3, 3, 3, 3], deployed: 5, chk: [999, 999, 999, 999, 999, 999], chkDay: [99999, 99999, 99999, 99999, 99999, 99999] } as never);
+  useReviewStore.setState({ misses: Array.from({ length: 50 }, (_, i) => ({ unitKey: PACK_UNITS[i % PACK_UNITS.length].key, skillId: unitSkillIds(PACK_UNITS[i % PACK_UNITS.length].key)[i % 5], n: 1 + (i % 9) })) });
+  for (let w = 0; w < 8; w++) {
+    const weekStart = new Date(Date.UTC(2026, 9, 5) + w * 7 * 86400000).toISOString().slice(0, 10);   // 月曜はじまり 8週
+    useExpeditionStore.getState().settle({ battleId: `exp-big-${w}`, weekStart, stars: 3, perfect: 9, send: false });
+    useExpeditionStore.getState().claim(weekStart);
+  }
+  for (let i = 0; i < 400; i++) useCollectionStore.getState().pull(() => (i * 0.6180339) % 1);
+  const big = exportBundle(1_797_344_383_061);
+  const raw = measureBundle(big);
+  const packed = await packBundle(big);
+  const bigBytes = packedBytes(packed);
+  console.log(`    圧縮の前 ${raw.total} バイト → 送る形 ${bigBytes} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES}。サーバは 128KB まで）`);
+  for (const [id, sz] of Object.entries(raw.byStore).sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log(`      ${id.padEnd(11)} ${sz}`);
+  check(raw.total <= SAVE_BUNDLE_RAW_BYTES, `いちばん 大きい 想定で 圧縮の前も めやす以下（${raw.total} ≦ ${SAVE_BUNDLE_RAW_BYTES}）`);
+  check(bigBytes <= SAVE_BUNDLE_TARGET_BYTES, `いちばん 大きい 想定で 送る形（圧縮の あと）が めやす以下（${bigBytes} ≦ ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(bigBytes < 131072, 'サーバの 上限（128KB）に 十分 おさまる');
+  const back = await unpackBundle(packed);
+  check(!!back && JSON.stringify(back) === JSON.stringify(big), '圧縮 → ほどく：まったく 同じ');
+  packedBytesMax = bigBytes;
+  // もどす
+  for (const id of STORE_IDS) (STORES[id].getState() as { reset?: () => void }).reset?.();
+  importBundle(JSON.parse(keep));
 }
 
 // ── [9] ──
@@ -504,9 +571,62 @@ console.log('[14] セーブを サーバに');
   // 知らない版・こわれたもの
   remote = { v: 99, savedAt: clock + 999999, stores: {} };
   check(await A.pullSaveIfNewer() === false, '知らない版は 取りこまない');
+  remote = { v: 2, game: '!!こわれた!!', ver: 1, at: clock + 999999 };
+  check(await A.pullSaveIfNewer() === false, 'こわれた 圧縮（ほどけない）は 取りこまない・落ちない');
+  remote = { v: 2, game: Buffer.from('これは gzip では ない').toString('base64'), ver: 1, at: clock + 999999 };
+  check(await A.pullSaveIfNewer() === false, 'gzip ではない 中身も 取りこまない・落ちない');
   remote = null;
   check(await B.pullSaveIfNewer() === false, 'サーバに まだ無い（はじめて）なら 何もしない');
-  check(bundleBytes > 0 && bundleBytes <= SAVE_BUNDLE_TARGET_BYTES, `大きさ：4週間で ${bundleBytes} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES} バイト以下＝遠征こみ・15単元で 7KB・サーバは 64KB まで）`);
+
+  // 圧縮（2026-12-15）：送る形は { v:2, game, ver, at }・古い形（v1＝いままで）も 取りこめる・表の 形は かわらない（jsonb の オブジェクト）
+  {
+    let server: Record<string, unknown> | null = null;
+    let c = 5_000_000;
+    let sid: string | null = 'stu-z';
+    const st = { stores: { player: { resources: { gold: 777 } }, study: { perfect: { 'div1/est-round': 5 } } } as Record<string, unknown> };
+    const kvz = new MemStorage();
+    const Z = createSaveSync({
+      configured: () => true, studentId: () => sid,
+      load: async () => ({ ok: true, data: server }),
+      save: async (_i, data) => { server = JSON.parse(JSON.stringify(data)); return true; },
+      exportBundle: (now) => ({ v: 1, savedAt: now, stores: JSON.parse(JSON.stringify(st.stores)) }),
+      importBundle: (raw) => { st.stores = JSON.parse(JSON.stringify((raw as { stores: Record<string, unknown> }).stores)); return true; },
+      store: () => kvz, now: () => c,
+    });
+    check(await Z.pushSave() === true && !!server && (server as Record<string, unknown>).v === 2 && typeof (server as Record<string, unknown>).game === 'string' && !('stores' in (server as object)), '送る形は 圧縮（v:2・game・ver・at。stores は そのまま 見えない）');
+    const pj = server as unknown as { ver: number; at: number };
+    check(pj.ver === 1 && pj.at === c, '版（ver）と 時刻（at）は 外に 見える');
+    // 別の 端末が その圧縮を 取りこむ
+    const stB = { stores: {} as Record<string, unknown> };
+    const kvb = new MemStorage();
+    const ZB = createSaveSync({
+      configured: () => true, studentId: () => sid, load: async () => ({ ok: true, data: server }), save: async () => true,
+      exportBundle: (now) => ({ v: 1, savedAt: now, stores: JSON.parse(JSON.stringify(stB.stores)) }),
+      importBundle: (raw) => { stB.stores = JSON.parse(JSON.stringify((raw as { stores: Record<string, unknown> }).stores)); return true; },
+      store: () => kvb, now: () => c + 1000,
+    });
+    check(await ZB.pullSaveIfNewer() === true && JSON.stringify(stB.stores) === JSON.stringify(st.stores), '圧縮した セーブを 別の 端末が 取りこめる（中身は 同じ）');
+    // 古い形（いままでの 端末が 送った v1）も 取りこめる
+    server = { v: 1, savedAt: c + 50_000, stores: { player: { resources: { gold: 1 } } } };
+    check(await ZB.pullSaveIfNewer() === true && (stB.stores.player as { resources: { gold: number } }).resources.gold === 1, '古い形（v1）も 取りこめる');
+    // 圧縮の無い 端末（CompressionStream なし）：古い形で 送る・新しい形は ほどけないので 取りこまない
+    const g = globalThis as unknown as { CompressionStream?: unknown; DecompressionStream?: unknown };
+    const cs = g.CompressionStream, ds = g.DecompressionStream;
+    g.CompressionStream = undefined; g.DecompressionStream = undefined;
+    c += 100_000; st.stores = { player: { resources: { gold: 2 } } };
+    check(await Z.pushSave() === true && (server as Record<string, unknown>).v === 1 && !!(server as Record<string, unknown>).stores, '圧縮が 使えない 端末は 古い形で 送る');
+    const packedFromOther = await (async () => { g.CompressionStream = cs; const r = await packBundle({ v: 1, savedAt: c + 999_999, stores: { player: { resources: { gold: 3 } } } }); g.CompressionStream = undefined; return r; })();
+    server = packedFromOther;
+    check(await ZB.pullSaveIfNewer() === false, '圧縮が 使えない 端末は 新しい形を 取りこまない（古い セーブで 上書きも しない）');
+    g.CompressionStream = cs; g.DecompressionStream = ds;
+    // 名乗っていない：通信 0 件
+    sid = null; let net = 0;
+    const Zn = createSaveSync({ configured: () => true, studentId: () => sid, load: async () => { net++; return { ok: true as const, data: null }; }, save: async () => { net++; return true; }, exportBundle: (now) => ({ v: 1, savedAt: now, stores: {} }), importBundle: () => true, store: () => new MemStorage(), now: () => c });
+    await Zn.pushSave(); await Zn.pullSaveIfNewer();
+    check(net === 0, '名乗っていない（おためし・体験・デモ）：送らない・読まない（0 件）');
+  }
+  check(bundleBytes > 0 && bundleBytes <= SAVE_BUNDLE_RAW_BYTES && packedBytesNow > 0 && packedBytesNow <= SAVE_BUNDLE_TARGET_BYTES, `大きさ：4週間で 圧縮の前 ${bundleBytes}・送る形 ${packedBytesNow} バイト（めやす ${SAVE_BUNDLE_RAW_BYTES}・${SAVE_BUNDLE_TARGET_BYTES} バイト以下＝遠征こみ・15単元。サーバは 128KB まで）`);
+  check(packedBytesMax > 0 && packedBytesMax <= SAVE_BUNDLE_TARGET_BYTES, `いちばん 大きい 想定でも 送る形 ${packedBytesMax} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES}）`);
 
   // 送りなおしを へらす（2026-11-16）：最後に送った／取りこんだ中身の目印を 端末に のこす
   const kvC = new MemStorage();

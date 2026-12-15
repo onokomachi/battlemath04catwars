@@ -170,6 +170,12 @@ export const useCampaignStore = create<CampaignStore>()(
     }),
     {
       name: SAVE_KEYS.campaign,
+      // 連敗が 0 の 項目は のこさない（鍵が 無い＝0。読む所は ぜんぶ `?? 0`）。2026-12-15（セーブの 大きさ）
+      partialize: (s) => ({
+        clearedChapters: s.clearedChapters, tierCleared: s.tierCleared,
+        lossStreak: Object.fromEntries(Object.entries(s.lossStreak ?? {}).filter(([, n]) => n > 0)),
+        attempts: s.attempts, stars: s.stars, masteryMet: s.masteryMet, lastChapterId: s.lastChapterId, settledBattleId: s.settledBattleId,
+      }) as unknown as CampaignStore,
       // 古いセーブ（段の無いころ）に新しい項目が無くても落ちないように
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<CampaignStore>;

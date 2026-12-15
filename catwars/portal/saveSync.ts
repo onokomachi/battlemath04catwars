@@ -16,7 +16,8 @@
  * 2台で同時に遊んだとき：**最後にサーバへ送った方が勝つ**（savedAt は送った端末の時計）。
  *   もう1台は、タブに もどったときに サーバの方が新しければ それを取りこむ（その端末で まだ送っていなかった分は なくなる）。
  *   どちらも開きっぱなしで遊びつづけると、1分ごとに 送った方が上書きしあう（SANMON と同じ。docs/PORTAL.md）。
- * 中身は saveBundle.ts の SaveBundle（{ v, savedAt, stores }）。サーバは 64KB まで。めやす 6KB。
+ * 中身は saveBundle.ts の SaveBundle（{ v, savedAt, stores }）を **gzip＋base64 に 圧縮して** 送る（2026-12-15。portal/saveCodec.ts。ムシカードバトルの cloudSave と 同じ作り。
+ * `{ v:2, game, ver, at }`。CompressionStream が 無い端末は 今までの 形）。**取りこみは 古い形（v1）・新しい形（v2）どちらも**。めやす 圧縮のあとで 7KB（サーバは 128KB まで）。
  * サーバとのやりとりは deps で差しかえられる（scripts/portalTest.ts）。
  */
 import { getStudent } from 'learning-app-kit/sync';
@@ -26,6 +27,7 @@ import { exportBundle, importBundle, SAVE_BUNDLE_VERSION, type SaveBundle } from
 import { SAVED_AT_KEY, type KV } from './saveProfile';
 import { SAVE_KEYS } from './saveKeys';
 import { NET, jitter, createBackoff } from './netPolicy';
+import { packBundle, unpackBundle } from './saveCodec';
 
 /** セーブの中身（stores）の目印。FNV-1a 32bit を2本（短い。かぶりにくい）＋長さ */
 export function saveHash(stores: unknown): string {
@@ -48,6 +50,10 @@ export interface SaveSyncDeps {
   exportBundle: (now: number) => SaveBundle;
   /** サーバの セーブを ストアに もどす（saveBundle の importBundle） */
   importBundle: (raw: unknown) => boolean;
+  /** サーバへ 送る 形に する（既定は portal/saveCodec.ts の packBundle＝gzip）。試験で そのまま 送る形に 差しかえられる */
+  pack?: (b: SaveBundle) => Promise<Record<string, unknown>>;
+  /** サーバの 形 → SaveBundle（既定は unpackBundle＝古い形・新しい形 どちらも）。ほどけない・知らない版は null */
+  unpack?: (data: unknown) => Promise<SaveBundle | null>;
   store?: () => KV | null;
   now?: () => number;
 }
@@ -85,7 +91,8 @@ export function createSaveSync(deps: SaveSyncDeps) {
       const hash = saveHash(b.stores);
       if (hash === sentHash()) return false;
       pushRetry.tried();
-      const ok = await deps.save(s, b as unknown as Record<string, unknown>).catch(() => false);
+      const payload = await (deps.pack ?? packBundle)(b).catch(() => b as unknown as Record<string, unknown>);
+      const ok = await deps.save(s, payload).catch(() => false);
       if (ok) { setSentHash(hash); setLocalAt(savedAt); pushRetry.ok(); nextPushAt = now() + jitter(NET.saveMinGap); }
       else pushRetry.fail();
       return ok;
@@ -105,8 +112,8 @@ export function createSaveSync(deps: SaveSyncDeps) {
       if (!r.ok) { pullRetry.fail(); return false; }
       pullRetry.ok();
       if (!r.data) return false;
-      const remote = r.data as Partial<SaveBundle>;
-      if (remote.v !== SAVE_BUNDLE_VERSION || typeof remote.savedAt !== 'number' || remote.savedAt <= localAt()) return false;
+      const remote = await (deps.unpack ?? unpackBundle)(r.data).catch(() => null);
+      if (!remote || remote.v !== SAVE_BUNDLE_VERSION || typeof remote.savedAt !== 'number' || remote.savedAt <= localAt()) return false;
       if (!deps.importBundle(remote)) return false;
       setLocalAt(remote.savedAt);
       // 目印は 取りこんだあとの いまの中身から作る（ストアの merge で 鍵の順が変わっても 送りかえさない）

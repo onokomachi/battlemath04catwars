@@ -32,7 +32,7 @@ import { useArmyStore } from '../catwars/store/useArmyStore';
 import { useIndividualStore } from '../catwars/store/useIndividualStore';
 import { settleLegend, legendLootFor } from '../catwars/utils/settleLegend';
 import { dayNumber } from '../catwars/individuals/core';
-import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
 import { buildSimConfig } from '../catwars/sim/setup';
 import { playLegend, NO_SOLVE_SKILL, NORMAL_SKILL, seedFor, loadoutForLevel, chapterNoForLevel } from './botSim';
@@ -272,7 +272,7 @@ console.log('[7] セーブ（サーバの セーブにも 入る・小さく）'
   const b = exportBundle();
   const total = measureBundle(b).total;
   check(SAVE_KEYS.legends === 'catwars-legends-v1' && !!b.stores.legends && JSON.stringify(b.stores.legends).length < 220, 'サーバに 送る セーブに legends が 入る');
-  check(total <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（区画ぜんぶ・個体30匹・伝説6体で ${total} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(total <= SAVE_BUNDLE_RAW_BYTES, `セーブ全体（圧縮の 前）は めやす以内（区画ぜんぶ・個体30匹・伝説6体で ${total} / ${SAVE_BUNDLE_RAW_BYTES}）`);
   L.getState().reset();
   check(importBundle(b) && joinedCount(L.getState()) === 6 && L.getState().deployed === 5, 'セーブを もどすと 仲間・えらびが もどる');
   L.getState().reset(); T.getState().reset(); I.getState().reset();

@@ -22,12 +22,15 @@ import { PORTAL, isPortalConfigured, CATWARS_MODE_KEY } from './config';
 import { createSortieGate, lockMessage, closedWhilePlayingMessage, type GateDeps, type GateResult } from './gate';
 import { syncAnswersNow, syncAnswersSoon, resetAnswerSync } from './answerSync';
 import { saveSync } from './saveSync';
+import { readOpened, markOpened, realOpenedDeps, type OpenedDeps } from './openedTowns';
 import { useStudyStore } from '../store/useStudyStore';
 import { setServerShards } from '../learn/shards';
 import { setMasterySource, masteredByApp } from '../learn/chapterMastery';
 import { applyDemoShards, seedDemoOnce } from './demo';
 import { loadUnitScope, type ScopeDeps, type UnitScope } from './scope';
 import { isDemo } from './demoMode';
+import { trialStaminaStatus, spendLocalStamina } from './trialStamina';
+import { training } from './training';
 import { NET, jitter, backoffDelay, createBackoff, makeGate } from './netPolicy';
 
 /** サーバとのやりとり（開発のときだけ 差しかえられる：__cwPortalMock） */
@@ -42,6 +45,8 @@ export interface PortalService {
   reportLockHit: (studentId: string) => Promise<void>;
   /** 出題の範囲を読むための つなぎ（portal/scope.ts） */
   scopeDeps: () => ScopeDeps;
+  /** いちど ひらいた 区画の 一覧（portal/openedTowns.ts。無ければ kit の 本物）。開発の差しかえでは 通信しない形を 入れる */
+  opened?: OpenedDeps;
 }
 
 const realService: PortalService = {
@@ -71,6 +76,8 @@ interface PortalState {
   loaded: boolean;
   /** 出題の範囲：開いている単元の key（制限なし・まだ読めていないときは null）。portal/scope.ts */
   scope: string[] | null;
+  /** いちど ひらいた 区画の key（サーバの 一覧 ∪ 端末の 覚え。月の ちずが「または 一覧に ある」で 見る。名乗っていない子・読めなくて 覚えも 無い ときは 空） */
+  opened: string[];
   /** 名乗っている子で 単元の開け閉めが 読めなくて きょうの覚えも 無い（出撃・くんれんじょうを 止める。自動で やりなおし中） */
   scopeUnavailable: boolean;
 }
@@ -81,6 +88,7 @@ export const usePortalStore = create<PortalState>()(() => ({
   modes: null,
   loaded: false,
   scope: null,
+  opened: [],
   scopeUnavailable: false,
 }));
 
@@ -126,6 +134,8 @@ export function _resetScopeForTest(): void {
 let statusAt = 0;
 let modesAt = 0;
 let hiddenAt = 0;
+/** ひらいた 一覧を 最後に 読んだ 時刻（kit も 60秒は 通信しない。ここでも 画面の 開閉の たびに 呼ばない） */
+let openedAt = 0;
 /** スタミナを 読めなかった回数（失敗がつづくあいだは 間を のばす） */
 const statusRetry = createBackoff(NET.readRetryBase, NET.readRetryCap);
 /** モードを 読めなかった（kit が 覚えで こたえた／閉じた）回数。定期の読みなおしの 間を きめる */
@@ -138,7 +148,8 @@ function resetNetGates(): void {
   statusAt = 0; modesAt = 0; hiddenAt = 0; modesFails = 0;
   statusRetry.reset(); forceModesGate.reset();
   scopeJob = null; clearScopeRetry();
-  usePortalStore.setState({ scope: null, scopeUnavailable: false });
+  usePortalStore.setState({ scope: null, scopeUnavailable: false, opened: [] });
+  openedAt = 0;
   setMasterySource({ scope: null, scopeDown: false, server: null });   // 別の子の記録で 数えない
 }
 
@@ -213,7 +224,31 @@ export async function refreshStatus(): Promise<boolean> {
  * 月の ちず（区画）を 開いたとき・タブに もどったとき：スタミナ・町（sanmon_status）だけ 間かくを まもって 読みなおす
  * （8秒いないに 読んでいれば 読まない・失敗中は のばした間。モードは 読まない）。区画の 4つの 条件は この status から 数える。
  */
-export function refreshStatusSoft(): Promise<void> { return refreshWith(false, false); }
+export function refreshStatusSoft(): Promise<void> { return Promise.all([refreshWith(false, false), refreshOpened()]).then(() => undefined); }
+
+/**
+ * いちど ひらいた 区画の 一覧を 読んで store に 入れる（月の ちずを 開いたとき・タブに もどったとき。kit が 60秒は 通信しない）。
+ * 名乗っていなければ 何もしない（通信 0 件）。読めなくても 端末の 覚えが 入る（ひらいた 区画は 通信障害で 閉じない）。kit が 古くて 関数が 無いときも 動く。
+ */
+export async function refreshOpened(): Promise<void> {
+  const s = service.configured() ? service.student() : null;
+  if (!s) { if (usePortalStore.getState().opened.length) usePortalStore.setState({ opened: [] }); return; }
+  const t = Date.now();
+  if (t - openedAt < 5_000) return;
+  openedAt = t;
+  const r = await readOpened(s.studentId, service.opened ?? realOpenedDeps);
+  const cur = usePortalStore.getState().opened;
+  // 減らさない（読めなかった 回でも 覚えは のこす）。足りない ものが あれば 入れる
+  const next = [...new Set([...cur, ...r.towns])];
+  if (next.length !== cur.length) usePortalStore.setState({ opened: next });
+}
+
+/** 「この区画は ひらいた」を サーバの 一覧に 足す（月の ちずが 4つの 条件で ひらいたと 分かったとき）。名乗っていなければ 何もしない */
+export async function markOpenedRegions(keys: readonly string[]): Promise<void> {
+  const s = service.configured() ? service.student() : null;
+  if (!s) return;
+  await markOpened(s.studentId, keys, service.opened ?? realOpenedDeps);
+}
 
 const newEventId = () => `catwars-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -225,6 +260,12 @@ const gate = createSortieGate({
   fetchModes: (id) => service.fetchModes(id, forceModesGate.try() ? { force: true } : undefined),
   newEventId,
   unitScope: () => ensureScope(),
+  demo: () => isDemo(),
+  // おためし・体験：端末のスタミナ（くんれんじょうで たまる。通信 0件。portal/trialStamina.ts）
+  local: {
+    status: () => trialStaminaStatus((app) => training.masteredSkills(app)),
+    spend: (town, cost) => spendLocalStamina(town, cost),
+  },
 });
 
 /** 出撃の関門を通す。通ったら スタミナを読みなおす（スタミナだけ）。ことわられて モードが分かったら 覚えておく */
@@ -371,6 +412,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') {
         return { ok: true, stamina: status.stamina };
       },
       reportLockHit: async () => { console.info('[mock] reportLockHit catwars'); },
+      opened: { load: async () => null, mark: async () => false, onDevice: () => [] },
       // 出題の範囲（開発の確かめ用）：closed に アプリの id を 渡すと その単元が 閉じる。trial に 渡すと 体験版の 一覧
       scopeDeps: () => ({
         configured: () => true,

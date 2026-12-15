@@ -84,14 +84,16 @@ export interface ScopeView { open: readonly string[] | null; down: boolean }
 
 /**
  * 区画に 入れるか（**ここ1か所**。一覧・出撃が 呼ぶ）。
- *  1. 範囲が 読めない（down）→ 閉じる ／ 範囲に その単元が 無い → 先生が ひらいていない。
+ *  1. 範囲が 読めない（down）→ 閉じる ／ 範囲に その単元が 無い → 先生が ひらいていない。（先生が 閉じた 単元は 下の「ひらいた」より 先に 見て 閉じる）
  *  2. セーブに「いちど ひらいた」が あれば 入れる（条件で 閉じなおさない）。
+ *     **または サーバの「ひらいた 一覧」（opened。portal/openedTowns.ts＝kit の loadOpenedTowns。端末の 覚えも 入る）に あれば 入れる**
+ *     （通信障害で gate が 読めなくても 閉じない・ほかの 端末で ひらいた 区画も ひらく。名乗っていない子は opened が 空）。
  *  3. gate が all → 入れる／unavailable → 閉じる／class → その区画の open（kit）。
  */
-export function regionLockOf(key: string, scope: ScopeView, gate: RegionGate | null, save: Pick<TerritorySave, 'open'>): RegionLock {
+export function regionLockOf(key: string, scope: ScopeView, gate: RegionGate | null, save: Pick<TerritorySave, 'open'>, opened?: readonly string[] | null): RegionLock {
   if (scope.down) return { kind: 'unavailable' };
   if (scope.open && !scope.open.includes(key)) return { kind: 'teacher' };
-  if (save.open.includes(key)) return null;
+  if (save.open.includes(key) || opened?.includes(key)) return null;
   if (!gate) return { kind: 'unavailable' };
   if (gate.kind === 'all') return null;
   if (gate.kind === 'unavailable') return { kind: 'unavailable' };
