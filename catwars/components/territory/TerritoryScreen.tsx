@@ -19,6 +19,8 @@ import {
 import { currentRegionGate } from '../../territory/status';
 import { BossArt } from '../../territory/BossArt';
 import { RescueChanceNote } from '../individuals/IndividualParts';
+import { LegendSection } from '../legends/LegendParts';
+import type { LegendId } from '../../legends/core';
 import { Button, Chip, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
@@ -29,6 +31,8 @@ interface Props {
   onFight: (key: string, boss: boolean) => void;
   /** 閉じた 区画の「くんれんじょうで ひらく」：その単元の 道場へ */
   onDojo: (key: string) => void;
+  /** 伝説の 撃退戦（trial=false）・試練（trial=true）を はじめる（2026-12-15 段階4） */
+  onFightLegend: (id: LegendId, trial: boolean) => void;
 }
 
 /** いまの 出題の 範囲（名乗っている子は 読めるまで 閉じる）→ 判定の 材料 */
@@ -110,7 +114,7 @@ const RegionCard: React.FC<{
   );
 };
 
-export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDojo }) => {
+export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDojo, onFightLegend }) => {
   const save = useTerritoryStore();
   const { view: scope, pending } = useScopeView();
   const status = usePortal((s) => s.status);
@@ -149,6 +153,7 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
             ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。
           </Notice>
           <RescueChanceNote />
+          <LegendSection locked={locked} onFight={onFightLegend} />
           {pending && <p className="text-cw-14 text-center py-2" style={{ color: 'var(--cw-fg-2)' }} data-testid="territory-loading">区画を しらべているよ…</p>}
           {locked && <p className="flex items-center justify-center gap-1.5 text-cw-14 font-bold text-center" style={{ color: 'var(--cw-danger)' }}><Icon name="lock" size={18} />{locked}</p>}
           <div className="grid grid-cols-1 min-[760px]:grid-cols-2 gap-3 pb-4">

@@ -32,6 +32,9 @@ import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore'
 import { useArmyStore } from '../../store/useArmyStore';
 import { useIndividualStore } from '../../store/useIndividualStore';
 import { applyIndividualsToConfig } from '../../individuals/apply';
+import { applyLegendToConfig, picksWithoutLegendFamily } from '../../legends/apply';
+import { deployedLegend } from '../../legends/core';
+import { useLegendStore } from '../../store/useLegendStore';
 import { quirkPicksFor } from '../../individuals/core';
 import { applyResearchToConfig } from '../../research/apply';
 import { SpawnForecast } from '../research/SpawnForecast';
@@ -415,8 +418,9 @@ export const BattleScene: React.FC<Props> = ({
     });
     // 個体の クセ（段階2）：出撃の枠で えらんだ 個体の 倍率を 性能表に かける（試合の前に 1回。sim の中では ストアを 読まない。対戦は ここを 通らない）
     const tuned = tuneConfig ? tuneConfig(built) : built;
-    // 研究所の 研究（段階3）：シールド・はじめの ⚡ を 試合の 前に 1回だけ 入力に かける（sim の中では 研究を 見ない）
-    const cfg = applyResearchToConfig(applyIndividualsToConfig(tuned, quirkPicksFor(useIndividualStore.getState(), formation)));
+    // 仲間に なった 伝説（段階4）：出撃の 枠に その系統が あり 伝説を えらんでいれば、その系統の 個体の かわりに 固定の 2つの クセ（+20％）を かける
+    const legend = deployedLegend(useLegendStore.getState(), formation);
+    const cfg = applyResearchToConfig(applyLegendToConfig(applyIndividualsToConfig(tuned, picksWithoutLegendFamily(quirkPicksFor(useIndividualStore.getState(), formation), legend)), legend));
     runnerRef.current = new SimRunner(cfg, {
       defenderBuildings: defenderBuildings.map(b => ({ type: b.type, x: b.x, y: b.y })),
       playerBuildings: playerDeployments.map(b => ({ type: b.type, x: b.x, y: b.y, mult: facilityMults[b.type] ?? 1 })),

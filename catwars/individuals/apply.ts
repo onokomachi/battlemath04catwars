@@ -9,7 +9,11 @@ import type { QuirkPicks } from './core';
 
 /** 1つの系統の 性能表（1行）に クセを かける（元の行は かえない） */
 export function applyQuirkToLine(line: UnitStatLine, q: QuirkId, lv: number): UnitStatLine {
-  const m = quirkMult(lv);
+  return applyQuirkMult(line, q, quirkMult(lv));
+}
+
+/** 倍率（1.2 など）を 直接 かける（伝説の 固定の クセ legends/apply.ts も これを 使う） */
+export function applyQuirkMult(line: UnitStatLine, q: QuirkId, m: number): UnitStatLine {
   if (m === 1) return line;
   switch (q) {
     case 'tough': return { ...line, hp: Math.round(line.hp * m) };
