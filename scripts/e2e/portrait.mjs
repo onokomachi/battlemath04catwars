@@ -86,7 +86,17 @@ async function toBattle(page) {
 async function startBattle(page) {
   await page.getByRole('button', { name: /作戦かいし/ }).dispatchEvent('click');
   await tid(page, 'battle-hotbar').waitFor();
+  await skipSortieVideo(page);
   await sleep(600);
+}
+/** 出撃の動画（PopVideoOverlay 'sortie'。1日1回・最長3秒・全面にかぶさる）が あれば とばす。かぶさったままだと 下の操作を 押せない */
+async function skipSortieVideo(page) {
+  const ov = page.locator('[data-testid="popvideo-sortie"]');
+  for (let i = 0; i < 80 && (await ov.count()); i++) {
+    const skip = page.getByTestId('popvideo-skip');
+    if (await skip.count()) await skip.click({ force: true }).catch(() => {});
+    await sleep(100);
+  }
 }
 
 /** 12px 未満の文字・44px 未満の押せるもの（戦闘の画面。解答画面の紙の中は 数えない） */
