@@ -15,6 +15,9 @@ import { TIER_INFO, TIER_ORDER } from '../../data/campaign';
 import { refreshCollection, buildBadgeInput } from '../../collection/record';
 import { ArtImg, BadgeMedal, DecorFlag, StickerView } from './CollectionParts';
 import { QuirkRecord } from '../individuals/IndividualParts';
+import { LegendDex } from '../legends/LegendParts';
+import { useLegendStore } from '../../store/useLegendStore';
+import { metCount, LEGENDS } from '../../legends/core';
 import { useIndividualStore } from '../../store/useIndividualStore';
 import { seenKinds } from '../../individuals/core';
 import { sfx } from '../../utils/audioEngine';
@@ -93,7 +96,8 @@ export const CollectionScreen: React.FC<{ onBack: () => void; initialTab?: Colle
 
 // ── 図鑑 ─────────────────────────────────────────
 const DexTab: React.FC = () => {
-  const [sub, setSub] = useState<'cats' | 'enemies' | 'quirks'>('cats');
+  const [sub, setSub] = useState<'cats' | 'enemies' | 'quirks' | 'legends'>('cats');
+  const legendHave = useLegendStore((s) => metCount(s));
   const quirkHave = useIndividualStore((s) => seenKinds(s));
   const cats = useCollectionStore((s) => s.cats);
   const seen = useCollectionStore((s) => s.enemySeen);
@@ -101,15 +105,15 @@ const DexTab: React.FC = () => {
   const enemyHave = seen.filter((k) => ENEMY_DEX.some((e) => e.key === k)).length;
   return (
     <div>
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        {([['cats', 'cats', `ネコ ${catHave}/${CAT_DEX_KEYS.length}`, 'growth'], ['enemies', 'enemy', `てき ${enemyHave}/${ENEMY_DEX.length}`, 'danger'], ['quirks', 'shard', `クセ ${quirkHave}/24`, 'rare']] as const).map(([id, icon, label, tone]) => (
+      <div className="grid grid-cols-2 min-[560px]:grid-cols-4 gap-2 mb-3">
+        {([['cats', 'cats', `ネコ ${catHave}/${CAT_DEX_KEYS.length}`, 'growth'], ['enemies', 'enemy', `てき ${enemyHave}/${ENEMY_DEX.length}`, 'danger'], ['quirks', 'shard', `クセ ${quirkHave}/24`, 'rare'], ['legends', 'crown', `伝説 ${legendHave}/${LEGENDS.length}`, 'reward']] as const).map(([id, icon, label, tone]) => (
           <button key={id} type="button" data-sub={id} aria-selected={sub === id} onClick={() => setSub(id)}
             className={`cw-seg cw-press cw-tone-${tone} min-h-[48px] flex items-center justify-center gap-2 text-cw-14 font-extrabold`}>
             <Icon name={icon} size={24} />{label}
           </button>
         ))}
       </div>
-      {sub === 'cats' ? <CatDex found={cats} /> : sub === 'enemies' ? <EnemyDex /> : <Panel className="!p-3"><QuirkRecord /></Panel>}
+      {sub === 'cats' ? <CatDex found={cats} /> : sub === 'enemies' ? <EnemyDex /> : sub === 'legends' ? <LegendDex /> : <Panel className="!p-3"><QuirkRecord /></Panel>}
     </div>
   );
 };

@@ -550,3 +550,49 @@ export function playTerritory(key: string, boss: boolean, level: number, seed: n
     peakEntities: peak, problems: bot.problems, corrects: bot.corrects, checksum,
   };
 }
+
+// ── 伝説の 撃退戦・試練（段階4・2026-12-15）──────────────────────────────
+// 画面（CatWars.tsx → BattleScene）と同じ組み立て：legendSetup（戦場＝field の 区画の 章の マップ・難易度＝手持ちに合わせる＋作戦）。
+import { legendSetup } from '../catwars/legends/setup';
+import { applyLegendToConfig } from '../catwars/legends/apply';
+import type { LegendDef, LegendId } from '../catwars/legends/core';
+
+export interface LegendPlayOptions extends ExpeditionPlayOptions {
+  /** 仲間の 伝説を つれていく（出撃の 枠に その系統が あるとき 固定の 2つの クセが かかる） */
+  legend?: LegendDef | null;
+}
+
+/** 伝説の 撃退戦（trial=false）・試練（trial=true）を 1試合（同じ id・level・seed なら必ず同じ結果） */
+export function playLegend(id: LegendId, trial: boolean, level: number, seed: number, opts: LegendPlayOptions = {}): PlayResult & { checksum: string } {
+  const su = legendSetup(id, trial, level);
+  if (!su) throw new Error(`伝説が ない: ${id}`);
+  const kit = opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal');
+  const built = buildSimConfig({
+    mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
+    p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
+  });
+  const withQ = opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built;
+  const cfg = applyLegendToConfig(withQ, opts.legend && kit.formation.includes(opts.legend.fam) ? opts.legend : null);
+  const runner = new SimRunner(cfg, {
+    defenderBuildings: su.map.enemyBase,
+    playerBuildings: kit.buildings,
+    spellCharges: { P1: { HEAL: 2, RAGE: 2 }, P2: { HEAL: 0, RAGE: 0 } },
+  });
+  const special = su.difficulty.unitPool.some(k => k === 'flyer' || k === 'guard' || k === 'medic' || k === 'kamikaze');
+  const bot = new BotPlayer(runner, opts.skill ?? NORMAL_SKILL, seed ^ 0x5bf03635, special, null);
+  const maxTicks = (opts.maxSeconds ?? 300) * TICKS_PER_SEC;
+  let peak = 0;
+  for (let i = 0; i < maxTicks; i++) {
+    bot.think();
+    runner.advance(TICK_MS, bot);
+    if (i % 20 === 0 && runner.state.entities.length > peak) peak = runner.state.entities.length;
+    if (runner.state.result) break;
+  }
+  const s = runner.state;
+  const checksum = `${s.tick}|${s.result}|${s.ai.spawnCount}|${s.entities.length}|${s.rngState}|${Math.round(s.players.P1.energy)}|`
+    + s.entities.map(x => `${x.id}:${Math.round(x.hp)}:${x.x.toFixed(2)},${x.y.toFixed(2)}`).join(';');
+  return {
+    win: s.result === 'P1', seconds: runner.tick / TICKS_PER_SEC, enemySpawned: s.ai.spawnCount,
+    peakEntities: peak, problems: bot.problems, corrects: bot.corrects, checksum,
+  };
+}

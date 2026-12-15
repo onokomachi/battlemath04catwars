@@ -26,6 +26,8 @@ export const SAVE_KEYS = {
   individuals: 'catwars-individuals-v1',
   /** 研究所の 研究の 進み（区画ごとに 4つの 数。2026-12-15 段階3。store/useResearchStore.ts）。サーバのセーブに入る */
   research: 'catwars-research-v1',
+  /** 伝説の 宇宙ネコ（出会い・撃退・試練・仲間。2026-12-15 段階4。store/useLegendStore.ts）。サーバのセーブに入る（約 0.1KB） */
+  legends: 'catwars-legends-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**
