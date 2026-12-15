@@ -15,11 +15,14 @@ import { territoryDifficulty, territoryChapter, territorySetup, chapterOfRegion,
 import { LEGEND_BY_ID, REPEL_WINS, type LegendDef, type LegendId } from './core';
 
 /** 撃退戦：区画の 戦いの 敵の HP・こうげきに かける */
-export const REPEL_POWER = 1.08;
+export const REPEL_POWER = 1.2;
 /** 試練：区画の 戦いの 敵の HP・こうげきに かける */
-export const TRIAL_POWER = 1.2;
+export const TRIAL_POWER = 1.3;
 /** 試練：敵の 出る はやさに かける */
 export const TRIAL_SPAWN = 1.06;
+
+/** 伝説ごとの 強さの 微調整（敵の HP・こうげきに かける。1.0＝そのまま。scripts/legendsTest.ts の BALANCE=1 で そろえた） */
+export const LEGEND_TUNE: Record<LegendId, number> = { comet: 1.15, nova: 0.85, aurora: 1.2, luna: 1.0, galaxia: 1.08, blackhole: 1.0 };
 
 type Plan = (d: ChapterDifficulty, trial: boolean) => ChapterDifficulty;
 
@@ -27,8 +30,8 @@ type Plan = (d: ChapterDifficulty, trial: boolean) => ChapterDifficulty;
 export const STRATEGY: Record<LegendId, Plan> = {
   // 飛ぶ敵が 多く 速い：飛行ドローンと かけぬけ兵
   comet: (d) => ({ ...d, unitPool: ['flyer', 'flyer', 'runner'], enemySpawnRatePerSec: d.enemySpawnRatePerSec * 0.85 }),
-  // ボスの シールドが 多い：ボスが はやめに 出て シールド 4まい（試練は 5まい）
-  nova: (d, trial) => ({ ...d, bossAtSpawnCount: trial ? 7 : 9, bossShield: trial ? 5 : 4 }),
+  // ボスの シールドが 多い：ボスが 出て シールド 3まい（試練は 4まい）。区画の 主（2まい）より 多い
+  nova: (d, trial) => ({ ...d, bossAtSpawnCount: trial ? 8 : 10, bossShield: trial ? 4 : 3 }),
   // 回復役が 多い
   aurora: (d) => ({ ...d, unitPool: ['medic', 'medic', 'medic', 'grunt', 'shooter'] }),
   // 盾持ちが 多く 守りが かたい
@@ -43,7 +46,7 @@ export const STRATEGY: Record<LegendId, Plan> = {
 export function legendDifficulty(def: LegendDef, trial: boolean, avgLevel: number): ChapterDifficulty {
   const region = REGION_BY_KEY[def.field];
   const base = territoryDifficulty(region, false, avgLevel);
-  const power = trial ? TRIAL_POWER : REPEL_POWER;
+  const power = (trial ? TRIAL_POWER : REPEL_POWER) * LEGEND_TUNE[def.id];
   const scaled: ChapterDifficulty = {
     ...base,
     enemyHpMult: base.enemyHpMult * power, enemyDamageMult: base.enemyDamageMult * power,
