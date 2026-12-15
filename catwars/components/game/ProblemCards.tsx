@@ -54,6 +54,11 @@ interface Props {
    * むずかしさは カードの 上の 色つきの 横長ラベル・⚡は 大きく・単元名／項目名は 2行まで（ことばの きれめで）。押したあとの 動きは 今までどおり
    */
   strip?: boolean;
+  /**
+   * パトロール（2026-12-15）：この項目（dueKey 形式「appId|skillId」）の 問題だけを 出す。解いた カードは 引きなおさない（1項目 1まい）。
+   * 無ければ いつもどおり。しぼった 結果が 空なら 単元の 問題ぜんぶ。
+   */
+  focus?: readonly string[];
 }
 
 /** 手札の中で シールドのカードを指す番号 */
@@ -74,7 +79,7 @@ export const DUE_PICK_RATE = 0.4;
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
 export const ProblemCards: React.FC<Props> = ({
-  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false,
+  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false, focus,
 }) => {
   /** 答えを出した カードの数（シールドの カードは数えない） */
   const [usedCards, setUsedCards] = useState(0);
@@ -85,7 +90,14 @@ export const ProblemCards: React.FC<Props> = ({
   const [pack, setPack] = useState<{ registry: RoundRegistry; rounds: PackRound[] } | null>(null);
   useEffect(() => { let on = true; void loadPack().then((p) => { if (on) setPack(p); }); return () => { on = false; }; }, []);
 
-  const pool = useMemo(() => (pack ? pack.rounds.filter((r) => unitKeys.includes(r.unitKey)) : []), [pack, unitKeys]);
+  const pool = useMemo(() => {
+    if (!pack) return [];
+    const inUnits = pack.rounds.filter((r) => unitKeys.includes(r.unitKey));
+    if (!focus || focus.length === 0) return inUnits;
+    const only = inUnits.filter((r) => focus.includes(dueKey(r.appId, r.skillId)));
+    return only.length > 0 ? only : inUnits;
+  }, [pack, unitKeys, focus]);
+  const focused = !!focus && focus.length > 0;
   /** 期限が来た項目（わすれかけ・にがて）。名乗っていない子は 空。解いたら 消える */
   const dueKinds = useDue((s) => s.kinds);
   const dueRef = useRef(dueKinds);
@@ -195,7 +207,7 @@ export const ProblemCards: React.FC<Props> = ({
     if (openIdx !== null && result !== null) {
       const i = openIdx;
       if (i === SHIELD_IDX) setShieldCard(shieldLayers > 0 ? drawReview(shieldCard) : null);
-      else setHand((h) => { const next = h.slice(); next[i] = draw(BANDS[i].band, h.filter((x, k): x is PackRound => !!x && k !== i)); return next; });
+      else setHand((h) => { const next = h.slice(); next[i] = focused ? null : draw(BANDS[i].band, h.filter((x, k): x is PackRound => !!x && k !== i)); return next; });
     }
     setOpenIdx(null); onOpenChange(false);
   };
