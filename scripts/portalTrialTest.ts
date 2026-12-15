@@ -105,7 +105,7 @@ g.localStorage.removeItem(DEMO_KEY);
 const cw = readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8');
 check(/useTrialAllows\(\)/.test(cw) && /<TrialLock\b/.test(cw), 'CatWars.tsx：閉じた項目は kit の TrialLock（「たいけんばんでは つかえないよ」）');
 check(/if \(viewKey && !trialOpen\(viewKey\)\)/.test(cw), '閉じた項目の画面には ボタン以外の道からも 入れない');
-check(/data-testid="trial-chip"/.test(cw), 'ホームに「たいけんばん」の しるし');
+check(/<TrialChip\b/.test(cw) && /data-testid="trial-chip"/.test(readFileSync(join(process.cwd(), 'catwars/components/ui/TrialChip.tsx'), 'utf8')), 'ホームに「たいけん」の しるし（ui/TrialChip。TitleBar の よこ・ホームの 上）');
 
 console.log(fails === 0 ? '\nぜんぶ 合格' : `\n${fails} こ 不合格`);
 process.exit(fails === 0 ? 0 : 1);
