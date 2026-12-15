@@ -592,7 +592,7 @@ SANMON で「スタミナが たまらない」「アプリの 行き来が め�
 - 戦場＝区画ごとに 決めた 章（第2〜8章）の マップ・問題は **その区画の 単元だけ**（`quizUnits=[key]`）・出撃は **出撃の 関門を 通す**（`CatWars.tsx` の `beginBattle`）。強さは 遠征と 同じく 手持ち（上位5系統の 平均レベル）に 合わせ、上限・下限・「おくれ」の ゆるめも 遠征と 同じ（`expedition/expedition.ts` の `behindRatioOf`）。**sim は さわらない**＝入力（難易度・敵）だけ 作る（`territory/setup.ts`）。
 - **区画の 戦い 3回 勝つ → 主に ちょうせん**（まちがえずに 1問いじょう といた 勝ちだけ 数える）。主＝増援 8体めに ボスが わりこむ・シールド 2まい（ふくしゅうカードで わる）。
 - ごほうび（小さく。1回かぎり 合計 15区画で 約 7,200💠＋XP）：区画の 勝ち 60💠（その区画の はじめの 3回だけ）・主に はじめて 勝つと 制圧の旗＋300💠＋XP 40。二重に 入れない（`settledBattleId`）。
-- 主の 絵は 先生が あとで：`public/assets/sprites/pop/rivals/<区画の key>.webp`。無ければ 章のボスの 絵を 色ちがいで 出す（`territory/BossArt.tsx`）。
+- 主の 絵：`public/assets/sprites/pop/rivals/<区画の key>.webp`（2026-12-14 に 14人ぶん＝suihei 以外。`docs/ART_LIST.md`）。無ければ 章のボスの 絵を 色ちがいで 出す（`territory/BossArt.tsx`）。戦場に 出る 主の 兵（敵の kind＝boss）も この 絵（`BattleScene` の `expedition.bossUnitArt`・見た目だけ）。
 - セーブ：`territory`（`catwars-territory-v1`。open・wins・flags）。サーバの セーブにも 入る（全部 そろって 545バイト。bundle は 約 3.8KB／めやす 7KB）。
 
 ### 数と 測定（`territory/setup.ts`。`npm run test:territory:balance`・RUNS=4・Lv 1/6/12/24/40/60）

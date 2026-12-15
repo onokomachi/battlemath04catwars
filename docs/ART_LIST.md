@@ -189,6 +189,54 @@
 | fac-turret | 砲台（CANNON） | 紙ふぶきの クラッカーの 大砲 |
 | fac-trap | 電撃トラップ（HIDDEN_TESLA） | ゆかの 丸い 電撃の 板（けむりの 雲） |
 
+## 区画の主 14（2026-12-14。先生の ポップな 新しい絵）
+
+白い背景の JPEG（1376×768）を `scripts/import-pop-sprites.mjs`（入力の名前は `rival-<区画の key>.jpg`）で 320×320 の WebP（透過・**左むき**。向きは どれも 届いたまま＝左むき）にして、**`public/assets/sprites/pop/rivals/<区画の key>.webp`** に 置いた。読むのは `catwars/territory/BossArt.tsx` の `rivalArtUrl` だけ（月の ちず・開戦ブリーフィング・結果画面・**戦場に 出る 主の 兵**（`CatWars.tsx` が `expedition.bossUnitArt` に わたす。`BattleScene` の 敵の kind＝boss の 絵。数・当たりは かえていない））。絵が 読めない 区画（いまは **suihei＝ヘイコにゃ**）は 章のボスの 絵を 色ちがいで 出す（`BossArt` の もとの動き）。
+
+| 区画の key | 主 | 絵（`pop/rivals/<key>.webp`） | どんな絵か |
+|---|---|---|---|
+| bignum | オクチョウにゃ | `bignum.webp` | 白い ネコ。数字のような 金の 点の ボタンの コート。金・銀の コインの 板（スケボー） |
+| graph | グラフィにゃ | `graph.webp` | 青い ネコ。ジグザグの いなずまの ホバーボード |
+| div1 | ワリカンにゃ | `div1.webp` | 砂色の ネコ。ポンチョ。ピザの 形の たて |
+| angle | カクドにゃ | `angle.webp` | 灰色の ネコ。分度器の ブーメラン |
+| suihei | ヘイコにゃ | **（まだ 絵が 無い）** | 緑の 車掌・2本の レールの スクーター（先生の 絵を まっている） |
+| decimal | テンテンにゃ | `decimal.webp` | 水色の ネコ。水玉の かさ。丸い 足場 |
+| div2 | ワリザンにゃ | `div2.webp` | 茶色の 登山家。ロープが 2つ |
+| rounding | ガイスーにゃ | `rounding.webp` | オレンジの 漁師。あみと 灯台の ランタン |
+| calcrules | カッコにゃ | `calcrules.webp` | むらさきの ネコ。ジャグリング（かっこ形の 耳あては ヘッドホン風） |
+| area | メンセキにゃ | `area.webp` | 赤い 農家。四角い タイルを せおう |
+| decmuldiv | ショウスウにゃ | `decmuldiv.webp` | 鉱夫。ヘッドランプと つるはし |
+| fraction | ブンスウにゃ | `fraction.webp` | ピンクと ミントの ネコ。円グラフの マント。月の 結晶の ランタン |
+| change | カワリにゃ | `change.webp` | 青緑の ネコ。長い マフラー。風車の つえ |
+| solid | ハコにゃ | `solid.webp` | 灰色の ネコ。立方体の ヘルメットと リュック |
+| ratio | バイにゃ | `ratio.webp` | 金色の DJ。大きくなる スピーカーの 塔 |
+
+## 伝説の宇宙ネコ 6（2026-12-14。先生の 新しい絵。まだ 使う画面は 無い＝段階4で 使う）
+
+`import-pop-sprites.mjs`（入力 `legend-<名前>.jpg`）で 320×320 の WebP（透過・右むき）に して **`public/assets/sprites/pop/legends/<id>.webp`** に 置いた。輪・マントの ひだの 中に とじこめられた 白い 背景は 消してある（`CLEAR_POCKETS`）。
+
+| id | 絵 | どんな絵か |
+|---|---|---|
+| legend-comet | `legend-comet.webp` | すいせいに のって かける 水色の ネコ（銀の マフラー・ほのおの 尾） |
+| legend-nova | `legend-nova.webp` | 新星から とびだす 白金の ネコ（金の ヘッドホン・光の わっか） |
+| legend-aurora | `legend-aurora.webp` | オーロラの マントを ひく ネコ（むらさき・みどりの 光） |
+| legend-luna | `legend-luna.webp` | 三日月の 上に たつ 銀の ネコ（みどりに 光る もよう） |
+| legend-galaxia | `legend-galaxia.webp` | うずまき銀河の マントと ほしの つえ の ネコ |
+| legend-blackhole | `legend-blackhole.webp` | 光の わを まとう こいむらさきの ネコ（金色の 目） |
+
+## 施設 新6（2026-12-14。先生の 新しい絵。まだ 使う所は 無い＝段階3で 使う）
+
+`import-pop-sprites.mjs` で 320×320 の WebP（透過）に して **`public/assets/sprites/pop/facilities/fac-*.webp`** に 置いた（`FacilityImg.tsx` の `FACILITY_SPRITE` には まだ 入れていない）。
+
+| 絵の名前 | 建物 | どんな絵か |
+|---|---|---|
+| fac-lab | 研究所 | ネコ耳の ドームに 大きな 望遠鏡。ガラス管の ラボ棚 |
+| fac-radar | レーダー塔 | 分度器の 形の レーダーが のった 丸い 塔 |
+| fac-satellite | ステーション | ジグザグの 画面（ネコ耳）と アンテナの ドーム |
+| fac-dome | バリア | 六角形の バリアの ドームと 発電の 機関 |
+| fac-launcher | ランチャー | 紙ふぶきの 玉を うつ 3本の 筒を つんだ 車 |
+| fac-crystal | 採掘機 | 月の 結晶を ほる ドリルの 機械と ネコ耳の 倉庫 |
+
 ## 背景 6・しるし・カプセル（2026-12-14。先生の 新しい絵）
 
 `scripts/import-art.mjs`（`docs/UI_STYLE.md` §7）で 置いた。`bg-*` は 1376×768 の WebP（品質 82）。しるし・カプセルは 白を 消し 絵の まわりの 余白を 切って 512px に おさめた。

@@ -3,7 +3,7 @@
  *
  * 区画の key は 単元の key（kit の SANMON_UNITS＝learn/gradePack.ts の PACK_UNITS）と おなじ。**ひらく条件は kit の sanmonUnits が決める**（territory/core.ts）。
  * ここに 書くのは 名前・戦う場所（章の戦場）・週の敵・主の名前だけ（数は 決めない）。
- * 主の絵は 先生が あとで 描く：`public/assets/sprites/pop/rivals/<区画の key>.webp` があれば それを出し、無ければ 章のボスの絵を 色ちがいで 出す（territory/BossArt.tsx）。
+ * 主の絵（先生の 絵。2026-12-14 に 14人ぶん・suihei は まだ）：`public/assets/sprites/pop/rivals/<区画の key>.webp` があれば それを出し、無ければ 章のボスの絵を 色ちがいで 出す（territory/BossArt.tsx）。
  */
 import { PACK_UNITS } from '../learn/gradePack';
 import type { EnemyUnitKind } from '../data/campaign';

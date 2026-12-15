@@ -46,7 +46,7 @@ import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
 import { territorySetup, territoryChapter, territoryDifficulty } from '../territory/setup';
 import { REGION_BY_KEY } from '../territory/regions';
-import { BossArt } from '../territory/BossArt';
+import { BossArt, rivalArtUrl } from '../territory/BossArt';
 import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
 import { useTerritoryStore } from '../store/useTerritoryStore';
 import { flagCount } from '../territory/core';
@@ -468,6 +468,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           winLabel: t.boss ? `${su.region.boss}を たおした！` : `${su.region.name}の 守りを ぬけた！`,
           loseNote: 'まけても ネコたちの けいけんちは 手に入るよ。区画の 戦いは なんかいでも ちょうせん できる。',
           enemyArt: t.boss ? (size) => <BossArt regionKey={t.key} size={size} /> : undefined,
+          bossUnitArt: t.boss ? rivalArtUrl(t.key) : undefined,
           hideBoss: !t.boss,
           loot: (win, q) => territoryLootFor(t.key, t.boss, win, q.perfect),
           resultExtra: <TerritoryResultNote regionKey={t.key} boss={t.boss} perfect={territoryPerfect} />,
