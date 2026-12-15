@@ -20,6 +20,7 @@ import { Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, Sec
 import { useIndividualStore } from '../../store/useIndividualStore';
 import { IndividualPicker, lvTone } from '../individuals/IndividualParts';
 import { QUIRK_BY_ID } from '../../individuals/quirks';
+import { LegendPicker, LegendSlotMark } from '../legends/LegendParts';
 
 interface Props {
   chapter: CampaignChapter;
@@ -135,6 +136,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                         </>
                       ) : <span className="text-cw-28 font-bold" style={{ color: 'var(--cw-fg-3)' }}>＋</span>}
                     </button>
+                    {fam && <LegendSlotMark fam={fam.id} />}
                     {fam && mine.length > 0 && (
                       <button type="button" data-testid={`slot-indiv-${fam.id}`} aria-label={`${fam.displayName}の 個体を えらぶ`}
                         onClick={() => { sfx.tap(); setPickFor(pickFor === fam.id ? null : fam.id); }}
@@ -149,6 +151,8 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
             </Panel>
 
             {pickFor && formation.includes(pickFor) && <IndividualPicker fam={pickFor} onClose={() => setPickFor(null)} />}
+
+            <LegendPicker formation={formation} />
 
             {warnings.length > 0 && (
               <div className="cw-panel cw-tone-reward p-3 flex flex-col gap-2" data-testid="formation-warning" style={{ boxShadow: 'var(--cw-lit-reward)' }}>

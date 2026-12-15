@@ -44,7 +44,11 @@ import { friendSetup, type FriendTarget } from '../friend/friendAttack';
 import { noteLayoutEdited, flushShare } from '../portal/friendSync';
 import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
-import { territorySetup, territoryChapter, territoryDifficulty } from '../territory/setup';
+import { territoryChapter, territoryDifficulty } from '../territory/setup';
+import { pickSetup, pickChapter, type TerritoryPick } from '../legends/setup';
+import { settleLegend, legendLootFor } from '../utils/settleLegend';
+import { useLegendStore } from '../store/useLegendStore';
+import { LEGEND_BY_ID, legendArtUrl, type LegendId } from '../legends/core';
 import { REGION_BY_KEY } from '../territory/regions';
 import { BossArt, rivalArtUrl } from '../territory/BossArt';
 import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
@@ -70,6 +74,9 @@ const VersusScreen = lazyScreen(() => import('./versus/VersusParts').then((m) =>
 // 結果画面に足す 小さな 表示（戦闘が おわったあとに 出る。読みこむあいだは 何も 出さない）
 const RescueChanceNote = lazyScreen(() => import('./individuals/IndividualParts').then((m) => m.RescueChanceNote), null);
 const RescueResultNote = lazyScreen(() => import('./individuals/IndividualParts').then((m) => m.RescueResultNote), null);
+const LegendResultNote = lazyScreen(() => import('./legends/LegendParts').then((m) => m.LegendResultNote), null);
+const LegendPlanNote = lazyScreen(() => import('./legends/LegendParts').then((m) => m.LegendPlanNote), null);
+const LegendEncounter = lazyScreen(() => import('./legends/LegendParts').then((m) => m.LegendEncounter));
 const TerritoryResultNote = lazyScreen(() => import('./territory/TerritoryScreen').then((m) => m.TerritoryResultNote), null);
 const ExpeditionResultNote = lazyScreen(() => import('./expedition/ExpeditionParts').then((m) => m.ExpeditionResultNote), null);
 const FriendResultNote = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendResultNote), null);
@@ -85,6 +92,9 @@ const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 // 同時対戦（CW-6c）: ホームのカード → 対戦の画面（versus。へや／れんしゅう → 出題範囲 → とく・おく・みる ×3。戦闘の画面・陣地づくりは 通らない。関門は 画面の中で 通す）
 // くんれんじょう（2026-12-10）: ホームのカード（または 陣地づくりで スタミナが たりないとき）→ 単元をえらぶ → 項目をえらぶ → 単元アプリと同じ問題を とく（戦闘の問題とは 別の道。記録は 単元アプリの app_id）。もどると 来た画面（home か prep）
 // なかまの 基地に いく（CW-6b）: ホームのカード → 相手をえらぶ（friend）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（戦場・敵の基地は 相手に あわせて きまる）
+/** 開発のときだけ：画面の確かめ（Playwright）で 出会いを まねる（window.__cwLegendForce＝true で かならず 出会う・false で 出会わない）。本番のビルドには入らない */
+const devForceEncounter = (): boolean | undefined => (import.meta.env.DEV ? (window as unknown as { __cwLegendForce?: boolean }).__cwLegendForce : undefined);
+
 type View = 'home' | 'army' | 'collection' | 'training' | 'territory' | 'range' | 'stage' | 'expedition' | 'friend' | 'versus' | 'formation' | 'prep' | 'battle' | 'buffs' | 'mercs';
 
 interface Props {
@@ -152,10 +162,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
    */
   const [battleTicket, setBattleTicket] = useState<{
     id: string; chapterId: string; tier: ChapterTier; expeditionWeek?: number; friend?: { t: FriendTarget; day: string };
-    territory?: { key: string; boss: boolean };
+    territory?: TerritoryPick;
   } | null>(null);
   /** いまの出撃が 月の ちずの 区画の 戦い・主か（区画の key と 主かどうか。ふだんの章・遠征・なかまの 基地なら null） */
-  const [territoryPick, setTerritoryPick] = useState<{ key: string; boss: boolean } | null>(null);
+  const [territoryPick, setTerritoryPick] = useState<TerritoryPick | null>(null);
+  /** 伝説に 出会った とき（演出を 出してから 戦闘に すすむ。出会いは 区画の 戦いを はじめるとき 1回だけ 抽選） */
+  const [encounter, setEncounter] = useState<LegendId | null>(null);
   /** 区画の 戦いの 結果画面に出す（その戦いで まちがえずに といた数） */
   const [territoryPerfect, setTerritoryPerfect] = useState(0);
   /** 区画の 戦いの 結果（勝ったか。救出の 結果の 出しわけ） */
@@ -188,6 +200,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     if (!['training', 'territory', 'range', 'stage', 'expedition', 'friend', 'versus', 'formation', 'prep', 'battle'].includes(view)) return;
     if (view === 'battle') afterBattle();
     setBattleTicket(null);
+    setEncounter(null);
     setFriendPick(null);
     setTerritoryPick(null);
     setSortieMsg(null);
@@ -206,9 +219,15 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
       if (r.ok === false) { setSortieMsg(r.message); setSortieShort(r.kind === 'stamina'); return; }
       if (territoryPick) {
         // 区画の 戦い：出す 問題は その区画の 単元だけ。単元が いま 閉じていたら（先生が 閉じた・体験に 出していない）出撃させない
-        if (r.units && !r.units.includes(territoryPick.key)) { setSortieMsg('この 区画の たんげんは いま あそべないよ'); return; }
-        setQuizSubtopics([territoryPick.key]);
+        // 伝説の 撃退戦・試練は 関係する 単元を まぜる（閉じた 単元は のぞく）。区画の 戦い・主は その区画の 単元だけ
+        const units = territoryPick.legend ? LEGEND_BY_ID[territoryPick.legend.id].regions : [territoryPick.key];
+        const openUnits = units.filter((k) => !r.units || r.units.includes(k));
+        if (openUnits.length === 0) { setSortieMsg(territoryPick.legend ? 'この 伝説の たんげんは いま あそべないよ' : 'この 区画の たんげんは いま あそべないよ'); return; }
+        setQuizSubtopics(openUnits);
         setTerritoryPerfect(0);
+        // 出会い（段階4）：区画の 戦い・主を はじめるとき 1回 抽選（伝説の 戦いでは 抽選しない）。当たったら 作戦説明の 前に 演出を 出す
+        const met = territoryPick.legend ? null : useLegendStore.getState().checkEncounter(territoryPick.key, { force: devForceEncounter() });
+        setEncounter(met);
         setBattleTicket({ id: newBattleId(), chapterId, tier: 'normal', territory: territoryPick });
         setView('battle');
         return;
@@ -239,6 +258,17 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
    */
   const handleSettle = (win: boolean, loot: { gold: number }, stars?: 1 | 2 | 3, quiz?: { answered: number; perfect: number }) => {
     if (!battleTicket) return;
+    if (battleTicket.territory?.legend) {
+      // 伝説の 撃退戦・試練：まちがえずに 1問いじょう といた 勝ちだけ 数える。区画の 勝ち・章の記録・救出には 数えない
+      if (!quiz) return;
+      setTerritoryPerfect(quiz.perfect);
+      setTerritoryWin(win);
+      const done = settleLegend({
+        battleId: battleTicket.id, id: battleTicket.territory.legend.id, trial: battleTicket.territory.legend.trial, win, perfect: quiz.perfect, formation,
+      });
+      if (done) afterBattle();
+      return;
+    }
     if (battleTicket.territory) {
       // 月の ちず：区画の 勝ち（まちがえずに 1問いじょう）・主の 旗。章の記録・遠征の星には 数えない。サーバには 送らない（セーブに 入るだけ）
       if (!quiz) return;
@@ -280,6 +310,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const handleEndBattle = (win: boolean, loot: { gold: number }, stars?: 1 | 2 | 3) => {
     handleSettle(win, loot, stars);
     const fromTerritory = !!battleTicket?.territory;
+    setEncounter(null);
     setBattleTicket(null);
     setExpeditionWeek(null);
     setFriendPick(null);
@@ -321,6 +352,16 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           setSortieMsg(null); setSortieShort(false); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null);
           setTerritoryPick({ key, boss });
           setActiveChapterId(territoryChapter(REGION_BY_KEY[key], boss).id);
+          setActiveTier('normal');
+          setView('formation');
+        }}
+        onFightLegend={(id, trial) => {
+          if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); setView('home'); return; }
+          sfx.select();   // 範囲は 月の ちずの 画面を ひらいたとき 読みずみ（画面の beginScope）
+          setSortieMsg(null); setSortieShort(false); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null);
+          const pick: TerritoryPick = { key: LEGEND_BY_ID[id].field, boss: false, legend: { id, trial } };
+          setTerritoryPick(pick);
+          setActiveChapterId(pickChapter(pick).id);
           setActiveTier('normal');
           setView('formation');
         }} />
@@ -400,8 +441,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   if (view === 'formation') {
     if (territoryPick) {
       return (
-        <FormationScreen chapter={territoryChapter(REGION_BY_KEY[territoryPick.key], territoryPick.boss)} tier="normal"
-          difficulty={territoryDifficulty(REGION_BY_KEY[territoryPick.key], territoryPick.boss, topAvgLevel)}
+        <FormationScreen chapter={pickChapter(territoryPick)} tier="normal"
+          difficulty={pickSetup(territoryPick, topAvgLevel)?.difficulty ?? territoryDifficulty(REGION_BY_KEY[territoryPick.key], territoryPick.boss, topAvgLevel)}
           onBack={() => setView('territory')} onProceed={() => setView('prep')} />
       );
     }
@@ -428,7 +469,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
 
   if (view === 'prep') {
     const fsu = friendPick ? friendSetup(friendPick.t, topAvgLevel) : null;
-    const chapter = territoryPick ? territoryChapter(REGION_BY_KEY[territoryPick.key], territoryPick.boss) : fsu ? fsu.chapter : expeditionWeek != null ? expeditionChapter(expeditionForWeek(expeditionWeek)) : CHAPTER_BY_ID[activeChapterId] ?? CAMPAIGN[0];
+    const chapter = territoryPick ? pickChapter(territoryPick) : fsu ? fsu.chapter : expeditionWeek != null ? expeditionChapter(expeditionForWeek(expeditionWeek)) : CHAPTER_BY_ID[activeChapterId] ?? CAMPAIGN[0];
     return (
       <BaseBuilder
         chapter={chapter}
@@ -446,8 +487,9 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   if (view === 'battle' && battleTicket && battleTicket.territory) {
     // 月の ちず：戦場・敵は 区画で きまる。敵の強さは 手持ちに 合わせる（遠征と同じしくみ・基準 Lv1）。出る 問題は その区画の 単元だけ。サポートモードは無し
     const t = battleTicket.territory;
-    const su = territorySetup(t.key, t.boss, topAvgLevel);
+    const su = pickSetup(t, topAvgLevel);
     if (!su) return null;
+    const lg = su.legend ?? null;
     const { active } = splitActiveLayout(base.getLayout(su.chapter.id), limit);
     const facilityMults: Partial<Record<BuildingType, number>> = {};
     for (const ty of LEVELED_COMBAT) facilityMults[ty] = facilityMult(ty, base.levelOf(ty));
@@ -467,7 +509,19 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         assistLevel={0}
         tier="normal"
         quizSubtopics={quizSubtopics}
-        expedition={{
+        expedition={lg && t.legend ? {
+          // 伝説の 撃退戦・試練（出会ったあとだけ ここに 来る。名前・絵を 出して よい）
+          enemyLevel: su.enemyLevel, ruleIcon: 'crown', ruleName: lg.name,
+          label: `${lg.name}の ${t.legend.trial ? 'しれん' : 'げきたい戦'}`, kicker: t.legend.trial ? 'LEGEND TRIAL' : 'LEGEND',
+          winLabel: t.legend.trial ? `${lg.name}の しれんに うちかった！` : `${lg.name}の しもべを げきたいした！`,
+          loseNote: 'まけても ネコたちの けいけんちは 手に入るよ。伝説の 戦いは なんかいでも ちょうせん できる。',
+          enemyArt: (size) => <img src={legendArtUrl(lg.id)} alt="" draggable={false} style={{ width: size, height: size, objectFit: 'contain', flexShrink: 0 }} />,
+          bossUnitArt: lg.id === 'nova' ? legendArtUrl(lg.id) : undefined,
+          hideBoss: true,
+          loot: (win, q) => legendLootFor(lg.id, t.legend!.trial, win, q.perfect),
+          introExtra: <LegendPlanNote id={lg.id} trial={t.legend.trial} />,
+          resultExtra: <LegendResultNote battleId={battleTicket.id} id={lg.id} trial={t.legend.trial} win={territoryWin} perfect={territoryPerfect} />,
+        } : {
           enemyLevel: su.enemyLevel, ruleIcon: t.boss ? 'crown' : 'enemy', ruleName: su.region.name,
           label: t.boss ? `区画の 主：${su.region.boss}` : su.region.name, kicker: t.boss ? 'REGION BOSS' : 'MOON TERRITORY',
           winLabel: t.boss ? `${su.region.boss}を たおした！` : `${su.region.name}の 守りを ぬけた！`,
@@ -482,7 +536,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />
-      <PopVideoOverlay key={battleTicket.id} name="sortie" />
+      {encounter ? <LegendEncounter id={encounter} onContinue={() => setEncounter(null)} /> : <PopVideoOverlay key={battleTicket.id} name="sortie" />}
       </>
     );
   }
