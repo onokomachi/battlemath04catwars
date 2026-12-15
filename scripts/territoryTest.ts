@@ -266,7 +266,7 @@ console.log('[6] つなぎ');
   const cw = src('catwars/components/CatWars.tsx');
   const begin = cw.slice(cw.indexOf('const beginBattle'), cw.indexOf('const handleSettle'));
   check(begin.indexOf('startSortie(formation)') > 0 && begin.indexOf('startSortie(formation)') < begin.indexOf('territory: territoryPick'), '区画の 戦闘は 出撃の 関門（startSortie）の あとに だけ きっぷが できる');
-  check((cw.match(/setBattleTicket\(\{/g) ?? []).length === 4 && (cw.match(/setView\('battle'\)/g) ?? []).length === 2, '戦闘の きっぷを 作る 場所は beginBattle の 中だけ（章・遠征・なかま・区画）');
+  check((cw.match(/setBattleTicket\(\{/g) ?? []).length === 5 && (cw.match(/setView\('battle'\)/g) ?? []).length === 3, '戦闘の きっぷを 作る 場所は beginBattle の 中だけ（章・遠征・なかま・区画・パトロール）');
   check(/'territory'/.test(cw.slice(cw.indexOf('const playLock'), cw.indexOf('/** 出撃の関門'))), '遊んでいる とちゅうで モードが 閉じたら 月の ちずも ホームに もどす');
   check(/onTraining|setTrainingUnit\(key\)/.test(cw) && cw.includes("initialUnit={trainingUnit ?? undefined}"), '閉じた 区画の「くんれんじょうで ひらく」は その単元の 道場を 開く');
   check(!/import[^\n]*TerritoryScreen[^\n]*from/.test(cw.replace(/lazyScreen\([^)]*\)/g, '')) && cw.includes("import('./territory/TerritoryScreen')"), '月の ちずの 画面は lazyScreen（ホームの JS に 入れない）');

@@ -350,7 +350,7 @@ console.log('[10] つなぎ');
   const begin = cw.slice(cw.indexOf('const beginBattle'), cw.indexOf('const handleSettle'));
   check(begin.indexOf('startSortie(formation)') > 0 && begin.indexOf('startSortie(formation)') < begin.indexOf('checkEncounter(') && begin.indexOf('checkEncounter(') < begin.indexOf('territory: territoryPick'), '出会いの 抽選は 出撃の 関門（startSortie）を 通ったあとに だけ');
   check(/territoryPick\.legend \? null : useLegendStore/.test(begin), '伝説の 戦いでは 出会いの 抽選を しない');
-  check((cw.match(/setBattleTicket\(\{/g) ?? []).length === 4 && (cw.match(/setView\('battle'\)/g) ?? []).length === 2, '戦闘の きっぷを 作る 場所は beginBattle の 中だけ（伝説の 戦いも 同じ 道）');
+  check((cw.match(/setBattleTicket\(\{/g) ?? []).length === 5 && (cw.match(/setView\('battle'\)/g) ?? []).length === 3, '戦闘の きっぷを 作る 場所は beginBattle の 中だけ（伝説・パトロールの 戦いも 同じ 道）');
   check(/settleLegend\(/.test(cw) && /battleTicket\.territory\?\.legend/.test(cw), '伝説の 結果は settleLegend だけが 入れる');
   check(/legend \? LEGEND_BY_ID\[territoryPick\.legend\.id\]\.regions/.test(cw) && /setQuizSubtopics\(openUnits\)/.test(cw), '問題は 関係する 単元を まぜる（閉じた 単元は のぞく）');
   check(cw.includes("import('./legends/LegendParts')") && !/^import[^\n]*LegendParts/m.test(cw), '伝説の 画面の 部品は lazyScreen（ホームの JS に 入れない）');

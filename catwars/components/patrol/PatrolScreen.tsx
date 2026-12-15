@@ -52,7 +52,6 @@ export const PatrolScreen: React.FC<Props> = ({ locked, onBack, onStart, onDojo 
   const known = useDue((s) => s.known);
   const misses = useReviewStore((s) => s.misses);
   const lastDay = usePatrolStore((s) => s.l);
-  const count = usePatrolStore((s) => s.n);
   const { open, down, pending } = useScopeView();
   useEffect(() => { void ensureScope(); }, []);
   const day = researchDay(Date.now());
@@ -66,7 +65,7 @@ export const PatrolScreen: React.FC<Props> = ({ locked, onBack, onStart, onDojo 
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="patrol-screen">
       <ScreenBackdrop name="expedition" />
       <TitleBar title="パトロール" onBack={onBack}
-        subtitle={<span data-testid="patrol-summary">{rewarded ? 'きょうの ごほうびは もらったよ' : 'きょうの ごほうびは まだ'}・これまで {count}回</span>} />
+        subtitle={<span data-testid="patrol-summary">{rewarded ? 'きょうの ごほうびは もらったよ' : 'きょうの ごほうびは まだ'}</span>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3">
           <Notice tone="action" icon="bulb" data-testid="patrol-note">

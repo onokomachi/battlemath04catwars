@@ -34,10 +34,10 @@ export function settlePatrol(r: PatrolSettlement): boolean {
   if (st.last?.battleId === r.battleId) return false;
   const now = r.now ?? Date.now();
   const today = researchDay(now);
-  const res = settleDay({ l: st.l, n: st.n }, today, r.win, r.perfect);
+  const res = settleDay({ l: st.l }, today, r.win, r.perfect);
   let research: string | null = null;
   if (res.reward) {
-    usePatrolStore.setState({ l: res.save.l, n: res.save.n });
+    usePatrolStore.setState({ l: res.save.l });
     usePlayerStore.getState().addResources(PATROL_CREDITS);
     const rs = useResearchStore.getState();
     const flags = useTerritoryStore.getState().flags;

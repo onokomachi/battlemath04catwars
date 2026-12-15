@@ -122,13 +122,13 @@ console.log('[4] ごほうび：その日 1回（まちがえずに 1問いじ�
   check(credits() === 0 && P.getState().l === -1, '負け・0問の 勝ちは 何も ふえない（日づけも 使わない）');
   // 研究が ひらいていない 単元：💠 だけ
   settlePatrol({ battleId: 'p2', win: true, perfect: 2, perfectUnits: ['fraction'], now: NOW });
-  check(credits() === PATROL_CREDITS && P.getState().l === DAY && P.getState().n === 1, '1回目：💠 が 入り 日づけが のこる');
+  check(credits() === PATROL_CREDITS && P.getState().l === DAY, '1回目：💠 が 入り 日づけが のこる');
   check(Object.keys(R.getState().r).length === 0, '研究が ひらいていない 単元には 数を 足さない');
   check(!settlePatrol({ battleId: 'p2', win: true, perfect: 2, perfectUnits: ['fraction'], now: NOW }) && credits() === PATROL_CREDITS, '同じ battleId の 2回目は 入らない');
   settlePatrol({ battleId: 'p3', win: true, perfect: 3, perfectUnits: ['fraction'], now: NOW + 3600_000 });
-  check(credits() === PATROL_CREDITS && P.getState().n === 1 && patrolLootFor(true, 3, NOW + 3600_000) === 0 && rewardedToday(P.getState(), DAY), '同じ日の 2回目は ふえない（💠 も 画面の 数も 0）');
+  check(credits() === PATROL_CREDITS && P.getState().l === DAY && patrolLootFor(true, 3, NOW + 3600_000) === 0 && rewardedToday(P.getState(), DAY), '同じ日の 2回目は ふえない（💠 も 画面の 数も 0）');
   settlePatrol({ battleId: 'p4', win: true, perfect: 1, perfectUnits: ['fraction'], now: NOW + 86_400_000 });
-  check(credits() === PATROL_CREDITS * 2 && P.getState().n === 2, '日本時間で 日が かわると また 1回');
+  check(credits() === PATROL_CREDITS * 2 && P.getState().l === DAY + 1, '日本時間で 日が かわると また 1回');
   // 研究が ひらいている 単元：数 +1（1日 1回）
   T.getState().reset(); R.getState().reset(); P.getState().reset();
   const reg = REGIONS.find((r) => r.key === 'fraction')!;
@@ -144,7 +144,7 @@ console.log('[4] ごほうび：その日 1回（まちがえずに 1問いじ�
   const st = code('catwars/utils/settlePatrol.ts');
   check(!/useCampaignStore|useExpeditionStore|useIndividualStore|useLegendStore|recordWin|addWin/.test(st), '結果は 章の 記録・遠征の星・救出・伝説に さわらない');
   check(!/speed|seconds|elapsed|winCount|rank|streak/i.test(code('catwars/utils/settlePatrol.ts') + code('catwars/patrol/core.ts').slice(code('catwars/patrol/core.ts').indexOf('export function settleDay'))), '速さ・勝ちの 数・順位を 条件に しない（ごほうびの 条件は 勝ち・まちがえずに 1問・その日 1回 だけ）');
-  check(JSON.stringify(sanitizePatrol({ l: 'x', n: -4 })) === JSON.stringify(emptyPatrol()) && sanitizePatrol({ l: 12.7, n: 3 }).l === 12, 'こわれた セーブは すてる');
+  check(JSON.stringify(sanitizePatrol({ l: 'x' })) === JSON.stringify(emptyPatrol()) && sanitizePatrol({ l: 12.7, n: 3 }).l === 12, 'こわれた セーブは すてる');
   T.getState().reset(); R.getState().reset(); P.getState().reset();
 }
 
@@ -189,12 +189,14 @@ console.log('[7] セーブ（+0.2KB いか）');
 {
   const T = useTerritoryStore, P = usePatrolStore;
   T.getState().reset(); P.getState().reset();
-  const b0 = measureBundle(exportBundle()).total;
-  P.setState({ l: 99999, n: 9999 });
+  P.setState({ l: 99999 });
   const b1 = exportBundle();
-  const grow = measureBundle(b1).total - b0;
+  // パトロールが 無い ときの 大きさ（patrol の 鍵を のぞく）と くらべる＝パトロールを 足して ふえた 分（いちばん 大きい 数の ときの 上限）
+  const { patrol: _drop, ...rest } = b1.stores as Record<string, unknown>;
+  void _drop;
+  const grow = measureBundle(b1).total - measureBundle({ ...b1, stores: rest } as typeof b1).total;
   check(SAVE_KEYS.patrol === 'catwars-patrol-v1' && !!b1.stores.patrol, 'サーバに 送る セーブに patrol が 入る');
-  check(grow <= 200, `セーブの ふえる 大きさ ${grow} バイト（200 いか）`);
+  check(grow > 0 && grow <= 200, `セーブの ふえる 大きさ ${grow} バイト（200 いか）`);
   check(JSON.stringify(b1.stores.patrol).length < 60, `パトロールの セーブは ${JSON.stringify(b1.stores.patrol).length} バイト`);
   check(measureBundle(b1).total <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（${measureBundle(b1).total} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
   P.getState().reset();

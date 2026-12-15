@@ -7,7 +7,7 @@
  * - **戦い**は 3問の ミニ戦（問題カード 3まい・その 3項目の 問題だけ）。敵の 組み立ては patrol/setup.ts（入力だけ・sim は さわらない）。
  * - **ごほうび**：まちがえずに 1問いじょう とけて 勝ったとき、**その日 1回だけ**（日本時間）研究の 数に +1（その単元の 研究が ひらいていれば）と 少しの 💠。
  *   速さ・勝ちの 数・ログインは 条件に ならない。
- * - セーブ（サーバの セーブにも 入る）：{ l＝最後に ごほうびを もらった 日（-1＝まだ）, n＝これまでに もらった 回数 } の 2つの 数だけ（約 15バイト）。
+ * - セーブ（サーバの セーブにも 入る）：{ l＝最後に ごほうびを もらった 日（-1＝まだ。まだの子は {} ） } の 1つの 数だけ（回数は 持たない。bundle 7KB めやすの ため）。
  */
 import type { DueItem } from 'learning-app-kit/sync';
 import { PACK_UNITS, unitSkillIds } from '../learn/gradePack';
@@ -127,8 +127,8 @@ export function planPatrol(i: PatrolInput): PatrolResult {
 }
 
 // ── セーブ ────────────────────────────────────────────────────────────────
-export interface PatrolSave { l: number; n: number }
-export const emptyPatrol = (): PatrolSave => ({ l: -1, n: 0 });
+export interface PatrolSave { l: number }
+export const emptyPatrol = (): PatrolSave => ({ l: -1 });
 
 const num = (v: unknown, lo: number, hi: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : null;
@@ -136,8 +136,7 @@ const num = (v: unknown, lo: number, hi: number): number | null =>
 /** こわれた セーブは すてる */
 export function sanitizePatrol(raw: unknown): PatrolSave {
   const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<PatrolSave>;
-  const l = num(p.l, -1, 99999), n = num(p.n, 0, 9999);
-  return { l: l ?? -1, n: n ?? 0 };
+  return { l: num(p.l, -1, 99999) ?? -1 };
 }
 
 /** きょう もう ごほうびを もらったか */
@@ -150,7 +149,7 @@ export interface PatrolSettle { save: PatrolSave; /** きょう はじめての 
  */
 export function settleDay(s: PatrolSave, today: number, win: boolean, perfect: number): PatrolSettle {
   if (!win || perfect <= 0 || rewardedToday(s, today)) return { save: s, reward: false };
-  return { save: { l: today, n: Math.min(9999, s.n + 1) }, reward: true };
+  return { save: { l: today }, reward: true };
 }
 
 /** 研究の 数に +1 する 単元：まちがえずに といた 単元の うち、研究が ひらいていて・まだ かんせいせず・きょうは まだ 1回と 数えていない はじめの 1つ */

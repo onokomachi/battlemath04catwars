@@ -178,6 +178,7 @@ for (const [tag, opts] of [
   ['ipad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 }],
   ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
 ]) {
+  if (process.env.TAGS && !process.env.TAGS.split(',').includes(tag)) continue;
   const shot = (name) => curPage.screenshot({ path: `${SHOTS}patrol-${tag}-${name}.png` });
   let ctx; let page;
   await step(`[${tag}] 名乗っている子・わすれかけ 0：「きょうは パトロール なし」・戦えない`, async () => {
@@ -203,7 +204,7 @@ for (const [tag, opts] of [
     await fightPatrol(page, shot);
     assert.equal(await page.locator('[data-testid="patrol-rewarded"]').count(), 1, 'きょうの ごほうびが 出る');
     let s = await lootOf(page);
-    assert.equal(s.n, 1); assert.ok(s.l > 0, '日づけが のこる');
+    assert.ok(s.l > 0, '日づけが のこる'); const lastL = s.l;
     await uiRules(page, `${tag} パトロール 結果`);
     await shot('result');
     // 同じ日に もういちど（きょう といた「わすれかけ」の 覚えは けして、解ける 項目を のこす）
@@ -213,14 +214,17 @@ for (const [tag, opts] of [
     await fightPatrol(page, null);
     assert.equal(await page.locator('[data-testid="patrol-rewarded"]').count(), 0, '2回目は ごほうびが 出ない');
     s = await lootOf(page);
-    assert.equal(s.n, 1, '回数は ふえない');
+    assert.equal(s.l, lastL, '日づけは そのまま');
     assert.equal(page.errors.length, 0, `ページの エラー ${page.errors.join(' / ')}`);
+    await sleep(1500); // 名乗っている子の セーブ送信が 終わるのを 待つ（つぎの 体験版の 数に まざらない）
     await ctx.close();
+    await sleep(500);
   });
 
   await step(`[${tag}] 名乗っていない子（体験版）：ひらいている 単元から 3つ・通信は 読みだけ`, async () => {
     calls = []; dueRows = DUE_ROWS;
     ({ ctx, page } = await newPage(opts, { named: false }));
+    calls = [];
     await tid(page, 'patrol-card').dispatchEvent('click');
     await tid(page, 'patrol-screen').waitFor();
     await tid(page, 'patrol-plan').waitFor({ timeout: 10000 });

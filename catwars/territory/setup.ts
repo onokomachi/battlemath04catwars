@@ -35,9 +35,9 @@ export const BOSS_SHIELD = 2;
 /** 主の 戦い：砲台・電撃トラップの こうげきに かける */
 export const BOSS_DEFENSE = 1.0;
 /** 主の 戦い：敵の 出る はやさに かける */
-export const BOSS_SPAWN = 1.25;
+export const BOSS_SPAWN = 1.12;
 /** 主の 戦い：敵の 兵（主を ふくむ）の HP・こうげきに かける */
-export const BOSS_POWER = 1.4;
+export const BOSS_POWER = 1.52;
 
 /** 第7・8章の 戦場は 守りが 厚いので 兵の 強さを 少し ゆるめる（想定プレイヤーで 測って 決めた） */
 export const CHAPTER_EASE: Record<number, number> = { 7: 0.92, 8: 0.87 };

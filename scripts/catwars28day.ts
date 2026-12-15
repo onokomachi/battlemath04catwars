@@ -29,7 +29,7 @@ export const ASSUME = {
   // 1戦で とく 問題の 数（各 balance 試験の 平均。勝つまでに 解く 問題）
   problemsRegion: 11, problemsBoss: 16, problemsLegend: 14, problemsPatrol: PATROL_CARDS,
   // 勝率（各 balance 試験の 「ふつう」）
-  winRegion: 0.85, winBoss: 0.63, winRepel: 0.67, winTrial: 0.49, winPatrol: 0.85,
+  winRegion: 0.84, winBoss: 0.65, winRepel: 0.70, winTrial: 0.51, winPatrol: 0.86,
   // 区画を ひらく 条件（kit の SANMON_RULES）：れんしゅう＝項目の 7わりを 熟達（1項目 ≒ skillProblems 問）・ほんばんテスト 3日（1回 ≒ 10問）・階段 半分（≒ 20問）・ねばり 3日
   practiceRatio: 0.7, testProblems: 30, stairProblems: 20, soloDays: 3,
   // 分かりやすさのため：1日の 時間の うち くんれんじょう（単元の れんしゅう）に 使う 割合
