@@ -19,6 +19,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -63,7 +64,7 @@ async function newPage(contextOptions, seedStores = {}) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript(([seen, stores]) => {
     try {
-      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
+      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
       for (const [k, v] of Object.entries(stores)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ state: v, version: 0 }));
     } catch { /* */ }
   }, [ALL_GUIDES, seedStores]);
@@ -148,9 +149,9 @@ for (const [tag, opts] of [
 
   await step(`[${tag}] 旗が 無い：研究所は まだ 建っていない（月の ちずへ）`, async () => {
     ({ ctx, page } = await newPage(opts, { 'catwars-territory-v1': { open: ['fraction', 'bignum'], wins: { fraction: 3 }, flags: [], settledBattleId: null } }));
-    await tid(page, 'research-card').waitFor();
+    await (await hubTid(page, 'research-card')).waitFor();
     await uiRules(page, `${tag} ホーム`);
-    await tid(page, 'research-card').dispatchEvent('click');
+    await (await hubTid(page, 'research-card')).dispatchEvent('click');
     await tid(page, 'research-screen').waitFor();
     assert.match(await text(page, 'research-summary'), /まだ 建っていない/);
     await tid(page, 'research-nolab').waitFor();
@@ -165,7 +166,7 @@ for (const [tag, opts] of [
     });
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'research-card').dispatchEvent('click');
+    await (await hubTid(page, 'research-card')).dispatchEvent('click');
     await tid(page, 'research-screen').waitFor();
     assert.equal(await page.locator('[data-testid="research-nolab"]').count(), 0, '研究所が 建った');
     assert.match(await text(page, 'research-summary'), /研究 0\/15 かんせい/);
@@ -221,7 +222,7 @@ for (const [tag, opts] of [
     });
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     await tid(page, 'region-fight-fraction').dispatchEvent('click');
     await tid(page, 'formation-screen').waitFor({ timeout: 8000 });

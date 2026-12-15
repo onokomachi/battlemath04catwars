@@ -811,7 +811,7 @@ console.log('[18] デモモード（0000・0）');
   check(/const playLock = playingLock/.test(readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8')) && /usePortalStore\.getState\(\)\.student \? closedWhilePlayingMessage/.test(up), 'とちゅうで閉じる・出撃の🔒 は 名乗っている子だけ（デモは 鍵を見ない）');
   check(/allowWithout=\{isDemo\}/.test(gate) && /onDemo=\{enterDemo\}/.test(gate), '「ログイン必須」でも デモは入れる（JoinGate の allowWithout={isDemo}・onDemo）');
   check(/JoinSettingsRow config=\{PORTAL\} onDemo=\{enterDemo\}/.test(card) && /exitDemo/.test(card), 'ホーム：0000・0 で デモに入る・「デモを おわる」');
-  check(/isDemo\(\) && \(/.test(idx) && /data-testid="demo-badge"/.test(idx) && />\s*DEMO\s*</.test(idx), '画面の左上に DEMO');
+  check(/isDemo\(\) && (?:!showIntro && )?\(/.test(idx) && /data-testid="demo-badge"/.test(idx) && />\s*DEMO\s*</.test(idx), '画面の左上に DEMO');
 }
 
 // ── [19] 出題の範囲（2026-12-09）──
@@ -903,7 +903,7 @@ console.log('[19] 出題の範囲');
   const cw = readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8');
   const pb = readFileSync(join(process.cwd(), 'catwars/components/game/ProblemCards.tsx'), 'utf8');
   const up = readFileSync(join(process.cwd(), 'catwars/portal/usePortal.ts'), 'utf8');
-  check((cw.match(/void beginScope\(\)/g) ?? []).length === 12, '範囲は 出撃・遠征・なかまの基地・対戦・くんれんじょう・区画の 戦い・区画から くんれんじょう・研究所から 戦い・パトロール・くんれんじょうの はじめに 1回だけ 読む（12か所。月の ちずの 画面は ひらいたとき 自分で 1回）');
+  check((cw.match(/void beginScope\(\)/g) ?? []).length === 14, '範囲は 出撃・遠征・なかまの基地・対戦・くんれんじょう・区画の 戦い・区画から くんれんじょう・研究所から 戦い・パトロール・つぎに やること（パトロール・月の ちず）・くんれんじょうの はじめに 1回だけ 読む（14か所。月の ちずの 画面は ひらいたとき 自分で 1回）');
   check(/narrowToScope\(cur, r\.units\)/.test(cw), '関門が 通ったら その範囲で しぼる');
   check(/unitScope: \(\) => ensureScope\(\)/.test(up), '関門は 読んである範囲を 使う（出撃のたびに 通信しない）');
   check(!/fetchClosedApps|fetchTrialApps/.test(pb), '問題カードは 通信しない（問題ごとに 読まない）');

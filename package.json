@@ -13,7 +13,7 @@
     "test:pack": "tsx scripts/verifyPack.ts",
     "test:progress": "tsx scripts/progressionSim.ts",
     "lint": "tsc --noEmit",
-    "check": "npm run lint && npm run test:pack && npm run test:sim && npm run test:collection && npm run test:portal && npm run test:expedition && npm run test:friend && npm run test:versus && npm run test:guide && npm run test:training && npm run test:net && npm run test:chapters && npm run test:due && npm run test:territory && npm run test:individuals && npm run test:research && npm run test:legends && npm run test:patrol && npm run build",
+    "check": "npm run lint && npm run test:pack && npm run test:sim && npm run test:collection && npm run test:portal && npm run test:expedition && npm run test:friend && npm run test:versus && npm run test:guide && npm run test:training && npm run test:net && npm run test:chapters && npm run test:due && npm run test:territory && npm run test:individuals && npm run test:research && npm run test:legends && npm run test:patrol && npm run test:quick && npm run test:home && npm run build",
     "test:collection": "tsx scripts/collectionTest.ts",
     "test:portal": "tsx scripts/portalTest.ts && tsx scripts/portalTrialTest.ts && tsx scripts/trialStaminaTest.ts",
     "test:expedition": "tsx scripts/expeditionTest.ts",
@@ -36,6 +36,8 @@
     "test:legends:balance": "BALANCE=1 tsx scripts/legendsTest.ts",
     "test:patrol": "tsx scripts/patrolTest.ts",
     "test:patrol:balance": "BALANCE=1 tsx scripts/patrolTest.ts",
+    "test:quick": "tsx scripts/quickDeployTest.ts",
+    "test:home": "tsx scripts/homeTest.ts",
     "test:28day": "tsx scripts/catwars28day.ts",
     "test:chapters": "tsx scripts/chapterMasteryTest.ts",
     "test:chapters:balance": "BALANCE=1 tsx scripts/chapterMasteryTest.ts"

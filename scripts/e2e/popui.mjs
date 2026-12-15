@@ -8,6 +8,7 @@
  * 点検：12px 未満の字 0・44px 未満の押せるもの 0。playwright は /opt/node-tools にある前提（PW_PATH で差しかえ）。
  */
 import { createRequire } from 'node:module';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -60,12 +61,12 @@ async function rules(page, label) {
 let bad = 0;
 for (const [tag, opts] of [['ipad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
   const ctx = await browser.newContext(opts);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   await page.route('**/fake.supabase.co/**', handle);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e.message)));
   const shot = (n) => page.screenshot({ path: `${SHOTS}pop-ui-${TAG}-${tag}-${n}.png` });
-  const go = (id) => page.getByTestId(id).dispatchEvent('click');
+  const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await page.goto(`${BASE}/#trial`);
   await page.getByTestId('home').waitFor({ timeout: 20000 });
   await sleep(700);

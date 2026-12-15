@@ -5,6 +5,7 @@ export { Panel } from './Panel';
 export { Card } from './Card';
 export type { Tone } from './Card';
 export { TitleBar } from './TitleBar';
+export { TrialChip } from './TrialChip';
 export { StatPill } from './StatPill';
 export { Chip } from './Chip';
 export { PhraseText } from './PhraseText';

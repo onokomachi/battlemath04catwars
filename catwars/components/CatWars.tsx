@@ -30,7 +30,6 @@ import { narrowToScope } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
 import { training } from '../portal/training';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
-import { isTrial } from 'learning-app-kit/sync';
 import { TrialLock, useTrialAllows } from 'learning-app-kit/react';
 import { catwarsTrialKeyOf, CATWARS_TRIAL_LABEL, type CatwarsTrialKey } from '../portal/trialFeatures';
 import {
@@ -38,9 +37,13 @@ import {
 } from '../expedition/expedition';
 import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard, TerritoryCard, ResearchCard, PatrolCard } from './home/HomeCards';
 import { TodayThree, ClassGoalPanel } from './home/TodayParts';
+import { BigButtons, NextStepCard, GroupScreen, type BigItem, type HomeGroup } from './home/HomeGroups';
+import { HomeBackdrop } from './home/HomeBackdrop';
+import { computeNextStep, type NextStep } from '../utils/nextStep';
+import { useExpeditionStore } from '../store/useExpeditionStore';
 import { useDueSkills } from 'learning-app-kit/react';
 import { PORTAL } from '../portal/config';
-import { setDue } from '../portal/due';
+import { setDue, useDue, dueInScope } from '../portal/due';
 import type { Today3Go } from '../portal/today3';
 import { settleExpedition } from '../utils/settleExpedition';
 import { friendSetup, type FriendTarget } from '../friend/friendAttack';
@@ -56,7 +59,7 @@ import { REGION_BY_KEY } from '../territory/regions';
 import { BossArt, rivalArtUrl } from '../territory/BossArt';
 import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
 import { useTerritoryStore } from '../store/useTerritoryStore';
-import { flagCount } from '../territory/core';
+import { flagCount, WINS_FOR_BOSS, bossFlag } from '../territory/core';
 import { patrolSetup } from '../patrol/setup';
 import { rewardedToday, PATROL_CARDS, type PatrolPlan } from '../patrol/core';
 import { usePatrolStore } from '../store/usePatrolStore';
@@ -64,7 +67,7 @@ import { settlePatrol, patrolLootFor } from '../utils/settlePatrol';
 import { researchDay } from '../research/core';
 import { lazyScreen } from './lazyScreen';
 import {
-  Button, Card, Chip, FacilityImg, Icon, Panel, PopVideo, PopVideoOverlay, ProgressBar, ScreenBackdrop, StatPill, TitleBar, useOptionalImage, RULE_ICON, iconOr,
+  Button, Card, Chip, FacilityImg, Icon, Panel, PopVideoOverlay, ProgressBar, ScreenBackdrop, StatPill, TitleBar, TrialChip, useOptionalImage, RULE_ICON, iconOr,
 } from './ui';
 
 const font = { fontFamily: 'var(--cw-font)' };
@@ -156,6 +159,23 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const coins = useCollectionStore((s) => s.coins);
   const territoryFlags = useTerritoryStore((s) => flagCount(s));
   const researchDone = useMemo(() => completeCount({ r: researchRows }), [researchRows]);
+  /** ホームの 4つの ボタンの 中の 画面（たたかう・そだてる・なかま）。ひらいているあいだも view は 'home'（もどると ここに もどる） */
+  const [group, setGroup] = useState<HomeGroup | null>(null);
+  // つぎに やること の もと（端末の中の数だけ。通信しない）
+  const dueItems = useDue((s) => s.items);
+  const dueKnown = useDue((s) => s.known);
+  const dueScope = usePortal((s) => s.scope);
+  const dueScopeDown = usePortal((s) => s.scopeUnavailable);
+  const terrWins = useTerritoryStore((s) => s.wins);
+  const terrFlags = useTerritoryStore((s) => s.flags);
+  const terrBoss = useMemo(() => {
+    let ready = 0, near = 0;
+    for (const [k, n] of Object.entries(terrWins)) {
+      if (terrFlags.includes(bossFlag(k))) continue;
+      if (n >= WINS_FOR_BOSS) ready++; else if (n === WINS_FOR_BOSS - 1) near++;
+    }
+    return { ready, near };
+  }, [terrWins, terrFlags]);
   const patrolLast = usePatrolStore((s) => s.l);
   const patrolRewarded = rewardedToday({ l: patrolLast }, researchDay(Date.now()));
 
@@ -203,6 +223,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const [expeditionWeek, setExpeditionWeek] = useState<number | null>(null);
   /** いまの週の遠征（ホームに もどるたびに 決めなおす＝月曜 0:00 を またいでも 新しい週になる） */
   const expedition = useMemo(() => currentExpedition(), [view]);
+  const expeditionStars = useExpeditionStore((s) => s.best[expedition.weekStart]);
   /** 遠征の戦闘の 結果画面に出す（その戦いで まちがえずに といた数） */
   const [expeditionPerfect, setExpeditionPerfect] = useState(0);
   /** なかまの 基地の 戦闘の 結果画面に出す（その戦いで まちがえずに といた数） */
@@ -229,6 +250,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     setPatrolPick(null);
     setSortieMsg(null);
     setHomeNotice(playLock);
+    setGroup(null);
     setView('home');
   }, [playLock, view]);
 
@@ -828,12 +850,49 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     else { sfx.select(); if (!trialOpen('collection')) return; setView('collection'); }
   };
 
+  /** ボタンの 中から 出撃・つぎに やること から 行く（どれも ホームの カードと おなじ道。関門・鍵は そのまま） */
+  const goNext = (go: NextStep['go']) => {
+    if (go === 'patrol') { sfx.select(); if (!trialOpen('sortie')) return; setHomeNotice(null); void beginScope(); setView('patrol'); }
+    else if (go === 'territory') { sfx.select(); if (!trialOpen('sortie')) return; setHomeNotice(null); void beginScope(); setView('territory'); }
+    else goToday(go);
+  };
+  const openGroup = (g: HomeGroup) => {
+    sfx.select();
+    setHomeNotice(null);
+    if (g === 'collect') { if (trialOpen('collection')) setView('collection'); return; }
+    setGroup(g);
+  };
+  // つぎに やること：いちばん すすめたい 1つ（端末の中の数だけで 決める。わすれかけは 読めて 出題の範囲が 分かっているときだけ）
+  const dueOk = !!portalStudent && dueKnown && dueScope !== null && !dueScopeDown;
+  const dueInUse = dueOk ? dueInScope(dueItems, dueScope) : [];
+  const nextStep = computeNextStep({
+    dueKnown: dueOk, forgetting: dueInUse.filter((d) => d.kind === 'forgetting').length, patrolRewarded,
+    bossReady: terrBoss.ready, nearBoss: terrBoss.near, clearedChapters: clearedCount, totalChapters: CAMPAIGN.length,
+    nextChapterNo: nextChapter.no, nextChapterTitle: nextChapter.title, coins, capsuleCost: CAPSULE_RULES.cost, expeditionStars: expeditionStars ?? null,
+  });
+  const nextLock = nextStep.go === 'collection' ? (trialOpen('collection') ? undefined : TRIAL_LOCKED)
+    : nextStep.go === 'training' && training.mode() === 'demo' ? 'デモでは つかえないよ'
+    : !trialOpen('sortie') ? TRIAL_LOCKED : homeLock ?? undefined;
+  const bigItems: BigItem[] = [
+    { id: 'fight', title: 'たたかう', sub: '出撃・月の ちず', icon: 'sortie', tone: 'action', lockReason: trialOpen('sortie') ? undefined : TRIAL_LOCKED },
+    { id: 'grow', title: 'そだてる', sub: 'ネコ・基地・研究', icon: 'cats', tone: 'growth', lockReason: trialOpen('army') || trialOpen('sortie') ? undefined : TRIAL_LOCKED },
+    { id: 'collect', title: 'あつめる', sub: coins >= CAPSULE_RULES.cost ? 'カプセルを まわせるよ' : '図鑑・カプセル・シール', icon: 'collect', tone: 'reward', badge: coins >= CAPSULE_RULES.cost ? 'カプセル' : undefined, lockReason: trialOpen('collection') ? undefined : TRIAL_LOCKED },
+    { id: 'friend', title: 'なかま', sub: 'なかまの 基地・たいせん', icon: 'friend', tone: 'rare', lockReason: trialOpen('sortie') ? undefined : TRIAL_LOCKED },
+  ];
+  const noticeEl = homeNotice && (
+    <div role="status" className="cw-panel cw-tone-danger cw-enter p-3 flex items-center gap-3 col-span-full mt-3" style={{ boxShadow: 'var(--cw-lit-danger)' }} data-testid="home-notice">
+      <Icon name="warn" size={28} />
+      <p className="flex-1 text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{homeNotice}</p>
+      <Button variant="secondary" size="sm" onClick={() => setHomeNotice(null)}>とじる</Button>
+    </div>
+  );
+
   return (
     <div className="cw-screen cw-scroll min-h-[100dvh] h-[100dvh] overflow-y-auto" data-testid="home">
-      <ScreenBackdrop name="home" />
-      <div className="mx-auto w-full max-w-[980px] px-4 pb-8 cw-enter">
+      <HomeBackdrop />
+      <div className="mx-auto w-full max-w-[980px] px-4 pb-8 cw-enter relative">
         {/* ロゴ・数 */}
-        <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap pt-4">
+        <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap pt-3">
           <div className="flex items-center gap-3 min-w-0">
             {onExit && <Button variant="secondary" size="sm" onClick={onExit}>メニュー</Button>}
             <HomeEmblem />
@@ -850,10 +909,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
               <StatPill icon="coin" value={coins} label="シールコイン" />
             </div>
             <div className="flex items-center gap-2">
-              {!onExit && isTrial() && (
-                // 体験の入口から来た子が 最初に迷わないよう、小さく しるし（下の kit のしるしで「おわる」もできる）
-                <Chip tone="reward"><span data-testid="trial-chip">たいけんばん</span></Chip>
-              )}
+              {/* 体験の入口から来た子の しるし（おわる は 押すと 出る）。画面の 上の 帯の よこに 小さく（下の kit の 帯は かくした） */}
+              {!onExit && <TrialChip />}
               <TitleChip />
             </div>
           </div>
@@ -862,83 +919,16 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         {/* あたらしい バッジ（1回だけ） */}
         <NewBadgeNotice />
 
-        {homeNotice && (
-          <div role="status" className="cw-panel cw-tone-danger cw-enter mt-3 p-3 flex items-center gap-3" style={{ boxShadow: 'var(--cw-lit-danger)' }}>
-            <Icon name="warn" size={28} />
-            <p className="flex-1 text-cw-14 font-bold" style={{ color: 'var(--cw-fg)' }}>{homeNotice}</p>
-            <Button variant="secondary" size="sm" onClick={() => setHomeNotice(null)}>とじる</Button>
-          </div>
-        )}
+        {noticeEl && <div className="grid">{noticeEl}</div>}
+
+        {/* つぎに やること（いちばん すすめたい 1つ） */}
+        <NextStepCard step={nextStep} lockReason={nextLock} onGo={() => goNext(nextStep.go)} />
+
+        {/* 4つの 大きな ボタン */}
+        <BigButtons items={bigItems} onOpen={openGroup} />
 
         {/* きょうの 3つ（名乗っている子だけ。わすれかけ・次の章・シール。端末の中だけで 決める） */}
         <TodayThree clearedChapters={clearedCount} totalChapters={CAMPAIGN.length} nextChapterNo={nextChapter.no} nextChapterTitle={nextChapter.title} onGo={goToday} />
-
-        {/* 出撃！（いちばん押したい） */}
-        <Button variant="primary" size="hero" fullWidth locked={sortieLocked} className="mt-4 !justify-between gap-4" data-testid="hub-sortie"
-          onClick={goSortie}>
-          <Icon name="sortie" size={64} />
-          <span className="flex-1 text-left min-w-0">
-            <span className="block text-cw-28 font-black leading-tight">出撃！</span>
-            <span className="block text-cw-14 font-bold truncate">
-              {sortieLocked && <Icon name="lock" size={16} className="inline-block align-[-3px] mr-1" />}{sortieSub}
-            </span>
-          </span>
-          {nextBoss && !allCleared && (
-            <img src={nextBoss} alt="" draggable={false} className="w-[76px] h-[76px] object-contain flex-shrink-0"
-              style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(10,5,32,.45))' }} />
-          )}
-        </Button>
-
-        {/* くんれんじょう（単元アプリと おなじ もんだいで スタミナを ためる。スタミナが たりないときの 入口でもある） */}
-        {(() => {
-          const tm = training.mode();
-          const reason = tm === 'demo' ? 'デモでは つかえないよ' : !trialOpen('sortie') ? TRIAL_LOCKED : homeLock ?? undefined;
-          return (
-            <Card icon="energy" tone="reward" title="くんれんじょう" className="mt-3" data-testid="hub-training"
-              sub={tm === 'class' ? '単元の もんだいを とくと スタミナが たまるよ（出撃に つかう）' : 'れんしゅう・ふくしゅう（おためしでは スタミナは たまらないよ）'}
-              lockReason={reason}
-              right={tm === 'class' && !reason && portalStatus ? <StatPill icon="energy" value={portalStatus.stamina} label="共通スタミナ" /> : undefined}
-              onClick={goTraining} />
-          );
-        })()}
-
-        {/* ふだんの 6枚（同じ形・同じ大きさ。枠は 色分けしない） */}
-        <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-3 mt-3">
-          <Card icon="cats" title="ネコ部隊" sub="レベル・進化・スキル" data-testid="hub-army"
-            locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
-            onClick={() => { sfx.select(); setView('army'); }} />
-          <Card icon="collect" title="あつめる" data-testid="hub-collection"
-            sub={coins >= CAPSULE_RULES.cost ? `シールコイン ${coins}まい カプセルを まわせる！` : '図鑑・バッジ・シール'}
-            locked={!trialOpen('collection')} lockReason={trialOpen('collection') ? undefined : TRIAL_LOCKED}
-            right={coins >= CAPSULE_RULES.cost && trialOpen('collection') ? <Chip tone="reward">カプセル</Chip> : undefined}
-            onClick={() => { sfx.select(); setView('collection'); }} />
-          <Card icon="buff" title="出撃バフ" sub="エナジーで きょうの 戦力アップ" data-testid="hub-buffs"
-            locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
-            onClick={() => { sfx.select(); setView('buffs'); }} />
-          {trialOpen('sortie') && (
-            <ExpeditionCard expedition={expedition} locked={homeLock}
-              onOpen={() => { sfx.select(); setHomeNotice(null); setView('expedition'); }} />
-          )}
-          {trialOpen('sortie') && (
-            <TerritoryCard flags={territoryFlags} locked={homeLock}
-              onOpen={() => { sfx.select(); setHomeNotice(null); setView('territory'); }} />
-          )}
-          {trialOpen('sortie') && (
-            <ResearchCard built={labBuilt(territoryFlags)} done={researchDone} locked={homeLock}
-              onOpen={() => { sfx.select(); setHomeNotice(null); setView('research'); }} />
-          )}
-          {trialOpen('sortie') && (
-            <PatrolCard rewarded={patrolRewarded} locked={homeLock}
-              onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('patrol'); }} />
-          )}
-          {trialOpen('sortie') && (
-            <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />
-          )}
-          {trialOpen('sortie') && (
-            <VersusCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('versus'); }} />
-          )}
-        </div>
-        {trialOpen('sortie') && <ExpeditionRewardNote />}
 
         {/* 学級ポータル：名乗りの入口・スタミナ（つないでいないビルドでは出さない） */}
         <PortalCard />
@@ -946,32 +936,92 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         {/* 学級みんなの 今週の もくひょう（名乗っている子だけ。週がわりの 遠征の 星とは べつ） */}
         <ClassGoalPanel />
 
-        {/* きょうの がくしゅう・ストーリー ／ 基地のようす */}
-        <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-3 mt-3">
-          <Panel className="flex flex-col gap-3">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="flex items-center gap-2 text-cw-14 font-extrabold" style={{ color: 'var(--cw-fg-2)' }}><Icon name="target" size={22} />きょうの がくしゅう</span>
-                <span className="text-cw-14 font-bold font-cw-num" style={{ color: 'var(--cw-growth)' }}>{todayAnswered}/{dailyGoal}問</span>
-              </div>
-              <ProgressBar value={dailyProgress} tone="growth" label="きょうの がくしゅう" />
-              <p className="text-cw-12 mt-1.5" style={{ color: 'var(--cw-fg-3)' }}>まちがえずに とくと 💠クレジット・⚡エナジー・施設を 動かす力 が たまる</p>
+        {/* きょうの がくしゅう・ストーリー */}
+        <Panel className="flex flex-col gap-3 mt-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="flex items-center gap-2 text-cw-14 font-extrabold" style={{ color: 'var(--cw-fg-2)' }}><Icon name="target" size={22} />きょうの がくしゅう</span>
+              <span className="text-cw-14 font-bold font-cw-num" style={{ color: 'var(--cw-growth)' }}>{todayAnswered}/{dailyGoal}問</span>
             </div>
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="flex items-center gap-2 text-cw-14 font-extrabold min-w-0" style={{ color: 'var(--cw-fg-2)' }}>
-                  <Icon name={allCleared ? 'crown' : 'enemy'} size={22} />
-                  <span className="truncate">{allCleared ? '銀河にへいわがもどった' : `つぎの戦い：第${nextChapter.no}章「${nextChapter.title}」`}</span>
-                </span>
-                <span className="text-cw-14 font-bold font-cw-num flex-shrink-0" style={{ color: 'var(--cw-cat)' }}>{clearedCount}/{CAMPAIGN.length}章</span>
-              </div>
-              <ProgressBar value={clearedCount / CAMPAIGN.length} tone="cat" label="クリアした章" />
+            <ProgressBar value={dailyProgress} tone="growth" label="きょうの がくしゅう" />
+            <p className="text-cw-12 mt-1.5" style={{ color: 'var(--cw-fg-3)' }}>まちがえずに とくと 💠クレジット・⚡エナジー・施設を 動かす力 が たまる</p>
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="flex items-center gap-2 text-cw-14 font-extrabold min-w-0" style={{ color: 'var(--cw-fg-2)' }}>
+                <Icon name={allCleared ? 'crown' : 'enemy'} size={22} />
+                <span className="truncate">{allCleared ? '銀河にへいわがもどった' : `つぎの戦い：第${nextChapter.no}章「${nextChapter.title}」`}</span>
+              </span>
+              <span className="text-cw-14 font-bold font-cw-num flex-shrink-0" style={{ color: 'var(--cw-cat)' }}>{clearedCount}/{CAMPAIGN.length}章</span>
             </div>
-          </Panel>
+            <ProgressBar value={clearedCount / CAMPAIGN.length} tone="cat" label="クリアした章" />
+          </div>
+        </Panel>
+      </div>
 
+      {/* ボタンの 中の 画面（たたかう・そだてる・なかま。もどると ホーム） */}
+      {group === 'fight' && (
+        <GroupScreen title="たたかう" testid="group-fight" onBack={() => setGroup(null)}>
+          {noticeEl}
+          <Button variant="primary" size="hero" fullWidth locked={sortieLocked} className="col-span-full !justify-between gap-4" data-testid="hub-sortie"
+            onClick={goSortie}>
+            <Icon name="sortie" size={64} />
+            <span className="flex-1 text-left min-w-0">
+              <span className="block text-cw-28 font-black leading-tight">出撃！</span>
+              <span className="block text-cw-14 font-bold truncate">
+                {sortieLocked && <Icon name="lock" size={16} className="inline-block align-[-3px] mr-1" />}{sortieSub}
+              </span>
+            </span>
+            {nextBoss && !allCleared && (
+              <img src={nextBoss} alt="" draggable={false} className="w-[76px] h-[76px] object-contain flex-shrink-0"
+                style={{ filter: sortieLocked ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 4px 6px rgba(10,5,32,.45))' }} />
+            )}
+          </Button>
+          {trialOpen('sortie') && (
+            <TerritoryCard flags={territoryFlags} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); setView('territory'); }} />
+          )}
+          {trialOpen('sortie') && (
+            <PatrolCard rewarded={patrolRewarded} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('patrol'); }} />
+          )}
+          {trialOpen('sortie') && (
+            <ExpeditionCard expedition={expedition} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); setView('expedition'); }} />
+          )}
+          {trialOpen('sortie') && <div className="col-span-full"><ExpeditionRewardNote /></div>}
+        </GroupScreen>
+      )}
+      {group === 'grow' && (
+        <GroupScreen title="そだてる" testid="group-grow" onBack={() => setGroup(null)}>
+          {noticeEl}
+          <Card icon="cats" title="ネコ部隊" sub="レベル・進化・スキル" data-testid="hub-army"
+            locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
+            onClick={() => { sfx.select(); setView('army'); }} />
+          {(() => {
+            const tm = training.mode();
+            const reason = tm === 'demo' ? 'デモでは つかえないよ' : !trialOpen('sortie') ? TRIAL_LOCKED : homeLock ?? undefined;
+            return (
+              <Card icon="energy" tone="reward" title="くんれんじょう" data-testid="hub-training"
+                sub={tm === 'class' ? '単元の もんだいを とくと スタミナが たまるよ（出撃に つかう）' : 'れんしゅう・ふくしゅう（おためしでは スタミナは たまらないよ）'}
+                lockReason={reason}
+                right={tm === 'class' && !reason && portalStatus ? <StatPill icon="energy" value={portalStatus.stamina} label="共通スタミナ" /> : undefined}
+                onClick={goTraining} />
+            );
+          })()}
+          {trialOpen('sortie') && (
+            <ResearchCard built={labBuilt(territoryFlags)} done={researchDone} locked={homeLock}
+              onOpen={() => { sfx.select(); setHomeNotice(null); setView('research'); }} />
+          )}
+          <Card icon="buff" title="出撃バフ" sub="エナジーで きょうの 戦力アップ" data-testid="hub-buffs"
+            locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
+            onClick={() => { sfx.select(); setView('buffs'); }} />
+          <Card icon="credit" title="なかまを よぶ" sub="💠で ボスの 宇宙ネコを なかまに" data-testid="hub-mercs"
+            locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
+            onClick={() => { sfx.select(); setView('mercs'); }} />
           {/* 基地のようす（施設の買う・レベル上げ・配置は 出撃の中の「陣地づくり」で） */}
-          <Panel data-testid="hub-base">
-            <div className="flex items-center justify-between gap-2 mb-2">
+          <Panel data-testid="hub-base" className="col-span-full">
+            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
               <span className="flex items-center gap-2 text-cw-14 font-extrabold" style={{ color: 'var(--cw-fg-2)' }}><DecorFlag size={22} />基地</span>
               <span className="text-cw-12" style={{ color: 'var(--cw-reward)' }}>きょう 動かせる施設 {limit}こ まで（コアのほか）</span>
             </div>
@@ -985,14 +1035,19 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
               <p className="text-cw-12 mt-2" style={{ color: 'var(--cw-fg-3)' }}>「出撃！」の 陣地づくりで、💠クレジットで 施設を 買えるよ。施設は ずっと のこる。</p>
             )}
           </Panel>
-        </div>
-
-        {/* なかまを よぶ（傭兵） */}
-        <Button variant="secondary" size="lg" fullWidth className="mt-3" locked={!trialOpen('army')} data-testid="hub-mercs"
-          onClick={() => { sfx.select(); setView('mercs'); }}>
-          <Icon name="credit" size={26} />なかまを よぶ（💠で ボスの 宇宙ネコを なかまに）
-        </Button>
-      </div>
+        </GroupScreen>
+      )}
+      {group === 'friend' && (
+        <GroupScreen title="なかま" testid="group-friend" onBack={() => setGroup(null)}>
+          {noticeEl}
+          {trialOpen('sortie') && (
+            <FriendCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); setView('friend'); }} />
+          )}
+          {trialOpen('sortie') && (
+            <VersusCard locked={homeLock} onOpen={() => { sfx.select(); setHomeNotice(null); void beginScope(); setView('versus'); }} />
+          )}
+        </GroupScreen>
+      )}
 
       {/* Overlay panels */}
       {view === 'buffs' && (
@@ -1016,14 +1071,15 @@ export function topFamiliesAvgLevel(army: Record<string, { level: number }>): nu
   return lv.reduce((a, b) => a + b, 0) / lv.length;
 }
 
-/** ホームの ロゴの となり：エンブレムの絵（あれば）。無ければ 出撃の アイコン */
+/**
+ * ホームの ロゴの となり：エンブレムの絵（あれば）。無ければ 出撃の アイコン。
+ * 動画 home-loop は ホームの 全面の 背景（home/HomeBackdrop）に 使うので、ここでは 静止画のまま（同じ動画を 2か所に 出さない。2026-12-15）。
+ */
 const HomeEmblem: React.FC = () => {
   const src = useOptionalImage(['/assets/emblem/emblem-catwars.webp', '/assets/emblem/emblem-catwars.png']);
-  const still = src
+  return src
     ? <img src={src} alt="" draggable={false} className="w-14 h-14 object-contain flex-shrink-0" data-testid="home-emblem" />
     : <Icon name="sortie" size={52} />;
-  // 動画 home-loop（あれば。ロゴの 横で ループ・小さく）。無い・動きを減らす・データ節約なら 今までの 絵
-  return <PopVideo name="home-loop" loop className="w-14 h-14 object-contain flex-shrink-0" fallback={still} data-testid="home-loop-video" />;
 };
 
 const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (

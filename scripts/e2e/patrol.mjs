@@ -13,6 +13,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -67,7 +68,7 @@ async function newPage(contextOptions, { named }) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript(({ seen, s }) => {
     try {
-      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
+      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
       if (s) { localStorage.setItem('lak_student_v1', JSON.stringify(s)); localStorage.setItem('lak_join_choice_v1', 'named'); }
     } catch { /* */ }
   }, { seen: ALL_GUIDES, s: named ? STUDENT : null });
@@ -149,7 +150,7 @@ async function skipSortieVideo(page) {
 
 /** パトロール画面 → はじめる → 出撃 → 作戦かいし → 1問 ノーミス → 勝つ → 結果 */
 async function fightPatrol(page, shot) {
-  await tid(page, 'patrol-card').dispatchEvent('click');
+  await (await hubTid(page, 'patrol-card')).dispatchEvent('click');
   await tid(page, 'patrol-screen').waitFor({ timeout: 10000 });
   await tid(page, 'patrol-plan').waitFor({ timeout: 10000 });
   if (shot) await shot('plan');
@@ -185,8 +186,8 @@ for (const [tag, opts] of [
     calls = []; dueRows = [];
     ({ ctx, page } = await newPage(opts, { named: true }));
     await uiRules(page, `${tag} ホーム（パトロールの カード）`);
-    assert.equal(await tid(page, 'patrol-card').count(), 1, 'ホームに パトロールの カード');
-    await tid(page, 'patrol-card').dispatchEvent('click');
+    assert.equal(await (await hubTid(page, 'patrol-card')).count(), 1, 'ホームに パトロールの カード');
+    await (await hubTid(page, 'patrol-card')).dispatchEvent('click');
     await tid(page, 'patrol-screen').waitFor();
     await tid(page, 'patrol-none').waitFor({ timeout: 10000 });
     assert.equal(await tid(page, 'patrol-none').getAttribute('data-reason'), 'none');
@@ -225,7 +226,7 @@ for (const [tag, opts] of [
     calls = []; dueRows = DUE_ROWS;
     ({ ctx, page } = await newPage(opts, { named: false }));
     calls = [];
-    await tid(page, 'patrol-card').dispatchEvent('click');
+    await (await hubTid(page, 'patrol-card')).dispatchEvent('click');
     await tid(page, 'patrol-screen').waitFor();
     await tid(page, 'patrol-plan').waitFor({ timeout: 10000 });
     assert.equal(await tid(page, 'patrol-plan').getAttribute('data-source'), 'units');
@@ -236,7 +237,7 @@ for (const [tag, opts] of [
     await page.evaluate(() => localStorage.setItem('catwars-review', JSON.stringify({ state: { misses: [{ unitKey: 'fraction', skillId: 'hyo-kind', n: 1 }, { unitKey: 'fraction', skillId: 'hyo-unit', n: 1 }, { unitKey: 'fraction', skillId: 'hyo-tape', n: 1 }] }, version: 0 })));
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'patrol-card').dispatchEvent('click');
+    await (await hubTid(page, 'patrol-card')).dispatchEvent('click');
     await tid(page, 'patrol-plan').waitFor({ timeout: 10000 });
     assert.equal(await tid(page, 'patrol-plan').getAttribute('data-source'), 'review', 'まちがえた 項目を まわる');
     await page.getByRole('button', { name: /もどる|ホーム/ }).first().dispatchEvent('click').catch(() => {});

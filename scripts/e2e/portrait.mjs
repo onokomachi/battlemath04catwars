@@ -13,6 +13,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -53,7 +54,7 @@ async function handle(route) {
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript((seen) => {
-    try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ }
+    try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ }
   }, process.env.GUIDE ? [] : ALL_GUIDES);
   const page = await ctx.newPage();
   curPage = page;
@@ -70,7 +71,7 @@ const shot = (page, name) => page.screenshot({ path: `${SHOTS}portrait-${TAG}-${
 /** ホーム → 範囲 → ステージ → 出撃メンバー → 陣地 → 戦闘（ブリーフィング） */
 async function toBattle(page) {
   // kit の 体験の帯が 下の ボタンに かさなる画面（範囲えらびなど）が あるので、座標ではなく ボタンに じかに click を送る
-  const go = (id) => tid(page, id).dispatchEvent('click');
+  const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
   await tid(page, 'range-screen').waitFor({ timeout: 8000 });
   await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });

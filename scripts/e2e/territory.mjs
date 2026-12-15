@@ -20,6 +20,7 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { hubTid } from './lib/hub.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -62,7 +63,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
@@ -112,7 +113,7 @@ for (const [tag, opts] of [
   let ctx; let page;
   await step(`[${tag}] ホームに「月の ちず」・15区画（ひらいている3つ・🔒12）`, async () => {
     ({ ctx, page } = await newPage(opts));
-    const card = tid(page, 'territory-card');
+    const card = (await hubTid(page, 'territory-card'));
     await card.waitFor();
     assert.ok((await card.boundingBox()).height >= 43.5, 'カードは 44px いじょう');
     await card.dispatchEvent('click');
@@ -184,7 +185,7 @@ for (const [tag, opts] of [
     }, seed);
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     await page.waitForFunction(() => document.querySelector('[data-testid="region-fraction"]')?.getAttribute('data-lock') === 'open', null, { timeout: 8000 });
     assert.match(await text(page, 'territory-summary'), /ひらいた 4\/15/);
@@ -195,7 +196,7 @@ for (const [tag, opts] of [
     await page.evaluate(() => { localStorage.removeItem('cw_train_ledger_v1'); });
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     assert.equal(await tid(page, 'region-fraction').getAttribute('data-lock'), 'open', '条件が くずれても 閉じない');
     await shot('map-open');
@@ -229,7 +230,7 @@ for (const [tag, opts] of [
     });
     await page.reload();
     await tid(page, 'home').waitFor({ timeout: 20000 });
-    await tid(page, 'territory-card').dispatchEvent('click');
+    await (await hubTid(page, 'territory-card')).dispatchEvent('click');
     await tid(page, 'territory-screen').waitFor();
     assert.match(await tid(page, 'region-fraction').getByTestId('region-wins').innerText(), /勝ち 3\/3/);
     assert.equal(await tid(page, 'region-boss-fraction').isDisabled(), false, '主に ちょうせん できる');
