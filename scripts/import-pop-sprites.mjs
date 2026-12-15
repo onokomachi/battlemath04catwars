@@ -13,6 +13,10 @@
  *   案内役         guide-smile | idea | hmm | serious                   → public/assets/guide/sukenyan-<顔>.webp             320×320（胸から上。下は 切らない）
  *                  guide-smile-2（先生の 4まいめ・手をふる にっこり。2026-12-14）   → public/assets/guide/sukenyan-smile-2.webp
  *   施設7          fac-core|generator|barracks|camp|wall|turret|trap          → public/assets/sprites/pop/facilities/<名前>.webp  320×320（2026-12-14。`FacilityImg.tsx` が 読む）
+ *   施設 新6       fac-lab|radar|satellite|dome|launcher|crystal               → 同じ facilities/（2026-12-14。まだ 使う画面は 無い＝段階3 で 使う）
+ *   区画の主15     rival-<区画の key>（bignum graph div1 angle suihei decimal div2 rounding calcrules area decmuldiv fraction change solid ratio）
+ *                  → public/assets/sprites/pop/rivals/<key>.webp   320×320・左むき（`territory/BossArt.tsx` が 読む。2026-12-14）
+ *   伝説の宇宙ネコ6 legend-comet|nova|aurora|luna|galaxia|blackhole         → public/assets/sprites/pop/legends/<名前>.webp  320×320・右むき（まだ 使う画面は 無い＝段階4）
  *
  * へんかん：ふちから つながる 白を 消す → ふちの 白い にじみを 取る → キャラの 外枠で 切りぬく → 正方形に 余白（約6%）→ 320px・品質 85・透過。
  * **向き**：ネコは 右むき・敵と ボスは 左むき（`enemySprites.ts` は 反転しない）。届いた 絵が ぎゃくの ものは FLIP の 表で 左右はんてん。
@@ -31,6 +35,10 @@ const FLIP = new Set([
   'boss-ch5',     // 右むき（大砲と 橋の 門が 右）→ ボスは 左むき
 ]);
 
+/** 輪の 中・マントの ひだの 中に 白い 背景が とじこめられて いる 絵（ふちから つながって いない 大きな 白を 背景として 消す。キャラの 白い 毛の ある 絵には 使わない） */
+const CLEAR_POCKETS = new Set(['legend-aurora', 'legend-blackhole', 'legend-luna']);
+const POCKET_MIN = 3000;
+
 const CHAR_NAMES = [
   ...['melee', 'ranged', 'tank', 'magic', 'speed', 'flying', 'healer', 'bomber', 'boss-titan', 'boss-artillery', 'boss-overlord']
     .flatMap((f) => [1, 2, 3].map((s) => `${f}-${s}`)),
@@ -41,25 +49,48 @@ const ENEMY_NAMES = [
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `boss-ch${n}`),
 ];
 const GUIDE_FACES = ['smile', 'idea', 'hmm', 'serious', 'smile-2'];
-const FAC_NAMES = ['fac-core', 'fac-generator', 'fac-barracks', 'fac-camp', 'fac-wall', 'fac-turret', 'fac-trap'];
+const FAC_NAMES = [
+  'fac-core', 'fac-generator', 'fac-barracks', 'fac-camp', 'fac-wall', 'fac-turret', 'fac-trap',
+  'fac-lab', 'fac-radar', 'fac-satellite', 'fac-dome', 'fac-launcher', 'fac-crystal',
+];
+/** 区画の主（区画の key＝`territory/regions.ts`。入力の 名前は rival-<key>.jpg） */
+const RIVAL_KEYS = ['bignum', 'graph', 'div1', 'angle', 'suihei', 'decimal', 'div2', 'rounding', 'calcrules', 'area', 'decmuldiv', 'fraction', 'change', 'solid', 'ratio'];
+const RIVAL_NAMES = RIVAL_KEYS.map((k) => `rival-${k}`);
+const LEGEND_NAMES = ['legend-comet', 'legend-nova', 'legend-aurora', 'legend-luna', 'legend-galaxia', 'legend-blackhole'];
 
 function slotOf(name, root) {
   if (CHAR_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/chars', `${name}.webp`), kind: 'char' };
   if (ENEMY_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/enemies', `${name}.webp`), kind: 'enemy' };
   if (FAC_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/facilities', `${name}.webp`), kind: 'facility' };
+  if (RIVAL_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/rivals', `${name.slice('rival-'.length)}.webp`), kind: 'rival' };
+  if (LEGEND_NAMES.includes(name)) return { out: path.join(root, 'sprites/pop/legends', `${name}.webp`), kind: 'legend' };
   const g = /^guide-(.+)$/.exec(name);
   if (g && GUIDE_FACES.includes(g[1])) return { out: path.join(root, 'guide', `sukenyan-${g[1]}.webp`), kind: 'guide' };
   return null;
 }
 
 /** ふちから つながる 白を 透明に し、のこった ふちの 白い にじみ（黒い 線と 白の まざった 灰色）を うすく する */
-export function cutOut(rgba, w, h, tol = TOL) {
+export function cutOut(rgba, w, h, tol = TOL, pocketMin = 0) {
   const near = (i) => rgba[i] >= 255 - tol && rgba[i + 1] >= 255 - tol && rgba[i + 2] >= 255 - tol;
   const seen = new Uint8Array(w * h);
   const stack = [];
   const push = (x, y) => { const p = y * w + x; if (!seen[p] && near(p * 4)) { seen[p] = 1; stack.push(p); } };
   for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
   for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  if (pocketMin > 0) {
+    // 中に とじこめられた 白（pocketMin こ いじょうの まとまり）も 背景として 消す
+    const lab = new Uint8Array(w * h);
+    for (let s0 = 0; s0 < w * h; s0++) {
+      if (seen[s0] || lab[s0] || !near(s0 * 4)) continue;
+      const comp = [s0]; lab[s0] = 1; let n = 0;
+      while (comp.length) {
+        const p = comp.pop(); n++;
+        const x = p % w, y = (p - x) / w;
+        for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0 && !lab[q] && !seen[q] && near(q * 4)) { lab[q] = 1; comp.push(q); }
+      }
+      if (n >= pocketMin) push(s0 % w, (s0 - (s0 % w)) / w, true);
+    }
+  }
   let removed = 0;
   while (stack.length) {
     const p = stack.pop();
@@ -119,7 +150,7 @@ function enclosedWhite(rgba, w, h) {
 async function convert(file, name, slot, opts) {
   const { data, info } = await sharp(file, { failOn: 'none' }).rotate().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const w = info.width, h = info.height;
-  const removed = cutOut(data, w, h);
+  const removed = cutOut(data, w, h, TOL, CLEAR_POCKETS.has(name) ? POCKET_MIN : 0);
   const pockets = enclosedWhite(data, w, h);
   // 外枠（alpha が 少しでも ある 所）
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -159,7 +190,7 @@ const force = bool('--force');
 const dir = args[0];
 if (!dir || !fs.existsSync(dir)) { console.error('使い方: node scripts/import-pop-sprites.mjs <元の絵の フォルダ> [--only a,b] [--dry] [--force]'); process.exit(1); }
 const root = path.resolve(rootOpt ?? 'public/assets');
-const names = [...CHAR_NAMES, ...ENEMY_NAMES, ...GUIDE_FACES.map((f) => `guide-${f}`), ...FAC_NAMES];
+const names = [...CHAR_NAMES, ...ENEMY_NAMES, ...GUIDE_FACES.map((f) => `guide-${f}`), ...FAC_NAMES, ...RIVAL_NAMES, ...LEGEND_NAMES];
 let done = 0, skipped = 0;
 const missing = [];
 for (const name of names) {

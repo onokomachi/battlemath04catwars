@@ -30,8 +30,12 @@ import { GainsSummary, type Gains } from '../collection/CollectionParts';
 import { sfx } from '../../utils/audioEngine';
 import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore';
 import { useArmyStore } from '../../store/useArmyStore';
+import { useIndividualStore } from '../../store/useIndividualStore';
+import { applyIndividualsToConfig } from '../../individuals/apply';
+import { quirkPicksFor } from '../../individuals/core';
 import { CHARACTERS, CHARACTER_BY_ID, charSpriteByName, getCharacterSprite, spriteFamilyForSubType, stageForLevel } from '../../data/characters';
 import { PinchZoomLayer } from './PinchZoomLayer';
+import { useOptionalImage } from '../ui/useOptionalImage';
 import {
   CampaignChapter, ChapterDifficulty, ENEMY_UNIT_STATS, ENEMY_UNIT_COST, ASSIST_LEVELS,
   ENEMY_TRAIT_NOTE, TIER_INFO, tierKey, type ChapterTier,
@@ -268,6 +272,10 @@ interface Props {
     loot?: (win: boolean, quiz: { answered: number; perfect: number }) => number;
     /** 月の ちずの 主：はじめの説明・結果画面に 出す 敵の絵（大きさ px → 絵）。あれば hideBoss より 先 */
     enemyArt?: (size: number) => React.ReactNode;
+    /** 月の ちずの 主：戦場に 出る「主」（敵の kind＝boss。いつもは 皇帝の親衛隊の 絵）を この 絵に する。読めなければ いつもの 絵（見た目だけ。sim の数・当たりは そのまま） */
+    bossUnitArt?: string;
+    /** 作戦説明（開戦ブリーフィング）に 足すもの（月の ちず：救出の チャンス） */
+    introExtra?: React.ReactNode;
   };
   /** 試合の前に SimConfig を書きかえる（遠征のルール。sim の外で1回だけ。決定的な関数を わたす） */
   tuneConfig?: (cfg: SimConfig) => SimConfig;
@@ -302,6 +310,7 @@ export const BattleScene: React.FC<Props> = ({
   const isPvp = !!pvp;
   /** スマホ縦（2026-12-13）：戦場を 画面の半分に・問題カードは 戦場の 下に よこ1列・下の操作は タブ。iPad・横は 今までどおり（docs/UI_STYLE.md §9） */
   const compact = usePortraitPhone();
+  const ownBossUnit = useOptionalImage(expedition?.bossUnitArt ? [expedition.bossUnitArt] : []);
   // ══════════════════════════════════════════════════════════════════════
   // このコンポーネントは「決定論シミュレーション（catwars/sim/）を駆動して
   // 描画するだけの殻」になっている。ゲーム状態は一切 React state に持たない。
@@ -397,7 +406,9 @@ export const BattleScene: React.FC<Props> = ({
       chapter, difficulty, battleMap: battleMap ?? null,
       p1: { levels, buffs: { values }, formation, skills },
     });
-    const cfg = tuneConfig ? tuneConfig(built) : built;
+    // 個体の クセ（段階2）：出撃の枠で えらんだ 個体の 倍率を 性能表に かける（試合の前に 1回。sim の中では ストアを 読まない。対戦は ここを 通らない）
+    const tuned = tuneConfig ? tuneConfig(built) : built;
+    const cfg = applyIndividualsToConfig(tuned, quirkPicksFor(useIndividualStore.getState(), formation));
     runnerRef.current = new SimRunner(cfg, {
       defenderBuildings: defenderBuildings.map(b => ({ type: b.type, x: b.x, y: b.y })),
       playerBuildings: playerDeployments.map(b => ({ type: b.type, x: b.x, y: b.y, mult: facilityMults[b.type] ?? 1 })),
@@ -1500,13 +1511,15 @@ export const BattleScene: React.FC<Props> = ({
                                 );
                               }
                               // 章の敵の兵は 種類ごとの絵（`data/enemySprites.ts`。もとから左むき）
-                              const enemyImg = e.team === 'DEFENDER' ? enemyUnitSprite(e.kind) : undefined;
+                              const ownBoss = e.team === 'DEFENDER' && e.kind === 'boss' ? ownBossUnit : null;
+                              const enemyImg = ownBoss ?? (e.team === 'DEFENDER' ? enemyUnitSprite(e.kind) : undefined);
                               if (enemyImg) {
                                 return (
                                   <img
                                     src={enemyImg}
                                     alt={e.kind}
                                     data-enemy-kind={e.kind}
+                                    data-own-boss={ownBoss ? '1' : undefined}
                                     style={{
                                       width: '100%', height: '100%',
                                       objectFit: 'contain',
@@ -2068,6 +2081,7 @@ export const BattleScene: React.FC<Props> = ({
 
                <p className="text-cw-14 leading-relaxed mb-2" style={{ color: 'var(--cw-fg)' }}>▸ {chapter.briefing}</p>
                <p className="text-cw-14 leading-relaxed mb-3" style={{ color: 'var(--cw-reward)' }}><Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />{chapter.hint}</p>
+               {expedition?.introExtra}
                {!isPvp && cardLimitFor(chapter, tier, assistLevel) != null && (
                  <p className="cw-tone-danger text-cw-14 leading-relaxed mb-3 p-3 rounded-cw-md" data-testid="briefing-card-limit"
                    style={{ background: 'var(--tone-bg)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)', color: 'var(--cw-fg)' }}>

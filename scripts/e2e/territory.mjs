@@ -13,6 +13,8 @@
  *   [3] 4つが そろうと（端末の記録）区画が ひらく → 戦う（出撃メンバー → 陣地づくり → 作戦説明）・勝ち 0/3 で 主は 🔒
  *   [4] 勝ち 3/3 → 主に ちょうせん（主の 名前・絵・シールド）
  *   [5] 通信 0件：記録・スタミナ・セーブを サーバに 送らない（体験版）
+ *   [6] 区画の 主の 絵（2026-12-14。先生の 絵 14人ぶん・suihei だけ まだ＝章のボスの 色ちがい）：月の ちず・開戦ブリーフィング（写真 docs/shots/rivals-*.png。パレット圧縮）
+ *       CW_DEV=1（`npx vite --port <ポート>` の 開発サーバで 実行したとき だけ）：主の 戦いで 戦場に 出る 主の 兵（data-own-boss）と 結果画面の 主の 絵も 見る（主が 出るまで 1〜2分）
  *   画面の きまり：12px 未満の文字 0・押せる所 44px いじょう
  */
 import { createRequire } from 'node:module';
@@ -21,6 +23,7 @@ import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
+const sharp = require('sharp');
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4190';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
@@ -102,6 +105,10 @@ for (const [tag, opts] of [
   ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
 ]) {
   const shot = (name) => curPage.screenshot({ path: `${SHOTS}territory-${tag}-${name}.png` });
+  /** 区画の主の 絵の 写真（パレット圧縮の PNG） */
+  const shotR = async (name) => sharp(await curPage.screenshot()).png({ palette: true, quality: 80, effort: 8 }).toFile(`${SHOTS}rivals-${tag}-${name}.png`);
+  const SOON_NO_ART = ['suihei'];
+  const ownOf = (page, k) => page.evaluate((key) => document.querySelector(`[data-testid="boss-art-${key}"]`)?.getAttribute('data-own'), k);
   let ctx; let page;
   await step(`[${tag}] ホームに「月の ちず」・15区画（ひらいている3つ・🔒12）`, async () => {
     ({ ctx, page } = await newPage(opts));
@@ -121,6 +128,12 @@ for (const [tag, opts] of [
     assert.equal(await tid(page, 'region-boss-bignum').isDisabled(), true, '勝ち 0/3 では 主は 押せない');
     await uiRules(page, `${tag} 月の ちず`);
     await shot('map');
+    // 区画の主の 絵：先生の 絵が ある 14人は data-own=1・suihei だけ まだ（章のボスの 色ちがい＝0）。404 は 出さない
+    await page.waitForFunction((keys) => keys.every((k) => document.querySelector(`[data-testid="boss-art-${k}"]`)?.getAttribute('data-own') != null), ALL, { timeout: 8000 });
+    await sleep(600);
+    for (const k of ALL) assert.equal(await ownOf(page, k), SOON_NO_ART.includes(k) ? '0' : '1', `${k} の 主の 絵`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shotR('map');
   });
 
   await step(`[${tag}] 「くんれんじょうで ひらく」→ 道場の タブ3つ（れんしゅう・ほんばんテスト・じつりょくの かいだん）`, async () => {
@@ -232,6 +245,42 @@ for (const [tag, opts] of [
     assert.match(await text(page, 'briefing'), /REGION BOSS/);
     assert.equal(await page.locator('[data-testid="boss-art-fraction"]').count() >= 1, true, '主の 絵（先生の 絵が 来るまでは 章のボスの 色ちがい）');
     await shot('briefing-boss');
+    assert.equal(await ownOf(page, 'fraction'), '1', '主の 絵は 先生の 絵（色ちがいでは ない）');
+    assert.equal(await tid(page, 'boss-art-fraction').first().evaluate((el) => el.naturalWidth > 0), true, '主の 絵が 読めた');
+    await shotR('briefing');
+  });
+
+  if (process.env.CW_DEV === '1' && tag === 'ipad') await step(`[${tag}] 主の 戦い：戦場に 出る 主の 兵が 先生の 絵・結果画面の 主の 絵（開発サーバ）`, async () => {
+    await page.getByRole('button', { name: /作戦かいし/ }).dispatchEvent('click');
+    await tid(page, 'battle-hotbar').waitFor();
+    await sleep(500);
+    await page.locator('[data-testid="hand"] button[data-band]').first().dispatchEvent('click');
+    await tid(page, 'quiz-overlay').waitFor({ timeout: 8000 });
+    // 1問 ノーミスで とく → エナジーが たまる → 戦場へ もどる（もんだいを とじるだけだと 時間が すすまない）
+    for (let i = 0; i < 12; i++) {
+      const steps = JSON.parse(await page.getAttribute('[data-testid="problem"]', 'data-steps'));
+      if (steps.length === 1 && steps[0].kind === 'choice') { await tid(page, `choice-${steps[0].correct}`).dispatchEvent('click'); break; }
+      await tid(page, 'swap').dispatchEvent('click'); await sleep(400);
+    }
+    await page.getByRole('button', { name: /戦場へもどる/ }).first().waitFor({ timeout: 8000 });
+    await page.getByRole('button', { name: /戦場へもどる/ }).first().dispatchEvent('click');
+    await sleep(800);
+    await page.locator('button', { hasText: /スケにゃん\s*30/ }).first().dispatchEvent('click');
+    const cells = await tid(page, 'reach-cell').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }));
+    cells.sort((a, b) => Math.hypot(a.x - 190, a.y - 360) - Math.hypot(b.x - 190, b.y - 360));
+    await page.mouse.click(cells[0].x, cells[0].y);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 240000 && (await page.locator('[data-own-boss="1"]').count()) === 0) await sleep(2000);
+    assert.ok((await page.locator('[data-own-boss="1"]').count()) > 0, '戦場に 主の 兵（先生の 絵）が 出た');
+    assert.equal(await page.locator('[data-own-boss="1"]').first().evaluate((el) => el.naturalWidth > 0), true, '主の 兵の 絵が 読めた');
+    assert.equal(await page.locator('[data-enemy-kind="boss"]:not([data-own-boss])').count(), 0, '主の 兵が 親衛隊の 絵の まま では ない');
+    await sleep(400);
+    await shotR('field');
+    await page.evaluate(() => window.__cwEndBattle?.(true));   // 勝ちの 結果画面（開発サーバだけ）
+    await page.getByText('ブンスウにゃを たおした！').first().waitFor({ timeout: 10000 });
+    await sleep(800);
+    assert.equal(await page.locator('[data-testid="boss-art-fraction"][data-own="1"]').count() >= 1, true, '結果画面の 主の 絵');
+    await shotR('result');
   });
 
   await step(`[${tag}] 通信 0件：記録・スタミナ・セーブを サーバに 送らない（体験版）`, async () => {

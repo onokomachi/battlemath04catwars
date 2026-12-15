@@ -46,7 +46,7 @@ import { settleFriend, friendBonusFor } from '../utils/settleFriend';
 import { bossSprite } from '../data/enemySprites';
 import { territorySetup, territoryChapter, territoryDifficulty } from '../territory/setup';
 import { REGION_BY_KEY } from '../territory/regions';
-import { BossArt } from '../territory/BossArt';
+import { BossArt, rivalArtUrl } from '../territory/BossArt';
 import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
 import { useTerritoryStore } from '../store/useTerritoryStore';
 import { flagCount } from '../territory/core';
@@ -68,6 +68,8 @@ const ExpeditionScreen = lazyScreen(() => import('./expedition/ExpeditionParts')
 const FriendScreen = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendScreen));
 const VersusScreen = lazyScreen(() => import('./versus/VersusParts').then((m) => m.VersusScreen));
 // 結果画面に足す 小さな 表示（戦闘が おわったあとに 出る。読みこむあいだは 何も 出さない）
+const RescueChanceNote = lazyScreen(() => import('./individuals/IndividualParts').then((m) => m.RescueChanceNote), null);
+const RescueResultNote = lazyScreen(() => import('./individuals/IndividualParts').then((m) => m.RescueResultNote), null);
 const TerritoryResultNote = lazyScreen(() => import('./territory/TerritoryScreen').then((m) => m.TerritoryResultNote), null);
 const ExpeditionResultNote = lazyScreen(() => import('./expedition/ExpeditionParts').then((m) => m.ExpeditionResultNote), null);
 const FriendResultNote = lazyScreen(() => import('./friend/FriendParts').then((m) => m.FriendResultNote), null);
@@ -156,6 +158,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   const [territoryPick, setTerritoryPick] = useState<{ key: string; boss: boolean } | null>(null);
   /** 区画の 戦いの 結果画面に出す（その戦いで まちがえずに といた数） */
   const [territoryPerfect, setTerritoryPerfect] = useState(0);
+  /** 区画の 戦いの 結果（勝ったか。救出の 結果の 出しわけ） */
+  const [territoryWin, setTerritoryWin] = useState(false);
   /** くんれんじょうを 開くとき はじめに 開く 単元・タブ（月の ちずの「くんれんじょうで ひらく」から） */
   const [trainingUnit, setTrainingUnit] = useState<string | null>(null);
   /** いまの出撃が なかまの 基地を 攻めるものか（えらんだ 相手と その日の日づけ。ふだんの章・遠征なら null） */
@@ -239,6 +243,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
       // 月の ちず：区画の 勝ち（まちがえずに 1問いじょう）・主の 旗。章の記録・遠征の星には 数えない。サーバには 送らない（セーブに 入るだけ）
       if (!quiz) return;
       setTerritoryPerfect(quiz.perfect);
+      setTerritoryWin(win);
       const done = settleTerritory({
         battleId: battleTicket.id, key: battleTicket.territory.key, boss: battleTicket.territory.boss, win, perfect: quiz.perfect, formation,
       });
@@ -468,9 +473,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           winLabel: t.boss ? `${su.region.boss}を たおした！` : `${su.region.name}の 守りを ぬけた！`,
           loseNote: 'まけても ネコたちの けいけんちは 手に入るよ。区画の 戦いは なんかいでも ちょうせん できる。',
           enemyArt: t.boss ? (size) => <BossArt regionKey={t.key} size={size} /> : undefined,
+          bossUnitArt: t.boss ? rivalArtUrl(t.key) : undefined,
           hideBoss: !t.boss,
           loot: (win, q) => territoryLootFor(t.key, t.boss, win, q.perfect),
-          resultExtra: <TerritoryResultNote regionKey={t.key} boss={t.boss} perfect={territoryPerfect} />,
+          introExtra: <RescueChanceNote />,
+          resultExtra: <><TerritoryResultNote regionKey={t.key} boss={t.boss} perfect={territoryPerfect} /><RescueResultNote battleId={battleTicket.id} win={territoryWin} perfect={territoryPerfect} /></>,
         }}
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
