@@ -105,20 +105,38 @@ async function uiRules(page, label) {
 
 const researchRow = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem('catwars-research-v1') ?? 'null')?.state?.r?.[k] ?? null, key);
 
-/** くんれんじょうで 分数の「分母が 同じ 大きさくらべ」を まちがえずに n問 とく */
-async function solvePerfect(page, n) {
-  await tid(page, 'training-unit-fraction').click({ force: true });
+/** くんれんじょうで 分数の「分母が 同じ 大きさくらべ」を ひらく（研究の ボタンから 来たときは 単元が もう えらばれている） */
+async function openItem(page) {
+  await page.waitForSelector('[data-testid="training-unit-fraction"], [data-testid="training-item"]', { timeout: 10000 });
+  if (await page.locator('[data-testid="training-unit-fraction"]').count()) await tid(page, 'training-unit-fraction').click({ force: true });
   await tid(page, 'training-item').first().waitFor();
   await page.getByText('分母が 同じ 大きさくらべ', { exact: true }).first().click({ force: true });
+}
+/** いま 出ている 1問を まちがえずに とく */
+async function solveCurrent(page) {
+  await tid(page, 'training-solve').waitFor();
+  await page.waitForSelector('[data-testid="problem"][data-steps]');
+  const steps = JSON.parse(await page.getAttribute('[data-testid="problem"]', 'data-steps'));
+  assert.ok(steps.every((s) => s.kind === 'choice'), 'えらぶ問題だけの項目');
+  for (const st of steps) { await tid(page, `choice-${st.correct}`).first().click({ force: true }); await sleep(500); }
+  await tid(page, 'training-result').waitFor({ timeout: 8000 });
+}
+/** n問 つづけて とく（ひらいた ところから） */
+async function solvePerfect(page, n, { open = true } = {}) {
+  if (open) await openItem(page);
   for (let i = 0; i < n; i++) {
-    await tid(page, 'training-solve').waitFor();
-    await page.waitForSelector('[data-testid="problem"][data-steps]');
-    const steps = JSON.parse(await page.getAttribute('[data-testid="problem"]', 'data-steps'));
-    assert.ok(steps.every((s) => s.kind === 'choice'), 'えらぶ問題だけの項目');
-    for (const st of steps) { await tid(page, `choice-${st.correct}`).first().click({ force: true }); await sleep(500); }
-    await tid(page, 'training-result').waitFor({ timeout: 8000 });
-    if (i < n - 1) { await tid(page, 'training-next').click({ force: true }); await sleep(300); }
+    if (i > 0) await tid(page, 'training-next').click({ force: true });
+    await solveCurrent(page);
   }
+}
+/** 研究の 画面まで もどる */
+async function backToResearch(page) {
+  for (let i = 0; i < 5 && !(await page.locator('[data-testid="research-screen"]').count()); i++) {
+    if (await page.locator('[data-testid="training-done"]').count()) await tid(page, 'training-done').click({ force: true });
+    else await tid(page, 'training-back').click({ force: true });
+    await sleep(500);
+  }
+  await tid(page, 'research-screen').waitFor({ timeout: 8000 });
 }
 
 for (const [tag, opts] of [
@@ -165,24 +183,11 @@ for (const [tag, opts] of [
     await solvePerfect(page, 2);
     assert.equal((await researchRow(page, 'fraction'))?.[0] ?? 0, 0, '2問では まだ 1日に ならない');
     await tid(page, 'training-next').click({ force: true });
-    await page.waitForSelector('[data-testid="problem"][data-steps]');
-    {
-      const steps = JSON.parse(await page.getAttribute('[data-testid="problem"]', 'data-steps'));
-      for (const st of steps) { await tid(page, `choice-${st.correct}`).first().click({ force: true }); await sleep(500); }
-      await tid(page, 'training-result').waitFor({ timeout: 8000 });
-    }
+    await solveCurrent(page);
     assert.equal((await researchRow(page, 'fraction'))[0], 1, '3問で 1日');
-    for (let k = 0; k < 3; k++) {
-      await tid(page, 'training-next').click({ force: true });
-      await page.waitForSelector('[data-testid="problem"][data-steps]');
-      const steps = JSON.parse(await page.getAttribute('[data-testid="problem"]', 'data-steps'));
-      for (const st of steps) { await tid(page, `choice-${st.correct}`).first().click({ force: true }); await sleep(500); }
-      await tid(page, 'training-result').waitFor({ timeout: 8000 });
-    }
+    for (let k = 0; k < 3; k++) { await tid(page, 'training-next').click({ force: true }); await solveCurrent(page); }
     assert.equal((await researchRow(page, 'fraction'))[0], 1, '同じ日に いくら といても 1日のまま');
-    await tid(page, 'training-done').click({ force: true });
-    await tid(page, 'training-back').click({ force: true });
-    await tid(page, 'research-screen').waitFor({ timeout: 8000 });
+    await backToResearch(page);
     assert.match(await tid(page, 'research-fraction').getByTestId('research-dots').innerText(), /●○○/);
     await uiRules(page, `${tag} 研究所（1日め）`);
     await shot('day1');
@@ -194,12 +199,11 @@ for (const [tag, opts] of [
       await tid(page, 'research-dojo-fraction').dispatchEvent('click');
       await tid(page, 'training-screen').waitFor({ timeout: 8000 });
       await solvePerfect(page, 3);
-      await tid(page, 'training-done').click({ force: true });
-      await tid(page, 'training-back').click({ force: true });
-      await tid(page, 'research-screen').waitFor({ timeout: 8000 });
+      await backToResearch(page);
       assert.equal((await researchRow(page, 'fraction'))[0], d, `${d}日め`);
     }
-    assert.match(await tid(page, 'research-fraction').getByTestId('research-dots').innerText(), /●●●/);
+    assert.equal(await tid(page, 'research-fraction').getByTestId('research-done').count(), 1, '「かんせい」の しるし');
+    assert.equal((await researchRow(page, 'fraction'))[0], 3, '3日 ＝ ●●●');
     assert.equal(await tid(page, 'research-fraction').getAttribute('data-state'), 'done');
     assert.match(await text(page, 'research-summary'), /研究 1\/15 かんせい/);
     await uiRules(page, `${tag} 研究所（かんせい）`);
