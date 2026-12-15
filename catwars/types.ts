@@ -5,7 +5,9 @@ export enum BuildingType {
   ARMY_CAMP = 'ARMY_CAMP',
   WALL = 'WALL',
   CANNON = 'CANNON',
-  HIDDEN_TESLA = 'HIDDEN_TESLA'
+  HIDDEN_TESLA = 'HIDDEN_TESLA',
+  /** 紙ふぶきランチャー（研究所の 研究「ratio」で 手に入る 砲台の なかま。2026-12-15 段階3。買わない・砲台と おなじ Lv） */
+  LAUNCHER = 'LAUNCHER'
 }
 
 export enum ResourceType {

@@ -24,6 +24,8 @@ export const SAVE_KEYS = {
   territory: 'catwars-territory-v1',
   /** ネコの 個体（救出で 手に入る・クセつき。2026-12-14 段階2。store/useIndividualStore.ts）。サーバのセーブに入る */
   individuals: 'catwars-individuals-v1',
+  /** 研究所の 研究の 進み（区画ごとに 4つの 数。2026-12-15 段階3。store/useResearchStore.ts）。サーバのセーブに入る */
+  research: 'catwars-research-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**

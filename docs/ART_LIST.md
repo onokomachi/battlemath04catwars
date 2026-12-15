@@ -224,7 +224,7 @@
 | legend-galaxia | `legend-galaxia.webp` | うずまき銀河の マントと ほしの つえ の ネコ |
 | legend-blackhole | `legend-blackhole.webp` | 光の わを まとう こいむらさきの ネコ（金色の 目） |
 
-## 施設 新6（2026-12-14。先生の 新しい絵。まだ 使う所は 無い＝段階3で 使う）
+## 施設 新6（2026-12-14。先生の 新しい絵。研究所で 使う）
 
 `import-pop-sprites.mjs` で 320×320 の WebP（透過）に して **`public/assets/sprites/pop/facilities/fac-*.webp`** に 置いた（`FacilityImg.tsx` の `FACILITY_SPRITE` には まだ 入れていない）。
 
@@ -236,6 +236,8 @@
 | fac-dome | バリア | 六角形の バリアの ドームと 発電の 機関 |
 | fac-launcher | ランチャー | 紙ふぶきの 玉を うつ 3本の 筒を つんだ 車 |
 | fac-crystal | 採掘機 | 月の 結晶を ほる ドリルの 機械と ネコ耳の 倉庫 |
+
+研究所の 画面（段階3。`catwars/research/ResearchArt.tsx` の `ResearchImg`）が 上の 6まいを 使う（読めなければ `fac-lab` → `fac-core`、ランチャーは `fac-turret` から）。改造の 10こは 新しい 絵を つくらない（その施設の カードに「改造」の しるし）。
 
 ## 背景 6・しるし・カプセル（2026-12-14。先生の 新しい絵）
 

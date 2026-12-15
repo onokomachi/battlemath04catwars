@@ -15,6 +15,7 @@ import { unitShards as unitShardsOf, familyShards } from '../learn/shards';
 import { CHARACTERS } from '../data/characters';
 import { skillsForFamily, unlockedSkillIds } from '../data/skills';
 import { unlockedFamilies } from '../utils/battleLoadout';
+import { currentEffects } from '../research/apply';
 import { evalBadges, type BadgeInput } from './badges';
 import { foundCatKeys } from './dex';
 
@@ -63,7 +64,7 @@ export function buildBadgeInput(starsOverride?: Record<string, number>): BadgeIn
 /** いま見つけている ネコの鍵 */
 export function currentCatKeys(): string[] {
   const owned = useBaseStore.getState().owned;
-  const unlocked = unlockedFamilies(owned, useProgressStore.getState().permanentUnlocks);
+  const unlocked = unlockedFamilies(owned, useProgressStore.getState().permanentUnlocks, currentEffects());
   const army = useArmyStore.getState().army;
   const levels = Object.fromEntries(Object.entries(army).map(([k, v]) => [k, v?.level ?? 1]));
   return foundCatKeys(unlocked, levels);

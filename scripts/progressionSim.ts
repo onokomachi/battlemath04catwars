@@ -33,7 +33,7 @@ import {
   BATTLE_XP_LOSS, BATTLE_XP_WIN, CREDIT_PER_CORRECT, STUDY_XP_PER_CORRECT, START_CREDITS,
 } from '../catwars/data/rewards';
 import {
-  FACILITY_MAX_COUNT, MAX_FACILITY_LEVEL, buyCost, upgradeCost, powerPlantBonus,
+  FACILITY_MAX_COUNT, MAX_FACILITY_LEVEL, SHOP_FACILITIES, buyCost, upgradeCost, powerPlantBonus,
 } from '../catwars/data/facilities';
 import { BuildingType } from '../catwars/types';
 import { DetRNG } from '../catwars/sim/rng';
@@ -67,7 +67,7 @@ const TOP: Profile = { label: 'トップ層（1日90分）', days: 56, battlesPe
 
 const FAMILIES = CHARACTERS.filter(c => !c.id.startsWith('boss')).map(c => c.id);
 const FIXED_FORMATION = ['barbarian', 'archer', 'giant', 'bomber', 'magic'];
-const TYPES = Object.values(BuildingType) as BuildingType[];
+const TYPES = [...SHOP_FACILITIES];
 
 const rounds = buildPackRounds(APP_ROUNDS as never);
 const ALL_SKILLS = rounds.map(r => `${r.unitKey}/${r.skillId}`);

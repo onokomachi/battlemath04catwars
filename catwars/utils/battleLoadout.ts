@@ -2,6 +2,8 @@ import { BuildingType, BattleLoadout, DeployedBuilding } from '../types';
 import type { FacilityCounts } from '../store/useBaseStore';
 import { CHARACTERS } from '../data/characters';
 import { BARRACKS_UNLOCKS, PLACEABLE_FACILITIES } from '../data/facilities';
+import { barracksForUnlock } from '../research/apply';
+import type { ResearchEffects } from '../research/core';
 
 /** はじめから使える系統（近接・遠距離・タンク） */
 export const STARTER_IDS = CHARACTERS.filter(c => c.isStarter).map(c => c.id);
@@ -10,8 +12,9 @@ export const STARTER_IDS = CHARACTERS.filter(c => c.isStarter).map(c => c.id);
  * 使える系統：はじめから の3つ＋**持っている兵舎の数**で開く系統＋傭兵召集（💠）で開いた系統。
  * 兵舎は戦場に置かない施設なので、その日に動かせる数には数えない（持っていれば いつも はたらく）。
  */
-export function unlockedFamilies(owned: FacilityCounts, permanentUnlocks: string[] = []): string[] {
-  const barracks = owned[BuildingType.BARRACKS] ?? 0;
+export function unlockedFamilies(owned: FacilityCounts, permanentUnlocks: string[] = [], fx?: ResearchEffects): string[] {
+  // 研究「ワリカン兵舎」：兵舎を 1つ いじょう 持っていれば 数えるとき +1（系統を ひらく 数え方だけ）
+  const barracks = barracksForUnlock(owned[BuildingType.BARRACKS] ?? 0, fx);
   const out = [...STARTER_IDS];
   for (const u of BARRACKS_UNLOCKS) if (barracks >= u.need) out.push(...u.ids);
   for (const id of permanentUnlocks) if (!out.includes(id)) out.push(id);
@@ -41,7 +44,7 @@ export function splitActiveLayout(layout: DeployedBuilding[], limit: number): {
  * @param activeLayout きょう動かせる配置（splitActiveLayout の active）
  */
 export function computeBattleLoadout(
-  owned: FacilityCounts, activeLayout: DeployedBuilding[] = [], permanentUnlocks: string[] = [],
+  owned: FacilityCounts, activeLayout: DeployedBuilding[] = [], permanentUnlocks: string[] = [], fx?: ResearchEffects,
 ): BattleLoadout {
   const n = (type: BuildingType) => activeLayout.filter(d => d.type === type).length;
   const camps = n(BuildingType.ARMY_CAMP);
@@ -53,7 +56,7 @@ export function computeBattleLoadout(
   if (teslas > 0) availableBuildingTypes.push(BuildingType.HIDDEN_TESLA);
 
   return {
-    unlockedTroopTypes: unlockedFamilies(owned, permanentUnlocks),
+    unlockedTroopTypes: unlockedFamilies(owned, permanentUnlocks, fx),
     maxBuildingSlots: cannons + teslas + (owned[BuildingType.ARMY_CAMP] ?? 0),
     canBringCannon: cannons > 0,
     canBringTesla: teslas > 0,
