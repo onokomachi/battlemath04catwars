@@ -36,7 +36,7 @@ import { useTerritoryStore } from '../catwars/store/useTerritoryStore';
 import { usePlayerStore } from '../catwars/store/usePlayerStore';
 import { settlePatrol, patrolLootFor } from '../catwars/utils/settlePatrol';
 import { researchDay } from '../catwars/research/core';
-import { exportBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
 import { unitSkillIds } from '../catwars/learn/gradePack';
 import type { DueItem } from 'learning-app-kit/sync';
@@ -198,7 +198,7 @@ console.log('[7] セーブ（+0.2KB いか）');
   check(SAVE_KEYS.patrol === 'catwars-patrol-v1' && !!b1.stores.patrol, 'サーバに 送る セーブに patrol が 入る');
   check(grow > 0 && grow <= 200, `セーブの ふえる 大きさ ${grow} バイト（200 いか）`);
   check(JSON.stringify(b1.stores.patrol).length < 60, `パトロールの セーブは ${JSON.stringify(b1.stores.patrol).length} バイト`);
-  check(measureBundle(b1).total <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（${measureBundle(b1).total} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(measureBundle(b1).total <= SAVE_BUNDLE_RAW_BYTES, `セーブ全体（圧縮の 前）は めやす以内（${measureBundle(b1).total} / ${SAVE_BUNDLE_RAW_BYTES}）`);
   P.getState().reset();
 }
 

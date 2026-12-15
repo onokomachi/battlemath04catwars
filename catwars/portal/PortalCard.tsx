@@ -13,6 +13,8 @@ import { isDemo } from './demoMode';
 import { enterDemo, exitDemo } from './saveProfile';
 import { usePortal, sortieLock } from './usePortal';
 import { sortieStamina } from './stamina';
+import { trialStaminaStatus, useTrialStaminaRev } from './trialStamina';
+import { training } from './training';
 import { Button, Icon, Panel } from '../components/ui';
 
 
@@ -61,7 +63,7 @@ export const PortalCard: React.FC = () => {
             )}
           </>
         ) : trial ? (
-          <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>いまは たいけんばん。スタミナは つかわないよ。きろくは のこらないよ。</p>
+          <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>いまは たいけんばん。くんれんじょうで スタミナを ためよう。きろくは のこらないよ。</p>
         ) : demo ? (
           <div className="text-center" data-testid="portal-demo">
             <p className="text-cw-16 font-black" style={{ color: 'var(--cw-reward)' }}>デモモード</p>
@@ -72,7 +74,7 @@ export const PortalCard: React.FC = () => {
           </div>
         ) : (
           <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }} data-testid="portal-otameshi">
-            いまは <b style={{ color: 'var(--cw-fg)' }}>おためし</b>。スタミナを つかわずに あそべるよ。きろくは 先生に とどかないし、
+            いまは <b style={{ color: 'var(--cw-fg)' }}>おためし</b>。くんれんじょうで スタミナを ためよう。きろくは 先生に とどかないし、
             おためしの セーブは がっきゅうコードを 入れると べつに なるよ。
           </p>
         )}
@@ -88,6 +90,25 @@ export const PortalCard: React.FC = () => {
   );
 };
 
+/** おためし・体験の 出撃の前：端末の スタミナ（町・1回の数・あと何回）。くんれんじょうで ためる */
+const LocalSortieStamina: React.FC<{ formation: readonly string[]; message?: string | null; short?: boolean; onTraining?: () => void }> = ({ formation, message, short, onTraining }) => {
+  useTrialStaminaRev((s) => s.rev);
+  const st = sortieStamina(formation, trialStaminaStatus((app) => training.masteredSkills(app)));
+  return (
+    <div className="text-center pb-1.5" data-testid="sortie-otameshi">
+      <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }}>
+        くんれんじょうで スタミナを ためよう（{st.townName ? `『${st.townName}』の 町 ${st.town}/${SANMON_RULES.townCap}・` : ''}出撃 1回 {st.cost}・あと {st.times}回）
+      </p>
+      {message && <p className="text-cw-14 font-bold mt-1 leading-relaxed" style={{ color: 'var(--cw-reward)' }} role="status" data-testid="sortie-message">{message}</p>}
+      {onTraining && (short || !st.enough) && (
+        <Button variant="reward" size="sm" fullWidth className="mt-2" onClick={onTraining} data-testid="sortie-to-training">
+          <Icon name="energy" size={20} />くんれんじょうで スタミナを ためる
+        </Button>
+      )}
+    </div>
+  );
+};
+
 export const SortieStamina: React.FC<{
   formation: readonly string[]; message?: string | null;
   /** 出撃を ことわられた わけが スタミナの たりなさ */
@@ -100,11 +121,13 @@ export const SortieStamina: React.FC<{
   const loaded = usePortal((s) => s.loaded);
   if (!portalOn()) return null;
   if (!student) {
-    return (
-      <p className="text-center text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }} data-testid="sortie-otameshi">
-        {isTrial() ? 'たいけんばん' : isDemo() ? 'デモ' : 'おためし'}：スタミナは つかわないよ
-      </p>
-    );
+    if (isDemo()) {
+      return (
+        <p className="text-center text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }} data-testid="sortie-otameshi">デモ：スタミナは つかわないよ</p>
+      );
+    }
+    // おためし・体験：端末のスタミナ（くんれんじょうで たまる）。数だけ 出す
+    return <LocalSortieStamina formation={formation} message={message} short={short} onTraining={onTraining} />;
   }
   const st = sortieStamina(formation, status);
   return (

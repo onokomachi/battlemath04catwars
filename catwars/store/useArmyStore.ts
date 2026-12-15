@@ -152,6 +152,11 @@ export const useArmyStore = create<ArmyStore>()(
     }),
     {
       name: SAVE_KEYS.army,
+      // まだ 育てていない 系統（Lv1・XP 0・戦い 0）は のこさない（読みこみで defaultArmy が うめる）。2026-12-15（セーブの 大きさ）
+      partialize: (s) => ({
+        army: Object.fromEntries(Object.entries(s.army).filter(([, e]) => e.level > 1 || e.xp > 0 || e.totalBattles > 0)),
+        formation: s.formation,
+      }) as unknown as ArmyStore,
       // 古いセーブ（Lv50まで・formation 無し）でも落ちないように うめる
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<ArmyStore>;

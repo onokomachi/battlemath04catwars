@@ -9,7 +9,7 @@
  *   **戦闘の問題（app_id `catwars`・portal/answerSync.ts）とは 別の道**。ここから `catwars` では 送らない。
  * - **おためし・体験版・つないでいないビルド（端末だけモード）**：端末の localStorage にだけ のこす。
  *   kit の createSyncedStorage・flushEvents・サーバの関数（my_skill_state・sanmon_dojo_today）は **一切 呼ばない**（通信 0件）。
- *   スタミナは おためしでは つかわない・たまらない（出撃が 無料なので）。れんしゅう・ふくしゅうの 道具としてだけ 使える。
+ *   スタミナは 端末の中だけで 数える（2026-12-15。portal/trialStamina.ts・training/staminaCore.ts。出撃で へる・ここで たまる）。
  * - **デモは 使えない**（記録もセーブも 送らない きまりなので）。
  * - 1日の上限などの スタミナの数は サーバが決める（ここでは 数えない）。「きょう あと いくつ」は サーバの `sanmon_dojo_today` から。
  * - 端末の記録の鍵は `cw_train_<名乗りの id か local>_<単元アプリ>`（`TRAINING_KEY_PREFIX`）。名乗りごとに 分けて、
@@ -23,6 +23,7 @@ import { PORTAL, isPortalConfigured } from './config';
 import { isDemo } from './demoMode';
 import { TRAINING_KEY_PREFIX, TRAINING_LEARNED_KEY } from './saveKeys';
 import { noteLocalRecord } from './townLedger';
+import { noteLocalStamina } from './trialStamina';
 import {
   applyRecord, emptyState, masteryStreak, todayCorrectCount, dueItems, TEST_ITEM_SUFFIX, MASTERY_STREAK,
   LOGS_CAP_CLASS, LOGS_CAP_LOCAL,
@@ -156,9 +157,15 @@ export function createTraining(deps: TrainingDeps) {
       // 本番テストの記録（項目の名前が TEST_ITEM_SUFFIX で終わる）は「練習の項目」に 混ぜない
       if (!itemKey.endsWith(TEST_ITEM_SUFFIX)) learn(itemKey, rec.skillId);
       const cap = mode() === 'class' ? LOGS_CAP_CLASS : LOGS_CAP_LOCAL;
-      writeState(app, applyRecord(app, readState(app), rec, { id: deps.uuid(), ts: deps.now(), cap }, seeds));
+      const before = readState(app);
+      const wasMastered = (before.mastery[rec.skillId]?.perfectStreak ?? 0) >= MASTERY_STREAK;
+      writeState(app, applyRecord(app, before, rec, { id: deps.uuid(), ts: deps.now(), cap }, seeds));
       // おためし・体験：区画の 4つの 条件の 台帳（本番テストの 8わりの 日・練習した 日）に 足す。通信 0件。学級は サーバが 数える
-      if (mode() === 'local') noteLocalRecord(app, { moduleId: rec.moduleId, skillId: rec.skillId, abandoned: rec.abandoned, detail: rec.detail }, deps.now(), deps.store());
+      if (mode() === 'local') {
+        noteLocalRecord(app, { moduleId: rec.moduleId, skillId: rec.skillId, abandoned: rec.abandoned, detail: rec.detail }, deps.now(), deps.store());
+        // おためし・体験：端末のスタミナ（れんしゅう・ふくしゅうの ノーミスの正解だけ。本番テストの記録は たまらない）。通信 0件
+        if (!itemKey.endsWith(TEST_ITEM_SUFFIX)) noteLocalStamina(app, rec, wasMastered, deps.now(), deps.store());
+      }
       return true;
     },
 

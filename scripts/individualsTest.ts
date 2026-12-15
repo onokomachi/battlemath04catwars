@@ -23,7 +23,7 @@ import { applyIndividualsToConfig, applyQuirkToLine } from '../catwars/individua
 import { useIndividualStore } from '../catwars/store/useIndividualStore';
 import { useTerritoryStore } from '../catwars/store/useTerritoryStore';
 import { settleTerritory } from '../catwars/utils/settleTerritory';
-import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
 import { buildSimConfig } from '../catwars/sim/setup';
 import { territorySetup } from '../catwars/territory/setup';
@@ -184,7 +184,7 @@ console.log('[5] セーブの 大きさ・こわれた セーブ');
   const bundle = exportBundle();
   const bytes = measureBundle(bundle).total;
   check(SAVE_KEYS.individuals === 'catwars-individuals-v1' && !!bundle.stores.individuals, 'サーバに 送る セーブに individuals が 入る');
-  check(bytes <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（30匹ぜんぶ クセ Lv4 でも ${bytes} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(bytes <= SAVE_BUNDLE_RAW_BYTES, `セーブ全体（圧縮の 前）は めやす以内（30匹ぜんぶ クセ Lv4 でも ${bytes} / ${SAVE_BUNDLE_RAW_BYTES}）`);
   st.getState().reset();
   check(importBundle(bundle) && st.getState().list.length === 30 && st.getState().pending?.n === 9099 && st.getState().miss === 4, 'セーブを もどすと 個体が もどる');
   st.getState().reset();

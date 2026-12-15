@@ -18,7 +18,7 @@ import {
 import { applyResearchToConfig, battleFacilityMults, facilityMaxLevel, facilityBuyCost, barracksForUnlock, powerBonusWithResearch } from '../catwars/research/apply';
 import { useResearchStore } from '../catwars/store/useResearchStore';
 import { useTerritoryStore } from '../catwars/store/useTerritoryStore';
-import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, importBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
 import { unlockedFamilies } from '../catwars/utils/battleLoadout';
 import { buildSimConfig } from '../catwars/sim/setup';
@@ -196,7 +196,7 @@ console.log('[5] セーブの 大きさ・こわれた セーブ');
   const bundle = exportBundle();
   const total = measureBundle(bundle).total;
   check(!!bundle.stores.research, 'サーバに 送る セーブに research が 入る');
-  check(total <= SAVE_BUNDLE_TARGET_BYTES, `セーブ全体は めやす以内（${total} / ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(total <= SAVE_BUNDLE_RAW_BYTES, `セーブ全体（圧縮の 前）は めやす以内（${total} / ${SAVE_BUNDLE_RAW_BYTES}）`);
   st.getState().reset();
   check(importBundle(bundle) && completeCount({ r: st.getState().r }) === 15, 'セーブを もどすと 研究が もどる');
   st.getState().reset();

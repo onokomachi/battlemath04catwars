@@ -112,6 +112,15 @@ export const usePlayerStore = create<PlayerStore>()(
     }),
     {
       name: SAVE_KEYS.player,
+      // 端末と サーバの セーブに のこすのは 💠 だけ（2026-12-15。圧縮の とき ついでに）。troops（兵士の 性能表・数）・buildings（はじめの 本部）・lastTick は
+      // どこも 書きかえない 定数だったので のこさない（読みこみで INITIAL_TROOPS・はじめの 本部から もどる）。中身（遊んだ 結果）は かわらない。
+      partialize: (s) => ({ resources: { gold: s.resources.gold } }) as unknown as PlayerStore,
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as { resources?: { gold?: unknown } };
+        const gold = Number(p.resources?.gold);
+        // 前の形（troops・buildings も あった）の セーブも 💠 だけ 読む。maxGold は いつも 定数
+        return { ...current, resources: { gold: Number.isFinite(gold) ? gold : current.resources.gold, maxGold: MAX_CREDITS } };
+      },
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.troops = mergeTroops(Array.isArray(state.troops) ? state.troops : []);

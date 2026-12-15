@@ -30,7 +30,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
   名乗り・ログイン必須・体験版・単元の鍵・デモ（`allowWithout={isDemo}`）の動きは JoinGate のまま。記録は SOLO（前に DUO を選んでいた端末は 開いたときに kit の `forceSolo` で閉じる）。
 
 ## おためし・体験版（SANMON と同じ）
-- 名乗っていない＝**おためし**：全部あそべる。スタミナは使わない。記録・セーブはサーバに送らない。
+- 名乗っていない＝**おためし**：全部あそべる。**スタミナは 端末の中だけで 数える**（くんれんじょうで ためて 出撃で つかう。下の「おためし・体験版の スタミナ」。2026-12-15〜）。記録・セーブはサーバに送らない。
 - **セーブは学級と別**（`saveProfile.ts`）：`SAVE_KEYS` の鍵 ぜんぶ を、学級コードを入れた・消したときに入れかえて 読みなおす。
   しまう先は `catwars_profile_class`／`catwars_profile_trial`、いまの側は `catwars_active_profile`。kit の鍵（`lak_*`）は入れかえない。
   おためしの進み具合は 学級に引きつがない。**CW-5a より前から あそんでいた端末の中身は「おためし」の側**になる（はじめて動いたとき 名乗っていないので）。
@@ -61,7 +61,8 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - **関門**（`gate.ts`）：戦闘は かならず `startSortie` を通る。`CatWars.tsx` の `battleTicket` は 関門が通ったときにしか できず、戦闘の画面は きっぷが無いと出ない。
   - たりない → 出撃できない・「『単元名』の 単元アプリで れんしゅうすると たまるよ」（責めない）
   - 通信できない → 出撃させない（SANMON と同じ：`sanmon_spend` に とどかないと バトルは始まらない）
-  - おためし・体験版・つないでいないビルド → スタミナを使わずに通す
+  - デモ・つないでいないビルド → スタミナを使わずに通す
+  - おためし・体験版（学級コードなし） → **端末のスタミナ**を使う（下の「おためし・体験版の スタミナ」。2026-12-15〜）
 
 ## モードの鍵（`catwars`・CW-5b）
 - **CAT-WARS 専用の鍵 `catwars`**（`config.ts` の `CATWARS_MODE_KEY`）。先生が PRISM の SANMON タブで 学級ごとに開ける。**はじめは閉じている**
@@ -180,10 +181,34 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 - Vercel の本番の環境変数（上の「本番の Vercel に入れる手順」）。
 - 1問の最初のまちがいの型：いまの `apps/` の `onMiss` は 何も わたさないので 入れていない。
 
-## saveBundle の大きさ（`npm run test:portal` の [8]）
+## saveBundle の大きさ・圧縮（2026-12-15。`npm run test:portal` の [8]・[8b]・[14]）
+**サーバに送る形は 圧縮**（ムシカードバトルの `cloudSave.ts` と おなじ：`catwars/portal/saveCodec.ts`）。`catwars_save_put` の `p_data` は `{ v: 2, game: <JSON を gzip → base64>, ver: <セーブの版>, at: <savedAt> }`。
+サーバの表・関数の形は かえない（jsonb のオブジェクトを そのまま あずける。PRISM は 中身を 読まない）。読むほうは **古い形（`{v:1, savedAt, stores}`）も 新しい形も 読む**（`unpackBundle`）。こわれた gzip・知らない版は 取りこまない（端末の セーブを 守る）。
+`CompressionStream`／`DecompressionStream` が 無い 端末は 古い形で 送る（読めなくなる ことは 無い）。古い版の アプリは v:2 を 読まずに 捨てる（こわさない）。
+めやすは **送る形（圧縮ずみ）で 7KB**（`SAVE_BUNDLE_TARGET_BYTES`）・圧縮の前は 24KB（`SAVE_BUNDLE_RAW_BYTES`。ストアに ためすぎない ための 目安）。サーバの上限は 128KB。
+ストアの 中身も へらした（見た目・中身は そのまま。`partialize`）：player は 💠だけ（`maxGold` は 定数から もどす）・campaign は `lossStreak: 0` の行を 書かない・army は 初期値の（Lv1・XP0・戦0）の行を 書かない。
+4週間ぶんの 想定で 圧縮の前 7.2KB → 5.2KB・**送る形 2.4KB**。いちばん 大きい 想定（410項目の study・全章3段・Lv60・15区画・個体30・研究ぜんぶ・伝説ぜんぶ・遠征8週・収集400回）でも **圧縮の前 18.0KB・送る形 6.8KB**（study が 10.4KB で いちばん 大きい）。
+名乗っていない子（おためし・体験・デモ）は 送らない（通信 0件）。
+
+### これより前の 記録（圧縮の前）
 4週間ぶん（まちがえずに 約1500問・59項目・全章3段・遠征4週・なかまの基地の きょうの星）で **6,351 バイト**（めやす 7KB 以下。2026-12-11 に単元が 12→15 になり 6,836 バイト。CW-6a で 遠征 約0.2KB を足して 6KB → 6.5KB。CW-6b の なかまの基地の記録は 約60バイト。サーバは 64KB まで）。CW-5b のときは 6,061 バイト：study 1.6KB・player 1.4KB（`troops` 1KB）・campaign 1.2KB・collection 0.7KB・army 0.5KB・progress 0.35KB。
 CW-5a のときは 15.3KB（`progress.mastery` が 9.2KB。どこからも読まれていなかったので CW-5b で消した）。
 `study`（項目ごとの まちがえずに解いた回数）は 項目の数だけ ふえる（全314項目で 約8KB の見こみ）。ぜんぶ あそびきっても 15KB くらい。
+
+## いちど ひらいた 区画は 閉じなおさない（2026-12-15。3つの ゲームで 1つの 一覧）
+- 区画（CAT-WARS）・マップ（ムシカードバトル）・町（SANMON）の key は おなじ（SANMON の 単元の key）。**いちど ひらいた町の 一覧は サーバの 表 `sanmon_town_open`**（足すだけ。子ども別）で、**3つの ゲームが おなじ 一覧を 読む**。
+- 書くのは これまでも **kit の `fetchSanmonStatus`**（メーターが 開いた町を `sanmon_town_open_mark` で あずける）と、**ゲームが「ひらいた」と 分かった とき kit の `markOpenedTowns`**（CAT-WARS は 月の ちずを ひらいたとき `markOpenedRegions`）。同じ町は 二度 送らない・足すだけ・同じ行は 何も しない。
+- 読むのは **kit の `loadOpenedTowns`**（サーバの `sanmon_town_open_list`。`sanmon_status` の 重い 計算を しない）。openCache の きまり：きょうの 覚え・60秒は 通信しない・失敗は 5秒→最大2分・8秒で 打ち切り。**読めないときは 端末の 覚え（`lak_opened_towns_v1`）・それも 無ければ 空＝4つの 条件で 決める**。ひらいた 区画は 通信障害で 閉じない。
+- **区画を ひらく条件**（`territory/core.ts` の `regionLockOf`）：先生が 閉じた 単元（SOL・体験版に 出していない）は **これまでどおり 閉じる（いちばん 先に 見る）**／そうでなければ「この 端末で ひらいた」または「一覧に ある」または「4つの条件」。`portal/openedTowns.ts` が kit の 新しい関数を 古い kit でも こわれない 形で 呼ぶ（`usePortal` の `opened`・`refreshOpened`・`markOpenedRegions`。アプリの 起動・戻ってきたとき だけ。固定の `setInterval` は 足さない）。
+- 名乗っていない子（おためし・体験・デモ）は 一覧を 読まない・書かない（通信 0件）。試験は `npm run test:territory` の [2b]。
+- サーバの SQL は PRISM の `supabase/sql/2026-12-15-town-open-list.sql`（`sanmon_town_open_list` を 足す。`2026-12-11-sanmon-town-open.sql` の あとに 流す）。アプリ側は 関数が 無くても（読めない＝端末の 覚え）動く。
+
+## おためし・体験版の スタミナ（2026-12-15）
+- 名乗っている子は これまでどおり サーバの スタミナ（SANMON と 共通）。**おためし・体験版（学級コードなし）は 端末の中だけで 同じ きまりで 数える**：`training/staminaCore.ts`（純粋）・`portal/trialStamina.ts`（保存 `cw_train_stamina_v1`）。**デモは これまでどおり スタミナを 使わない**。
+- **たまる**：くんれんじょうの れんしゅう・ふくしゅうの ノーミスの正解（`portal/training.ts` の `record` が 'local' のとき）。kit の `sanmonTrialEarn`（SANMON の おためしと おなじ）：+1・1項目 1日 5まで・熟達した項目は 半分・町は 50まで。数は kit の `SANMON_TRIAL_RULES`。本番テスト・ボス・実力の階段・戦闘の問題・まちがい・とちゅうで やめた記録は たまらない。日づけは 日本時間。
+- **へる**：出撃の関門（`gate.ts` の `deps.local`）。町の えらびかた・1回の数・たりないときの 文は 名乗っている子と おなじ（`sortieStamina`・`shortageMessage`。1回の数は 端末の 熟達から kit の `sanmonBattleCost`）。共通スタミナは 無い。はじめは 0。
+- 画面の 文は「くんれんじょうで スタミナを ためよう」（`PortalCard` の `SortieStamina`・ホームの 説明）。たりないときは「くんれんじょうで スタミナを ためる」ボタン。
+- サーバには 送らない（セーブにも 入れない）・通信 0件。学級コードを 入れると 入れかわる（鍵が `cw_train_` ではじまる）。試験は `npm run test:portal`（`scripts/trialStaminaTest.ts`）。
 
 ## くんれんじょう（訓練場）の 記録の送り方（2026-12-10）
 SANMON の「スタミナ道場」と同じしくみ。くわしいきまりは `docs/REBUILD_SPEC.md` §8。**戦闘の問題の記録（app_id `catwars`）とは 別の道**。
@@ -193,7 +218,7 @@ SANMON の「スタミナ道場」と同じしくみ。くわしいきまりは 
     学級／おためし の セーブの入れかえの 対象（`isProfileKey`）。**サーバに送る セーブ（`saveBundle`）には 入れない**。
   - 読むのは サーバの `sanmon_dojo_today`（きょうの 項目ごとの分・熟達・cap）と `my_skill_state`（じぶんの記録）と `sanmon_status`（スタミナ）。数えるのは サーバ。
   - 解いたあとの 読みなおしは `portal/usePortal.ts` の `refreshStatus`（スタミナだけ）。間かくは `portal/netPolicy.ts`（8秒・失敗は 最大2分）。
-- **おためし・体験版・つないでいないビルド**：`cw_train_local_<単元アプリ>` に 端末だけ。サーバの関数は 呼ばない（通信 0件）。**デモは 受けない**。
+- **おためし・体験版・つないでいないビルド**：`cw_train_local_<単元アプリ>` に 端末だけ。サーバの関数は 呼ばない（通信 0件）。**デモは 受けない**。おためし・体験は ここで 解いた 正解が 端末の スタミナに なる（`cw_train_stamina_v1`）。
 - 試験：`npm run test:training`（記録の app_id・名乗りごとの分離・通信 0件・数え方・セーブの入れかえ）。
 
 ## 読めないときは 閉じる（2026-12-10。kit 0.38〜）

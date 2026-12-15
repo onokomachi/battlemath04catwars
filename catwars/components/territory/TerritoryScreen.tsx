@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { training } from '../../portal/training';
-import { usePortal, beginScope, refreshStatusSoft } from '../../portal/usePortal';
+import { usePortal, beginScope, refreshStatusSoft, markOpenedRegions } from '../../portal/usePortal';
 import { isDemo } from '../../portal/demoMode';
 import { useTerritoryStore } from '../../store/useTerritoryStore';
 import { REGIONS, regionUnitName, type RegionDef } from '../../territory/regions';
@@ -118,6 +118,8 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
   const save = useTerritoryStore();
   const { view: scope, pending } = useScopeView();
   const status = usePortal((s) => s.status);
+  /** いちど ひらいた 区画（サーバの 一覧 ∪ 端末の 覚え。portal/openedTowns.ts）。通信障害でも ひらいた 区画は 閉じない */
+  const opened = usePortal((s) => s.opened);
   /** 開いたとき・タブに もどったときだけ 数えなおす（固定の setInterval は 使わない） */
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -129,15 +131,20 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
   }, []);
   const gate = useMemo(() => currentRegionGate(), [status, tick, save.open.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   const locks = useMemo(
-    () => Object.fromEntries(REGIONS.map((r) => [r.key, regionLockOf(r.key, scope, gate, save)])) as Record<string, RegionLock>,
-    [scope, gate, save.open],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => Object.fromEntries(REGIONS.map((r) => [r.key, regionLockOf(r.key, scope, gate, save, opened)])) as Record<string, RegionLock>,
+    [scope, gate, save.open, opened],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   // いちど ひらいた 区画は 閉じなおさない（セーブに のこす。デモ・読めないときは 足さない）
   useEffect(() => {
-    if (gate.kind !== 'class' || scope.down) return;
-    const now = REGIONS.filter((r) => regionLockOf(r.key, scope, gate, { open: [] }) === null).map((r) => r.key);
+    if (gate.kind === 'all' || scope.down) return;
+    const now = REGIONS.filter((r) => regionLockOf(r.key, scope, gate, { open: [] }, opened) === null).map((r) => r.key);
     if (now.length > 0) useTerritoryStore.getState().noteOpen(now);
-  }, [gate, scope]);
+    // サーバの「ひらいた 一覧」にも 足す（名乗っている子だけ。サーバが まだ 知らない 区画だけ 1回で あずける。失敗しても つづける）
+    const saved = useTerritoryStore.getState().open.filter((k) => !scope.open || scope.open.includes(k));
+    // はじめから ひらいている 区画（always。アプリの 無い 町）は あずけない（kit の fetchSanmonStatus と同じ）
+    const keep = [...new Set([...now, ...saved])].filter((k) => !(gate.kind === 'class' && gate.towns[k]?.always));
+    if (keep.length > 0) void markOpenedRegions(keep);
+  }, [gate, scope, opened]);
 
   const flags = flagCount(save);
   const openCount = REGIONS.filter((r) => !locks[r.key]).length;

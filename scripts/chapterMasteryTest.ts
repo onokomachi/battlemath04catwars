@@ -25,7 +25,7 @@ import { useStudyStore } from '../catwars/store/useStudyStore';
 import { CAMPAIGN } from '../catwars/data/campaign';
 import { DEMO_KEY } from '../catwars/portal/demoMode';
 import { SAVE_KEYS } from '../catwars/portal/saveKeys';
-import { exportBundle, measureBundle, SAVE_BUNDLE_TARGET_BYTES } from '../catwars/portal/saveBundle';
+import { exportBundle, measureBundle, SAVE_BUNDLE_RAW_BYTES } from '../catwars/portal/saveBundle';
 import { DetRNG } from '../catwars/sim/rng';
 
 let fails = 0;
@@ -217,7 +217,7 @@ console.log('[7] 通信しない・記録の形は かえない');
   reset();
   useCampaignStore.setState({ masteryMet: CAMPAIGN.map((c) => c.id), clearedChapters: CAMPAIGN.map((c) => c.id) });
   const sz = measureBundle(exportBundle());
-  check(sz.byStore.campaign > 0 && sz.total <= SAVE_BUNDLE_TARGET_BYTES, `サーバに送る セーブ：全章 のこしても campaign ${sz.byStore.campaign} バイト・ぜんぶで ${sz.total} バイト（めやす ${SAVE_BUNDLE_TARGET_BYTES}）`);
+  check(sz.byStore.campaign > 0 && sz.total <= SAVE_BUNDLE_RAW_BYTES, `サーバに送る セーブ：全章 のこしても campaign ${sz.byStore.campaign} バイト・ぜんぶで ${sz.total} バイト（めやす ${SAVE_BUNDLE_RAW_BYTES}）`);
   reset();
 }
 

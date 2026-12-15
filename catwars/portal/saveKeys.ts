@@ -80,3 +80,9 @@ export const TRAINING_LEARNED_KEY = `${TRAINING_KEY_PREFIX}learned`;
  * 学級／おためし の 入れかえの 対象（学級は サーバが 数えるので この台帳は 学級では 使わない）。
  */
 export const TOWN_LEDGER_KEY = `${TRAINING_KEY_PREFIX}ledger_v1`;
+/**
+ * おためし・体験（学級コードなし）の 端末のスタミナ（2026-12-15。portal/trialStamina.ts・training/staminaCore.ts）。
+ * くんれんじょうの 正解で たまり、出撃で へる。**端末にだけ のこす**（サーバには 送らない・セーブに 入れない）。
+ * 鍵が TRAINING_KEY_PREFIX ではじまるので 学級／おためし の 入れかえの 対象（学級は サーバの スタミナを 使うので この台帳は 学級では 使わない）。
+ */
+export const TRIAL_STAMINA_KEY = `${TRAINING_KEY_PREFIX}stamina_v1`;
