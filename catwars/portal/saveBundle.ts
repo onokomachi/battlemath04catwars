@@ -22,6 +22,7 @@ import { useCollectionStore } from '../store/useCollectionStore';
 import { useExpeditionStore } from '../store/useExpeditionStore';
 import { useFriendStore } from '../store/useFriendStore';
 import { useTerritoryStore } from '../store/useTerritoryStore';
+import { useIndividualStore } from '../store/useIndividualStore';
 
 export const SAVE_BUNDLE_VERSION = 1;
 /**
@@ -49,6 +50,7 @@ export const STORES: Record<SaveStoreId, PersistedStore> = {
   expedition: useExpeditionStore as unknown as PersistedStore,
   friend: useFriendStore as unknown as PersistedStore,
   territory: useTerritoryStore as unknown as PersistedStore,
+  individuals: useIndividualStore as unknown as PersistedStore,
 };
 
 export interface SaveBundle {

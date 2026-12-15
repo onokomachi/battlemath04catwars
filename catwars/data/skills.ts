@@ -36,6 +36,8 @@ export interface SkillEffects {
   // 魔法
   /** 盾持ちへの ダメージに さらに掛ける */
   vsGuardMult?: number;
+  /** ボスへの ダメージに掛ける（個体の「ボスキラー」。individuals/apply.ts が 試合の前に 焼きこむ。ふつうの スキルには 無い） */
+  vsBossMult?: number;
   /** あたった敵の まわり（splashRadius）の ほかの敵にも この割合 */
   splashPct?: number; splashRadius?: number;
   /** この種類の敵が preferRadius 以内にいると 先にねらう */

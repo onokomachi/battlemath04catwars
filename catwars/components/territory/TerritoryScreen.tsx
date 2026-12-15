@@ -18,6 +18,7 @@ import {
 } from '../../territory/core';
 import { currentRegionGate } from '../../territory/status';
 import { BossArt } from '../../territory/BossArt';
+import { RescueChanceNote } from '../individuals/IndividualParts';
 import { Button, Chip, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
@@ -147,6 +148,7 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
             月を 15の 区画に わけたよ。区画の 条件は SANMON の 町と おなじ。「くんれんじょう」で れんしゅう・ほんばんテスト・じつりょくの かいだんを すすめると ひらく。
             ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。
           </Notice>
+          <RescueChanceNote />
           {pending && <p className="text-cw-14 text-center py-2" style={{ color: 'var(--cw-fg-2)' }} data-testid="territory-loading">区画を しらべているよ…</p>}
           {locked && <p className="flex items-center justify-center gap-1.5 text-cw-14 font-bold text-center" style={{ color: 'var(--cw-danger)' }}><Icon name="lock" size={18} />{locked}</p>}
           <div className="grid grid-cols-1 min-[760px]:grid-cols-2 gap-3 pb-4">
