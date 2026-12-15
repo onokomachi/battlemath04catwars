@@ -285,6 +285,9 @@ interface Props {
     introExtra?: React.ReactNode;
     /** 問題を 1問 とくたび（単元の key・まちがえずに といたか）。月の ちずの 研究の 数えに 使う */
     onAnswered?: (unitKey: string, perfect: boolean) => void;
+    /** パトロール（段階5）：引ける カードの まいすう（章の きまりを おきかえる）と、出す 問題の 項目（dueKey 形式）の しぼりこみ */
+    cardLimit?: number | null;
+    focus?: readonly string[];
   };
   /** 試合の前に SimConfig を書きかえる（遠征のルール。sim の外で1回だけ。決定的な関数を わたす） */
   tuneConfig?: (cfg: SimConfig) => SimConfig;
@@ -437,6 +440,8 @@ export const BattleScene: React.FC<Props> = ({
   const me = simState.players[localPlayer];
   const entities = simState.entities;
   const gold = me.energy;
+  /** 引ける カードの まいすう（パトロールは 3まい。ほかは 章・段の きまり） */
+  const activeCardLimit: number | null = expedition?.cardLimit !== undefined ? expedition.cardLimit : cardLimitFor(chapter, tier, assistLevel);
   /** いま盤上にいる敵の シールドの合計（ふくしゅうカードを出す） */
   const shieldLayers = entities.reduce((a, e) => a + (e.team === 'DEFENDER' ? (e.shield ?? 0) : 0), 0);
   const battleResult: 'WIN' | 'LOSE' | null =
@@ -1018,7 +1023,8 @@ export const BattleScene: React.FC<Props> = ({
            }}
            shieldLayers={shieldLayers}
            onShieldBreak={() => { shieldsBrokenRef.current += 1; issue({ type: 'BREAK_SHIELD', player: localPlayer }); }}
-           cardLimit={isPvp ? null : cardLimitFor(chapter, tier, assistLevel)}
+           cardLimit={isPvp ? null : activeCardLimit}
+           focus={expedition?.focus}
            onSwap={isPvp ? undefined : (nth) => issue({ type: 'PENALTY_SPAWN', player: localPlayer, count: swapEnemyCount(nth) })}
            strip={compact}
          />
@@ -2098,10 +2104,10 @@ export const BattleScene: React.FC<Props> = ({
                <p className="text-cw-14 leading-relaxed mb-2" style={{ color: 'var(--cw-fg)' }}>▸ {chapter.briefing}</p>
                <p className="text-cw-14 leading-relaxed mb-3" style={{ color: 'var(--cw-reward)' }}><Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />{chapter.hint}</p>
                {expedition?.introExtra}
-               {!isPvp && cardLimitFor(chapter, tier, assistLevel) != null && (
+               {!isPvp && activeCardLimit != null && (
                  <p className="cw-tone-danger text-cw-14 leading-relaxed mb-3 p-3 rounded-cw-md" data-testid="briefing-card-limit"
                    style={{ background: 'var(--tone-bg)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)', color: 'var(--cw-fg)' }}>
-                   この たたかいの カードは {cardLimitFor(chapter, tier, assistLevel)} まいまで。まちがえずに とくほど ⚡ が ふえて、たくさん 出撃できるよ
+                   この たたかいの カードは {activeCardLimit} まいまで。まちがえずに とくほど ⚡ が ふえて、たくさん 出撃できるよ
                  </p>
                )}
 

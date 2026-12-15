@@ -28,6 +28,8 @@ export const SAVE_KEYS = {
   research: 'catwars-research-v1',
   /** 伝説の 宇宙ネコ（出会い・撃退・試練・仲間。2026-12-15 段階4。store/useLegendStore.ts）。サーバのセーブに入る（約 0.1KB） */
   legends: 'catwars-legends-v1',
+  /** パトロール（わすれかけ ミニ戦）の きょう ごほうびを もらった 日・回数（2026-12-15 段階5。store/usePatrolStore.ts）。サーバのセーブに入る（約 15バイト） */
+  patrol: 'catwars-patrol-v1',
   /** 学級ポータルへ まだ送れていない 1問の記録（直近500件。portal/outbox.ts）。ストアではない・サーバのセーブには入れない */
   outbox: 'catwars-portal-outbox',
   /**

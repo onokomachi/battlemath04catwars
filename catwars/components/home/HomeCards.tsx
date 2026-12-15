@@ -77,3 +77,10 @@ export const VersusCard: React.FC<{ locked?: string | null; onOpen: () => void }
     lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
 );
 
+
+/** ホームの パトロールの カード（わすれかけを 3問の ミニ戦で まわる。きょうの ごほうびは 1回だけ） */
+export const PatrolCard: React.FC<{ rewarded: boolean; locked?: string | null; onOpen: () => void }> = ({ rewarded, locked, onOpen }) => (
+  <Card icon="helmet" tone="cat" title="パトロール" data-testid="patrol-card"
+    sub={rewarded ? 'きょうの ごほうびは もらったよ。また あした' : 'わすれかけを 3問の ミニ戦で まわろう（きょう 1回の ごほうび）'}
+    lockReason={locked ?? undefined} locked={!!locked} onClick={onOpen} />
+);
