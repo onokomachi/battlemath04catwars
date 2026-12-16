@@ -10,13 +10,14 @@
  *   [6] セーブの入れかえ：くんれんじょうの記録も 学級／おためし で まざらない・サーバに送る セーブには 入らない
  *   [7] 道の分け：戦闘の記録（catwars）と くんれんじょうの記録（単元アプリ）が まざらない（ソース）・画面のきまり
  *   [8] つなぎ：案内役・体験版の あつかい・スタミナの案内・通信の間かく
+ *   [9] ヒント：区画の 条件の 進み・単元の きょう あと いくつ・熟達まで あと k回（名乗り・おためし 両方）。数は 読むだけ
  */
 import { memLocal, MemStorage } from './lib/memStorage';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createSyncedStorage } from 'learning-app-kit/sync';
 import { CATALOGS, lookupSkill } from 'learning-app-kit/catalog';
-import { SANMON_UNITS } from 'learning-app-kit/sanmon';
+import { SANMON_UNITS, SANMON_RULES, SANMON_TRIAL_RULES, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { APP_ROUNDS } from '../apps/registry';
 import {
   trainingItems, townsOfSkill, applyRecord, emptyState, masteryStreak, remainingToday, provisionalGain, isMasteredItem, dueItems, localMastered,
@@ -32,6 +33,12 @@ import { catwarsTrialKeyOf } from '../catwars/portal/trialFeatures';
 import { shortageMessage } from '../catwars/portal/stamina';
 import { jitter, backoffDelay } from '../catwars/portal/netPolicy';
 import { PACK_UNITS } from '../catwars/learn/gradePack';
+import { regionLockOf, gateFromStatus, type ScopeView } from '../catwars/territory/core';
+import { statusFromLedger, emptyLedger, applyRecord as applyLedger } from '../catwars/training/ledgerCore';
+import { readTrialStamina } from '../catwars/portal/trialStamina';
+import {
+  regionHint, regionLine, partOf, sortUnitKeys, localTodayOf, unitLeft, unitStaminaLine, itemStaminaChip, streakLeft, masteryNote, masteryMatters,
+} from '../catwars/training/hints';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => { console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`); if (!ok) fails++; };
@@ -324,6 +331,100 @@ console.log('[8] つなぎ');
   check(/READ_GAP_MS = 8000/.test(sc) && /READ_RETRY_MAX_MS = 120_000/.test(sc), '読みなおしの 間かく：8秒・失敗は 最大2分（SANMON の 通信の間かくの きまり）');
   check(!/refreshPortal/.test(sc.replace(/\/\*[\s\S]*?\*\//g, '')), '解くたびに モードまでは 読まない（スタミナだけ）');
   void CATALOGS; void SANMON_UNITS;
+}
+
+// ── [9] ──
+console.log('[9] くんれんじょうの ヒント（区画の 条件・きょう あと いくつ・熟達まで あと k回。名乗り・おためし 両方）');
+{
+  const OPEN_SCOPE: ScopeView = { open: null, down: false };
+  const E = { open: [] as string[] };
+  const fraction = SANMON_UNITS.find((u) => u.key === 'fraction')!;
+  const skillsOf = (key: string): string[] => {
+    const u = SANMON_UNITS.find((x) => x.key === key)!;
+    return (CATALOGS[u.appId!]?.modules ?? []).filter((m) => !u.modules || u.modules.includes(m.module_id)).flatMap((m) => m.skills.map((s) => s.skill_id));
+  };
+  const need = Math.ceil(skillsOf('fraction').length * SANMON_RULES.practiceRatio);
+  const mkStatus = (o: { mastered: number; testDays?: number; trial?: number; days?: number }): SanmonStatus => ({
+    stamina: 0, earnedToday: 0,
+    apps: { [fraction.appId!]: { mastered: skillsOf('fraction').slice(0, o.mastered), tests: { [fraction.testSkill ?? 'mock-test']: o.testDays ?? 0 }, trial: o.trial ?? 0, solo_days: o.days ?? 0 } },
+  });
+  const hintOfStatus = (st: SanmonStatus) => regionHint(regionLockOf('fraction', OPEN_SCOPE, gateFromStatus(st), E));
+
+  // 名乗っている子（サーバの status → kit の sanmonUnits → 4つの 条件）
+  const h0 = hintOfStatus(mkStatus({ mastered: 0 }));
+  check(h0.kind === 'town' && h0.parts.length === 4 && h0.unmet === 4 && !h0.near, '学級：はじめは 4つとも まだ・あと すこし では ない');
+  check(h0.kind === 'town' && h0.parts[0].text === `0/${need}` && h0.parts[0].label === '熟達' && h0.parts[1].text === `0/${SANMON_RULES.testPassDays}日` && h0.parts[3].text === `0/${SANMON_RULES.soloDays}日`, `学級：熟達 0/${need}・テスト 0/3日・れんしゅうの 日 0/3日（数は kit の きまり）`);
+  const h3 = hintOfStatus(mkStatus({ mastered: need, testDays: 3, trial: 0.5, days: 2 }));
+  check(h3.kind === 'town' && h3.unmet === 1 && h3.near && h3.parts.find((p) => !p.done)?.key === 'days', '学級：条件が あと 1つ（れんしゅうの 日）→ near（あと すこしで 区画が ひらく）');
+  check(h3.kind === 'town' && partOf(h3, 'practice')?.text === '✓' && partOf(h3, 'trial')?.text === '✓' && partOf(h3, 'days')?.text === '2/3日', '学級：そろった 条件は ✓・のこりは 数');
+  const hAll = hintOfStatus(mkStatus({ mastered: need, testDays: 3, trial: 0.5, days: 3 }));
+  check(hAll.kind === 'open' && regionLine(hAll) === '区画は ひらいたよ', '学級：4つ そろうと 区画は ひらいている（条件の しるしは 出さない）');
+  check(regionHint(regionLockOf('fraction', { open: ['div1'], down: false }, gateFromStatus(mkStatus({ mastered: 0 })), E)).kind === 'teacher', '先生が 閉じた 単元は teacher');
+  check(regionHint(regionLockOf('fraction', OPEN_SCOPE, { kind: 'unavailable' }, E)).kind === 'unavailable', '読めない ときは unavailable（条件を 出さない）');
+  check(regionHint(regionLockOf('fraction', OPEN_SCOPE, gateFromStatus(mkStatus({ mastered: 0 })), { open: ['fraction'] })).kind === 'open', 'いちど ひらいた 区画は ひらいている');
+  check(masteryMatters(h0) && masteryMatters(h3) === false && !masteryMatters(hAll), '熟達が 区画に かかわる のは「熟達の 条件が まだ」のときだけ');
+
+  // おためし・体験（端末の 台帳 → 同じ 形 → kit の sanmonUnits）
+  const lg = emptyLedger();
+  const ls0 = hintOfStatus(statusFromLedger(lg, PACK_UNITS.map((u) => u.appId), () => [], () => 0));
+  check(ls0.kind === 'town' && ls0.unmet === 4, 'おためし：台帳が 空なら 4つとも まだ');
+  const sk = skillsOf('fraction');
+  applyLedger(lg, 'bunsuu4', { moduleId: 'compare', skillId: 'cmp-same' }, '2026-12-01');
+  applyLedger(lg, 'bunsuu4', { moduleId: 'compare', skillId: 'cmp-same' }, '2026-12-02');
+  const ls1 = hintOfStatus(statusFromLedger(lg, PACK_UNITS.map((u) => u.appId), () => sk.slice(0, need), () => 0.5));
+  check(ls1.kind === 'town' && partOf(ls1, 'days')?.text === '2/3日' && partOf(ls1, 'practice')?.done === true && partOf(ls1, 'trial')?.done === true && partOf(ls1, 'test')?.text === `0/${SANMON_RULES.testPassDays}日`, 'おためし：れんしゅうの 日 2/3日・熟達 ✓・かいだん ✓（端末の 記録から）');
+  check(ls1.kind === 'town' && ls1.unmet === 2 && !ls1.near, 'おためし：のこり 2つ は まだ near では ない');
+
+  // 並び：わすれかけ → あと すこし → もとの 順（安定）
+  const order = sortUnitKeys(['a', 'b', 'c', 'd', 'e'], (k) => (k === 'e' ? 2 : 0), (k) => k === 'c' || k === 'd');
+  check(order.join('') === 'ecdab', `並び：わすれかけ(e) → あと すこし(c,d) → もとの 順(a,b)（${order.join('')}）`);
+  check(sortUnitKeys(['x', 'y', 'z'], () => 0, () => false).join('') === 'xyz', '並び：ヒントが 無ければ もとの 順');
+
+  // きょう あと いくつ（名乗り：サーバの today／おためし：端末の スタミナ）
+  const items = trainingItems(registry, 'fraction');
+  check(items.length >= 3, `分数の 項目 ${items.length}こ`);
+  const k0 = `${items[0].app}|${items[0].skills[0]}`;
+  const serverToday: TrainingToday = { earned: { [k0]: 2 }, mastered: new Set(), cap: 5 };
+  const ul = unitLeft(items, serverToday, {}, 10, 50);
+  check(ul.sum === items.length * 5 - 2 && ul.left === Math.min(ul.sum, 40) && !ul.full, `名乗り：単元の きょう あと＝項目の 残りの 合計（町の あき 40 で 切る）：${ul.left}`);
+  check(unitLeft(items, serverToday, {}, 50, 50).full && unitLeft(items, serverToday, {}, 50, 50).left === 0, '町が まんタン → あき 0・full');
+  check(unitLeft(items, serverToday, { [k0]: 1 }, 10, 50).sum === ul.sum - 1, '「さっき ためた分」も 引く');
+  check(unitLeft(items, serverToday, {}, 47, 50).left === 3, '町の あきが 少ないと そこで 切る（47/50 → あと 3）');
+  const lt = localTodayOf({ earned: { [k0]: 5 } }, new Set([`${items[1].app}|${items[1].skills[0]}`]));
+  check(lt.cap === SANMON_TRIAL_RULES.perSkillDaily && remainingToday(items[0], lt, {}) === 0 && remainingToday(items[2], lt, {}) === SANMON_TRIAL_RULES.perSkillDaily && isMasteredItem(items[1], lt), `おためし：1日の上限は kit の SANMON_TRIAL_RULES（${lt.cap}）・上限まで たまった項目は 0・熟達は 端末の 記録`);
+  check(unitStaminaLine({ loading: true, left: 5, full: false }) === null, '読めていない ときは 出さない');
+  check(unitStaminaLine({ loading: false, left: 7.5, full: false })?.text === 'きょう あと 7.5 たまる' && unitStaminaLine({ loading: false, left: 0, full: false })?.kind === 'done' && unitStaminaLine({ loading: false, left: 0, full: true })?.kind === 'full', '単元の 一行：あと N たまる／きょうの ぶんは たまった／町が まんタン');
+  check(itemStaminaChip({ loading: false, left: 3, townFull: false }).text === 'きょう あと 3' && itemStaminaChip({ loading: false, left: 0, townFull: false }).kind === 'done' && itemStaminaChip({ loading: false, left: 3, townFull: true }).kind === 'full' && itemStaminaChip({ loading: true, left: 3, townFull: false }).kind === 'loading', '項目の 札：あと N／もう たまった／まんタン／…');
+
+  // おためし：本物の 流れ（training.record → 端末の スタミナ → ヒント）
+  memLocal.clear();
+  const NOW = 1_700_000_000_000;
+  const trl = createTraining({
+    configured: () => true, studentId: () => null, isDemo: () => false, isTrial: () => false, store: () => memLocal as never,
+    makeStorage: () => { throw new Error('おためしで kit の createSyncedStorage を 作った'); },
+    fetchToday: async () => null, fetchRows: async () => null, uuid: (() => { let n = 0; return () => `h${++n}`; })(), now: () => NOW,
+  });
+  const it1 = items.find((i) => i.skills[0] === 'cmp-same')!;
+  const ok = { moduleId: 'compare', skillId: 'cmp-same', label: 'x', correct: true, mistakes: 0 };
+  trl.record(it1.app, it1.key, ok); trl.record(it1.app, it1.key, ok);
+  const lsAfter = readTrialStamina(NOW, memLocal as never);
+  const td2 = localTodayOf(lsAfter, new Set(trl.masteredSkills(it1.app).map((s) => `${it1.app}|${s}`)));
+  check(remainingToday(it1, td2, {}) === SANMON_TRIAL_RULES.perSkillDaily - 2, `おためし：2問 ノーミス → その項目は きょう あと ${SANMON_TRIAL_RULES.perSkillDaily - 2}`);
+  check(Object.values(lsAfter.towns).reduce((a, b) => a + b, 0) === 2, 'おためし：町の スタミナも 2（端末の 中だけ）');
+  check(streakLeft(it1, trl.masteryStreak) === MASTERY_STREAK - 2, `熟達まで あと ${MASTERY_STREAK - 2}回 ノーミス（5れんぞくの うち 2）`);
+  for (let i = 0; i < 3; i++) trl.record(it1.app, it1.key, ok);
+  check(streakLeft(it1, trl.masteryStreak) === 0 && isMasteredItem(it1, localTodayOf(readTrialStamina(NOW, memLocal as never), new Set(trl.masteredSkills(it1.app).map((s) => `${it1.app}|${s}`)))), '5れんぞくで あと 0回・熟達ずみ');
+  trl.record(it1.app, it1.key, { ...ok, correct: false, mistakes: 1 });
+  check(streakLeft(it1, trl.masteryStreak) === MASTERY_STREAK, 'まちがえると つづけて ノーミスは 0 から（あと 5回）');
+  check(streakLeft({ app: 'bai', skills: ['eh-judge', 'eh-fix'] }, (_a, s) => (s === 'eh-fix' ? 0.6 : 0.2)) === 2, '名前が いくつかの 項目は いちばん すすんだ 名前で 引く');
+  check(masteryNote({ mastered: true, left: 0 })?.kind === 'done' && masteryNote({ mastered: false, left: 3 })?.kind === 'left' && masteryNote({ mastered: false, left: null }) === null && masteryNote({ mastered: false, left: 0 }) === null, '熟達の 一言：熟達ずみ／あと k回／読めていない ときは 出さない');
+
+  // 画面の きまり（ソース）：新しい 通信を 足さない・数を 作らない
+  const sc = src('catwars/components/training/TrainingScreen.tsx').replace(/\/\*[\s\S]*?\*\//g, '');
+  const hs = src('catwars/training/hints.ts');
+  check(!/fetch\(|createSyncedStorage|supabase|sanmon_/.test(hs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'hints.ts は 通信しない・サーバの関数を 呼ばない（純粋）');
+  check(/regionLockOf\(/.test(sc) && /currentRegionGate\(\)/.test(sc) && !/practiceRatio|testPassDays|soloDays|trialRatio/.test(sc + hs), '区画の 条件は regionLockOf（kit の sanmonUnits）を 読むだけ。ここで 数を 決めない');
+  check(!/text-\[1[01]px\]|text-xs\b|#[0-9a-fA-F]{3,6}\b/.test(sc.replace(/'#'/g, '')), '画面：12px 未満の 字・16進の 色を 足さない');
 }
 
 console.log(fails === 0 ? '\nぜんぶ 合格' : `\n${fails} こ 不合格`);

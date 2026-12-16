@@ -20,9 +20,15 @@ const loadCatWars = () => import('./catwars/components/CatWars').then((m) => ({ 
 const CatWars = React.lazy(loadCatWars);
 void loadCatWars();
 
+/**
+ * 確かめ用の 近道：`window.__cwSkipIntro = true`（Playwright の addInitScript だけが 立てる）なら オープニング・タイトルを とばして ホームから はじめる。
+ * オープニングは 毎回・タイトルは GAME START を 押すまで 進まないので、ほかの e2e は これで ホームまで 早く 行く。ふつうの 子は 立てない。
+ */
+const skipIntroForTest = (): boolean => (window as unknown as { __cwSkipIntro?: boolean }).__cwSkipIntro === true;
+
 /** オープニング → タイトル → ホーム。おわるまで ホーム・名乗りの入力・案内役は 出さない（かさならない） */
 const Root: React.FC = () => {
-  const [introDone, setIntroDone] = useState(false);
+  const [introDone, setIntroDone] = useState(skipIntroForTest);
   const blocked = trialBlocked();
   const showIntro = !blocked && !introDone;
   return (

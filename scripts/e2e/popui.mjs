@@ -61,7 +61,7 @@ async function rules(page, label) {
 let bad = 0;
 for (const [tag, opts] of [['ipad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
   const ctx = await browser.newContext(opts);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   await page.route('**/fake.supabase.co/**', handle);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e.message)));

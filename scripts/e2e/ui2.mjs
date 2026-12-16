@@ -51,7 +51,8 @@ async function newPage(opts) {
     try {
       localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
       const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-      localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, sortie: d, victory: d }));
+      window.__cwSkipIntro = true;
+      localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ sortie: d, victory: d }));
     } catch { /* */ }
   }, ALL_GUIDES);
   const page = await ctx.newPage(); curPage = page;
