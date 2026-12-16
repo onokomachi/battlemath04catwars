@@ -54,7 +54,7 @@ async function newPage(contextOptions, { guide = false, dex = false } = {}) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript(({ seen, dex, fams, enemies }) => {
     try {
-      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
+      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true;
       if (dex) {
         const cats = fams.flatMap((f) => [1, 2, 3].map((s) => `${f}:${s}`));
         localStorage.setItem('catwars-collection-v1', JSON.stringify({ state: { cats, enemySeen: enemies }, version: 0 }));

@@ -64,7 +64,7 @@ async function newPage(contextOptions, seedStores = {}) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript(([seen, stores]) => {
     try {
-      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
+      localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true;
       for (const [k, v] of Object.entries(stores)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ state: v, version: 0 }));
     } catch { /* */ }
   }, [ALL_GUIDES, seedStores]);

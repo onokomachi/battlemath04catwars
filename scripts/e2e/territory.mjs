@@ -63,7 +63,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
-  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv })); } catch { /* */ } }, ALL_GUIDES);
+  await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

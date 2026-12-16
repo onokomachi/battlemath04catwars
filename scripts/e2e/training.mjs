@@ -99,7 +99,7 @@ async function newPage(viewport, { student = true, server, seen = [...ALL_GUIDES
         localStorage.setItem('catwars_init_done', '1');
         if (s) localStorage.setItem('lak_student_v1', JSON.stringify(s));
         localStorage.setItem('lak_join_choice_v1', s ? 'named' : 'anonymous');
-        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const pv = JSON.parse(localStorage.getItem('catwars-popvideo-v1') || '{}'); localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ opening: d, title: d, ...pv }));
+        localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true;
         if (demo) { localStorage.setItem('catwars_demo_v1', '1'); localStorage.setItem('catwars_active_profile', 'demo'); }
       }
     } catch { /* */ }

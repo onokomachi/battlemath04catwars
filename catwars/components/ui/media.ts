@@ -6,7 +6,8 @@
 export const MEDIA_BASE = 'https://learning-media-snowy.vercel.app/videos/catwars';
 
 /** 動画の名前（置き場の `<name>.webm`（先）→ `<name>.mp4`） */
-export type PopVideoName = 'home-loop' | 'opening' | 'sortie' | 'victory' | 'evolve' | 'capsule-open' | 'guide-hello';
+/** `opening2`＝オープニング（1st・2nd をつないだ 17.8秒・720p・音つき。2026-12-16。古い `opening` は 置き場に のこす） */
+export type PopVideoName = 'home-loop' | 'opening' | 'opening2' | 'sortie' | 'victory' | 'evolve' | 'capsule-open' | 'guide-hello';
 
 export const popVideoUrls = (name: PopVideoName): { webm: string; mp4: string } => ({
   webm: `${MEDIA_BASE}/${name}.webm`,
