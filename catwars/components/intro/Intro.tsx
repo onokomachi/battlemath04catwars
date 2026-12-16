@@ -120,7 +120,9 @@ const Title: React.FC<{ onDone: () => void; onReplay: () => void }> = ({ onDone,
       {/* タイトルの 絵 */}
       <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center">
         {imgOk ? (
-          <img src={TITLE_ART} alt="CAT-WARS" draggable={false} className="w-full max-h-full object-contain" onError={() => setImgOk(false)} />
+          // タイトルの ループ動画（2026-12-16。音なし）。出ない（動きを減らす・データ節約・読めない）あいだは 同じ 絵
+          <PopVideo name="title-loop" loop className="w-full max-h-full object-contain" data-testid="intro-title-video"
+            fallback={<img src={TITLE_ART} alt="CAT-WARS" draggable={false} className="w-full max-h-full object-contain" onError={() => setImgOk(false)} />} />
         ) : (
           <h1 className="cw-logo text-cw-40 leading-none">CAT-WARS</h1>
         )}
