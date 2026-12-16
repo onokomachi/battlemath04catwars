@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * 動画の 差しこみ口（ui/PopVideo）の 確かめ（2026-12-14）。Playwright。体験版（#trial）・スマホ縦。
  *
@@ -54,6 +55,7 @@ async function handle(route) {
 async function open({ media, reducedMotion, saveData, intro, mobile = true }) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
   await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); } catch { /* */ } }, ALL_GUIDES);
+  await seedTrialStamina(ctx);
   // オープニング・タイトルは 別の 試験（E）で 見る。ほかの 試験は その日の 分を 見たことに して ホームまで 早く すすむ
   if (!intro) await ctx.addInitScript(() => { try { window.__cwSkipIntro = true; } catch { /* */ } });
   if (saveData) await ctx.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }); });

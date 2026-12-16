@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * 月の ちず（15区画）＋ くんれんじょう（道場）の通しの確かめ（2026-12-14）。Playwright。体験版（#trial＝名乗らない・端末だけ）で。
  *
@@ -64,6 +65,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ } }, ALL_GUIDES);
+  await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
@@ -171,7 +173,7 @@ for (const [tag, opts] of [
     await tid(page, 'training-units').waitFor();
     await tid(page, 'training-back').click({ force: true });   // 月の ちずへ
     await tid(page, 'territory-screen').waitFor();
-    if (process.env.DEBUG) console.log(await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.includes('train')).map((k) => [k, localStorage.getItem(k).slice(0, 300)]))), await text(page, 'region-fraction'));
+    if (process.env.DEBUG) console.log(await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k).slice(0, 300)]))), await text(page, 'region-fraction'));
     assert.match(await tid(page, 'region-fraction').getByTestId('part-days').innerText(), /ねばり 1\/3日/, '練習を した 日が 数えられた');
     assert.equal(await tid(page, 'region-fraction').getAttribute('data-lock'), 'town', 'まだ 閉じている');
     await shot('map-progress');

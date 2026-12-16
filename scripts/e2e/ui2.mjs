@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * 画面まわりの 見なおし（2026-12-15）の 通しの 確かめ。Playwright。
  *
@@ -55,6 +56,7 @@ async function newPage(opts) {
       localStorage.setItem('catwars-popvideo-v1', JSON.stringify({ sortie: d, victory: d }));
     } catch { /* */ }
   }, ALL_GUIDES);
+  await seedTrialStamina(ctx);
   const page = await ctx.newPage(); curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
   page.errors = [];
