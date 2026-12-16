@@ -13,8 +13,9 @@ import { earnTrialStamina, emptyTrialStamina, parseTrialStamina, spendTrialStami
 import { trainingItems, MASTERY_STREAK, TEST_ITEM_SUFFIX, type RoundRegistry } from '../catwars/training/core';
 import { createTraining, type TrainingDeps } from '../catwars/portal/training';
 import { readTrialStamina, spendLocalStamina, trialStaminaStatus, TRIAL_STAMINA_KEY } from '../catwars/portal/trialStamina';
+import { PACK_UNITS } from '../catwars/learn/gradePack';
 import { createSortieGate } from '../catwars/portal/gate';
-import { candidateTowns, shortageMessage, sortieStamina } from '../catwars/portal/stamina';
+import { candidateTowns, shortageMessage, sortieStamina, townRuleText } from '../catwars/portal/stamina';
 import { isProfileKey } from '../catwars/portal/saveProfile';
 import { exportBundle } from '../catwars/portal/saveBundle';
 import { TRAINING_KEY_PREFIX } from '../catwars/portal/saveKeys';
@@ -64,7 +65,7 @@ const mk = (over: Partial<TrainingDeps> = {}): TrainingDeps => ({
 });
 const tr = createTraining(mk());
 const FORM = ['magic'];
-const town = candidateTowns(FORM)[0];
+const town = candidateTowns(['decimal', 'fraction'])[0];
 const items = trainingItems(registry, town);
 const it = items[0];
 const goodRec = (skill: string) => ({ moduleId: it.moduleId, skillId: skill, label: 'x', correct: true, mistakes: 0 });
@@ -96,8 +97,8 @@ console.log('[3] 出撃の関門');
     demo: () => demo,
     local: { status: () => trialStaminaStatus((app) => tr.masteredSkills(app), now), spend: (t, c) => spendLocalStamina(t, c, now) },
   });
-  const start = () => gate.startBattle({ formation: FORM, status: null, modes: null });
-  const st0 = sortieStamina(FORM, trialStaminaStatus((a) => tr.masteredSkills(a), now));
+  const start = () => gate.startBattle({ formation: FORM, units: [town], status: null, modes: null });
+  const st0 = sortieStamina([town], trialStaminaStatus((a) => tr.masteredSkills(a), now));
   const r0 = await start();
   check(r0.ok === false && r0.kind === 'stamina' && r0.message === shortageMessage(st0), '0 のとき：止まる（名乗っている子と おなじ 文）');
   check(r0.ok === false && /くんれんじょう/.test(r0.message), '案内：くんれんじょうで ためよう');
@@ -142,6 +143,77 @@ console.log('[3] 出撃の関門');
   const rn = await start();
   check(rn.ok === true && rn.spent === true && spends.length === 1, '名乗っている子：サーバの スタミナ（sanmon_spend）を 使う');
   check(calls.length === 0, `おためしの あいだ 通信 0件（${calls.length}）`);
+}
+
+const localTown = (r: Awaited<ReturnType<ReturnType<typeof createSortieGate>['startBattle']>>): string | null => (r.ok && r.spent === false ? r.local?.townKey ?? null : null);
+console.log('[3b] 章の戦いは どの町でも（体験版の範囲の どの単元でも くんれんじょうで ためれば 出撃できる）');
+{
+  const SCOPE = ['div1', 'fraction'];
+  const mkGate = (scope: string[] | null) => createSortieGate({
+    configured: () => true, studentId: () => null,
+    spend: async () => ({ ok: true, stamina: 0 }),
+    fetchModes: async () => ({ ok: true, modes: { catwars: true } as never }),
+    newEventId: () => 'e', demo: () => false,
+    unitScope: async () => ({ open: scope, unavailable: false, retryInMs: 0 }),
+    local: { status: () => trialStaminaStatus((app) => tr.masteredSkills(app), now), spend: (t, c) => spendLocalStamina(t, c, now) },
+  });
+  now = DAY0;
+  for (const k of SCOPE) {
+    memLocal.clear();
+    const g = mkGate(SCOPE);
+    const towns = candidateTowns(undefined, SCOPE);
+    check(JSON.stringify(towns) === JSON.stringify(SCOPE), `範囲の町：${towns.join(',')}`);
+    const r0 = await g.startBattle({ formation: ['giant'], status: null, modes: null });
+    check(r0.ok === false && r0.kind === 'stamina', `${k}：はじめは 止まる`);
+    const its = trainingItems(registry, k);
+    check(its.length > 0, `${k}：くんれんじょうの 項目が ある（${its.length}）`);
+    let n = 0;
+    for (const x of its) for (let j = 0; j < R.perSkillDaily && n < 40; j++, n++) tr.record(x.app, x.key, { moduleId: x.moduleId, skillId: x.skills[0], label: 'x', correct: true, mistakes: 0 });
+    const have = readTrialStamina(now).towns[k] ?? 0;
+    const st = sortieStamina([k], trialStaminaStatus((a) => tr.masteredSkills(a), now));
+    check(have >= st.cost, `${k}：くんれんじょうで たまった（${have}・1回 ${st.cost}）`);
+    const r1 = await g.startBattle({ formation: ['giant'], status: null, modes: null });
+    check(localTown(r1) === k, `${k}：章の戦いに 出撃できる（${localTown(r1)}）`);
+    check((readTrialStamina(now).towns[k] ?? 0) === have - st.cost, `${k}：その町が ${st.cost} へった`);
+    const other = SCOPE.find((x) => x !== k)!;
+    check((readTrialStamina(now).towns[other] ?? 0) === 0, `${other}：ほかの町は そのまま`);
+  }
+  // 範囲を 1単元に しぼっても、どの単元でも くんれんじょうで ためれば 章の戦いに 出撃できる（ぜんぶの単元）
+  {
+    const bad: string[] = [];
+    for (const u of PACK_UNITS) {
+      memLocal.clear();
+      const g1 = mkGate([u.key]);
+      const its = trainingItems(registry, u.key);
+      let n = 0;
+      for (const x of its) for (let j = 0; j < R.perSkillDaily && n < 40; j++, n++) tr.record(x.app, x.key, { moduleId: x.moduleId, skillId: x.skills[0], label: 'x', correct: true, mistakes: 0 });
+      const r = await g1.startBattle({ formation: ['giant'], status: null, modes: null });
+      if (localTown(r) !== u.key) bad.push(`${u.key}（${localTown(r)}）`);
+    }
+    check(bad.length === 0, `範囲が 1単元だけでも ぜんぶの 単元（${PACK_UNITS.length}）で 出撃できる${bad.length ? '：' + bad.join(',') : ''}`);
+  }
+  // 範囲の 外の町（angle）に たまっていても 範囲の 外は 使わない・案内しない
+  memLocal.clear();
+  const o = trainingItems(registry, 'angle');
+  let m = 0;
+  for (const x of o) for (let j = 0; j < R.perSkillDaily && m < 40; j++, m++) tr.record(x.app, x.key, { moduleId: x.moduleId, skillId: x.skills[0], label: 'x', correct: true, mistakes: 0 });
+  check((readTrialStamina(now).towns.angle ?? 0) > 0, '範囲の 外（angle）に スタミナが ある');
+  const gOut = mkGate(SCOPE);
+  const rOut = await gOut.startBattle({ formation: ['giant'], status: null, modes: null });
+  check(rOut.ok === false && rOut.kind === 'stamina' && !/angle/.test(rOut.message), '範囲の 外の 町は 使わない・案内しない');
+  const sOut = sortieStamina(candidateTowns(undefined, SCOPE), trialStaminaStatus((a) => tr.masteredSkills(a), now));
+  check(sOut.townKey !== 'angle' && sOut.count === 2 && /どの 単元/.test(townRuleText(sOut) ?? ''), '表示：「どの 単元の スタミナでも」');
+  // 区画の 戦い：その町だけ（範囲に ある 別の町が 多くても）
+  const gz = mkGate(SCOPE);
+  const rz = await gz.startBattle({ formation: ['giant'], units: ['fraction'], status: null, modes: null });
+  check(rz.ok === false && rz.kind === 'stamina', '区画（fraction）：ほかの町に あっても その町が 0 なら 止まる');
+  const s1 = sortieStamina(['fraction'], trialStaminaStatus((a) => tr.masteredSkills(a), now));
+  check(s1.count === 1 && /『.+』の 町の スタミナを 使うよ/.test(townRuleText(s1) ?? ''), `表示：その町だけ（${townRuleText(s1)}）`);
+  // 範囲に 単元が 1つも 無い：せんせいが 開くまで
+  const g0 = mkGate([]);
+  const r00 = await g0.startBattle({ formation: ['giant'], status: null, modes: null });
+  check(r00.ok === false && r00.kind === 'scope', '範囲が 空：出撃しない');
+  check(calls.length === 0, `通信 0件（${calls.length}）`);
 }
 
 console.log('[4] セーブの入れかえ・サーバに送るセーブ');

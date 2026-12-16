@@ -254,6 +254,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     setView('home');
   }, [playLock, view]);
 
+  /** この出撃で 出る 単元（スタミナの 町の 候補）。区画の戦い・主＝その区画／伝説＝その伝説の区画／パトロール＝まわる単元／ほかは 無し（＝出題の範囲ぜんぶ） */
+  const sortieUnits: readonly string[] | undefined = patrolPick
+    ? patrolPick.units
+    : territoryPick ? (territoryPick.legend ? LEGEND_BY_ID[territoryPick.legend.id].regions : [territoryPick.key]) : undefined;
+
   /** 出撃の関門。ここだけが battleTicket を作る */
   const beginBattle = async (chapterId: string) => {
     if (sortieBusy) return;
@@ -261,8 +266,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     setSortieMsg(null);
     setSortieShort(false);
     try {
-      const r = await startSortie(formation);
-      if (r.ok === false) { setSortieMsg(r.message); setSortieShort(r.kind === 'stamina'); return; }
+      const r = await startSortie(formation, { units: sortieUnits });
+      if (r.ok === false) {
+        // 区画・伝説・パトロールの 単元が 閉じている：スタミナを 使う前に 関門が 止める（文は その戦いの もの）
+        const own = sortieUnits && r.kind === 'scope' ? (patrolPick ? 'この たんげんは いま あそべないよ' : territoryPick?.legend ? 'この 伝説の たんげんは いま あそべないよ' : 'この 区画の たんげんは いま あそべないよ') : null;
+        setSortieMsg(own ?? r.message); setSortieShort(r.kind === 'stamina'); return;
+      }
       if (patrolPick) {
         // パトロール：出す 問題は まわる 項目の 単元だけ（いま 閉じている 単元は のぞく）。出会いの 抽選・章の記録・遠征には 数えない
         const openUnits = patrolPick.units.filter((k) => !r.units || r.units.includes(k));
@@ -598,8 +607,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onBack={() => { setSortieMsg(null); setSortieShort(false); void flushShare(); setView('formation'); }}
         onProceed={() => { void flushShare(); void beginBattle(chapter.id); }}
         proceedBusy={sortieBusy}
-        proceedSlot={<SortieStamina formation={formation} message={sortieMsg} short={sortieShort}
-          onTraining={training.available() && trialOpen('sortie') ? () => { sfx.select(); setSortieMsg(null); setSortieShort(false); void flushShare(); setTrainingFrom('prep'); setTrainingUnit(null); setView('training'); } : undefined} />}
+        proceedSlot={<SortieStamina units={sortieUnits} message={sortieMsg} short={sortieShort}
+          onTraining={training.available() && trialOpen('sortie') ? (unit) => { sfx.select(); setSortieMsg(null); setSortieShort(false); void flushShare(); setTrainingFrom('prep'); setTrainingUnit(unit ?? null); setView('training'); } : undefined} />}
       />
     );
   }
