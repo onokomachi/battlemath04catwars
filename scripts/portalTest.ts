@@ -143,7 +143,7 @@ console.log('[3] 同じ eventId で 二重に引かない');
 {
   const f = fakeServer({ common: 20, offline: true });
   const g = createSortieGate(f.deps);
-  const input = { formation: ['giant'], status: status(20), modes: OPEN };
+  const input = { formation: ['giant'], units: ['div1', 'div2'], status: status(20), modes: OPEN };
   const r1 = await g.startBattle(input);
   check(r1.ok === false && r1.kind === 'offline' && r1.message === OFFLINE_MESSAGE, '通信できない → 出撃しない（SANMON と同じ）');
   const id1 = g.pendingEventId();
@@ -186,21 +186,46 @@ console.log('[4] ことわられたとき');
 // ── [5] ──
 console.log('[5] 町のえらび方');
 {
-  check(JSON.stringify(candidateTowns(['magic'])) === JSON.stringify(['decimal', 'fraction']), `魔法系の町：${candidateTowns(['magic']).join(',')}`);
-  check(candidateTowns(['boss_titan']).length === PACK_UNITS.length, 'パックに無い系統（ボス）は ぜんぶの単元');
-  check(pickSortieTown(['magic', 'giant'], status(0, { fraction: 12, decimal: 3, div1: 30 })) === 'div1', '町のスタミナが いちばん多い町（div1＝30）');
-  check(pickSortieTown(['magic'], status(9, {})) === 'decimal', 'どの町も 0 なら 学習の順で先（同じ数・同じ1回）');
+  const ALL = PACK_UNITS.map((u) => u.key);
+  check(candidateTowns().length === ALL.length, '戦いの 単元を 指定しない（章・遠征・なかま・対戦）＝ぜんぶの単元（どの町でも 使える）');
+  check(JSON.stringify(candidateTowns(['decimal', 'fraction'])) === JSON.stringify(['decimal', 'fraction']), '区画・伝説：その 単元だけ');
+  check(JSON.stringify(candidateTowns(undefined, ['div1', 'fraction'])) === JSON.stringify(['div1', 'fraction']), '出題の範囲で しぼる（範囲の 2単元だけ）');
+  check(candidateTowns(['decimal'], ['fraction']).length === 0, '区画の 単元が 範囲の 外（閉じた）なら 1つも 無い');
+  check(candidateTowns(undefined, []).length === 0, '範囲が 空なら 1つも 無い（範囲の 外の 町を 案内しない）');
+  check(pickSortieTown(candidateTowns(undefined, ['div1', 'fraction', 'decimal']), status(0, { fraction: 12, decimal: 3, div1: 30 })) === 'div1', '町のスタミナが いちばん多い町（div1＝30）');
+  check(pickSortieTown(candidateTowns(undefined, ['div1', 'fraction']), status(0, { fraction: 12, decimal: 99, div1: 3 })) === 'fraction', '範囲の 外の 町（decimal＝99）は えらばない');
+  check(pickSortieTown(candidateTowns(['decimal', 'fraction']), status(9, {})) === 'decimal', 'どの町も 0 なら 学習の順で先（同じ数・同じ1回）');
   // 同じ町のスタミナなら 1回の数が少ない町（分数を ぜんぶ熟達＝2）
   const fracSkills = unitSkillIds('fraction');
   const st = status(9, { fraction: 4, decimal: 4 }, { bunsuu4: { mastered: fracSkills, tests: {}, trial: 0, solo_days: 0 } });
   check(sortieCost(st, 'fraction') === 2 && sortieCost(st, 'decimal') === 5, `達成度で 1回の数（分数 ${sortieCost(st, 'fraction')}・小数 ${sortieCost(st, 'decimal')}）`);
-  check(pickSortieTown(['magic'], st) === 'fraction', '同じ町のスタミナなら 1回の数が少ない町');
+  check(pickSortieTown(['decimal', 'fraction'], st) === 'fraction', '同じ町のスタミナなら 1回の数が少ない町');
   const f = fakeServer({ common: 10, towns: { div2: 7 } });
   const g = createSortieGate(f.deps);
   const r = await g.startBattle({ formation: ['giant'], status: status(10, { div2: 7 }), modes: OPEN });
   check(r.ok === true && f.calls[0]?.reason === `${CATWARS_SPEND_REASON}@div2`, `reason は catwars@<町>：${f.calls[0]?.reason}`);
   check(f.calls[0]?.amount === 5 && f.st.towns.div2 === 2 && f.st.common === 10, '町 → 共通 の順（町 7 → 2、共通は そのまま）');
-  const ss = sortieStamina(['giant'], status(10, { div2: 7 }));
+  // 章の戦い（単元を 指定しない）：出撃メンバーの 系統に かかわらず スタミナが いちばん 多い町（せいれつ：giant の 町では ない fraction）
+  const fc = fakeServer({ common: 0, towns: { fraction: 20, div2: 3 } });
+  const gc2 = createSortieGate(fc.deps);
+  const rc2 = await gc2.startBattle({ formation: ['giant'], status: status(0, { fraction: 20, div2: 3 }), modes: OPEN });
+  check(rc2.ok === true && rc2.spent === true && rc2.townKey === 'fraction', `章の戦いは どの町でも：giant でも 多い町 fraction（${rc2.ok && rc2.spent ? rc2.townKey : ''}）`);
+  // 区画の戦い：その町だけ（ほかの町が 多くても 使わない）。たりなければ 止まる
+  const fr = fakeServer({ common: 0, towns: { fraction: 40, div2: 3 } });
+  const gr = createSortieGate(fr.deps);
+  const rr = await gr.startBattle({ formation: ['giant'], units: ['div2'], status: status(0, { fraction: 40, div2: 3 }), modes: OPEN });
+  check(rr.ok === false && rr.kind === 'stamina' && fr.calls.length === 1 && fr.calls[0].reason === `${CATWARS_SPEND_REASON}@div2`, '区画の戦い：その町（div2）だけ 使う（fraction が 40 でも）');
+  // 範囲に しぼる：範囲が fraction・decimal だけなら div2 は 使わない
+  const fs = fakeServer({ common: 0, towns: { div2: 50, fraction: 10 } });
+  const gs = createSortieGate({ ...fs.deps, unitScope: async () => ({ open: ['fraction', 'decimal'], unavailable: false, retryInMs: 0 }) });
+  const rs = await gs.startBattle({ formation: ['giant'], status: status(0, { div2: 50, fraction: 10 }), modes: OPEN });
+  check(rs.ok === true && rs.spent === true && rs.townKey === 'fraction', '範囲の 外の 町（div2＝50）は 使わない');
+  // 区画の 単元が 閉じている：スタミナを 使う前に 止める
+  const fz = fakeServer({ common: 50, towns: { div2: 50 } });
+  const gz2 = createSortieGate({ ...fz.deps, unitScope: async () => ({ open: ['fraction'], unavailable: false, retryInMs: 0 }) });
+  const rz = await gz2.startBattle({ formation: ['giant'], units: ['div2'], status: status(50, { div2: 50 }), modes: OPEN });
+  check(rz.ok === false && rz.kind === 'scope' && fz.calls.length === 0, '区画の 単元が 閉じている：スタミナを 使わず 止める');
+  const ss = sortieStamina(['div2'], status(10, { div2: 7 }));
   check(ss.times === 3 && ss.enough, `あと ${ss.times}回（17 ÷ 5）`);
 }
 

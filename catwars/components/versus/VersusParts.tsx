@@ -378,7 +378,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
           {link === 'closed' && <p className="text-cw-14 mt-2" style={{ color: 'var(--cw-reward)' }} data-testid="link-closed">つうしんが つながらないよ。学校の ネットでは たいせんが できないことが あるよ（コンピュータと れんしゅうは できる）。</p>}
         </Panel>
         <FormationPicker usable={usable} form={form} onChange={setForm} disabled={m.localReady()} />
-        <SortieStamina formation={form} message={msg} />
+        <SortieStamina message={msg} />
         <Button variant="primary" size="xl" fullWidth onClick={() => void fight()} disabled={busy || !m.opponentPresent || m.localReady()} data-testid="versus-fight">
           {m.localReady() ? 'あいてを まっているよ…' : busy ? '…' : <><Icon name="sortie" size={32} />たたかう！</>}
         </Button>
@@ -450,7 +450,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
           れんしゅう試合を はじめる
         </Button>
       </Panel>
-      {named && <SortieStamina formation={form} message={null} />}
+      {named && <SortieStamina message={null} />}
       {msg && <Notice tone="reward" icon="warn" role="status" data-testid="versus-msg"><span className="font-bold" style={{ color: 'var(--cw-reward)' }}>{msg}</span></Notice>}
     </VsShell>
   );

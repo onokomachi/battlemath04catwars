@@ -348,7 +348,7 @@ console.log('[10] つなぎ');
 {
   const cw = src('catwars/components/CatWars.tsx');
   const begin = cw.slice(cw.indexOf('const beginBattle'), cw.indexOf('const handleSettle'));
-  check(begin.indexOf('startSortie(formation)') > 0 && begin.indexOf('startSortie(formation)') < begin.indexOf('checkEncounter(') && begin.indexOf('checkEncounter(') < begin.indexOf('territory: territoryPick'), '出会いの 抽選は 出撃の 関門（startSortie）を 通ったあとに だけ');
+  check(begin.indexOf('startSortie(formation,') > 0 && begin.indexOf('startSortie(formation,') < begin.indexOf('checkEncounter(') && begin.indexOf('checkEncounter(') < begin.indexOf('territory: territoryPick'), '出会いの 抽選は 出撃の 関門（startSortie）を 通ったあとに だけ');
   check(/territoryPick\.legend \? null : useLegendStore/.test(begin), '伝説の 戦いでは 出会いの 抽選を しない');
   check((cw.match(/setBattleTicket\(\{/g) ?? []).length === 5 && (cw.match(/setView\('battle'\)/g) ?? []).length === 3, '戦闘の きっぷを 作る 場所は beginBattle の 中だけ（伝説・パトロールの 戦いも 同じ 道）');
   check(/settleLegend\(/.test(cw) && /battleTicket\.territory\?\.legend/.test(cw), '伝説の 結果は settleLegend だけが 入れる');

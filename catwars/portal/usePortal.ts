@@ -269,9 +269,9 @@ const gate = createSortieGate({
 });
 
 /** 出撃の関門を通す。通ったら スタミナを読みなおす（スタミナだけ）。ことわられて モードが分かったら 覚えておく */
-export async function startSortie(formation: readonly string[]): Promise<GateResult> {
+export async function startSortie(formation: readonly string[], opts?: { units?: readonly string[] }): Promise<GateResult> {
   const { status, modes } = usePortalStore.getState();
-  const r = await gate.startBattle({ formation, status, modes });
+  const r = await gate.startBattle({ formation, units: opts?.units, status, modes });
   if (r.ok && r.spent) {
     usePortalStore.setState((st) => ({ status: st.status ? { ...st.status, stamina: r.stamina } : st.status }));
     void refreshAfterSpend();

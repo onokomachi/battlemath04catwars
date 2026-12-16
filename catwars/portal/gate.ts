@@ -18,7 +18,7 @@
  */
 import { isModeOpen, isSchoolHoursLocked, modeLockMessage, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { CATWARS_MODE_KEY, CATWARS_SPEND_REASON } from './config';
-import { sortieStamina, shortageMessage } from './stamina';
+import { sortieStamina, shortageMessage, candidateTowns } from './stamina';
 import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE, type UnitScope } from './scope';
 
 export const STUDENT_LOCK_MESSAGE = 'せんせいと おはなししてね';
@@ -80,6 +80,8 @@ export function closedWhilePlayingMessage(modes: SanmonModes | null | undefined)
 
 export interface SortieInput {
   formation: readonly string[];
+  /** この戦いで 出る 単元（区画・パトロール・伝説）。無ければ 出題の範囲の 単元ぜんぶ（＝どの町でも 使える） */
+  units?: readonly string[];
   /** いま読めている スタミナ（町をえらぶのに使う。読めていなければ null） */
   status: Pick<SanmonStatus, 'stamina' | 'towns' | 'apps'> | null;
   /** いま読めている モードの開け閉め（読めていなければ null） */
@@ -112,11 +114,14 @@ export function createSortieGate(deps: GateDeps) {
       const lock = sid ? lockMessage(input.modes) : null;
       return lock ? { ok: false, kind: 'mode', message: lock, modes: input.modes ?? undefined } : { ok: false, kind: 'scope', message: NO_UNITS_MESSAGE };
     }
+    // スタミナを使える町：この戦いの 単元 ∩ 出題の範囲。1つも無ければ スタミナを 使う前に 止める（区画の単元が 閉じている など）
+    const towns = candidateTowns(input.units, units);
+    if (towns.length === 0 && (deps.configured() && !deps.demo?.())) return { ok: false, kind: 'scope', message: NO_UNITS_MESSAGE };
     if (!sid) {
       // デモ・ポータルにつないでいないビルド：スタミナは使わない
       if (!deps.configured() || deps.demo?.() || !deps.local) return { ok: true, spent: false, units };
       // おためし・体験：端末のスタミナ（通信 0件）。たりなければ 名乗っている子と おなじ 文で 止める
-      const lst = sortieStamina(input.formation, deps.local.status());
+      const lst = sortieStamina(towns, deps.local.status());
       if (!lst.enough || !deps.local.spend(lst.townKey, lst.cost)) return { ok: false, kind: 'stamina', message: shortageMessage(lst) };
       return { ok: true, spent: false, units, local: { townKey: lst.townKey, cost: lst.cost } };
     }
@@ -124,7 +129,7 @@ export function createSortieGate(deps: GateDeps) {
     const pre = lockMessage(input.modes);
     if (pre) return { ok: false, kind: 'mode', message: pre, modes: input.modes ?? undefined };
 
-    const st = sortieStamina(input.formation, input.status);
+    const st = sortieStamina(towns, input.status);
     const eventId = (pending ??= deps.newEventId());
     const reason = st.townKey ? `${CATWARS_SPEND_REASON}@${st.townKey}` : CATWARS_SPEND_REASON;
     const r = await deps.spend(sid, eventId, st.cost, reason);
