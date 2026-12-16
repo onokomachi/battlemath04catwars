@@ -292,9 +292,9 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   });
   await step('[おためし] とく → 端末にだけ のこる・サーバに 何も 送らない・読まない（通信 0件）', async () => {
     await openChoiceItem(page);
-    assert.equal(await page.locator('[data-testid="training-left"]').count(), 0, 'きょう あと いくつ は 出さない');
+    assert.match(await text(page, 'training-left'), /あと\s*5/, 'おためしも 端末の スタミナで きょう あと いくつ を 出す（2026-12-16）');
     await solveChoice(page, { miss: false });
-    assert.match(await text(page, 'training-gain'), /おためしでは スタミナは たまらない/);
+    assert.match(await text(page, 'training-gain'), /\+1（この たんまつの 町の スタミナに たまったよ）/);
     await shot(page, 'trial-result');
     await sleep(6000);   // kit の送信の まち（3秒）より 長く
     const names = [...new Set(server.calls.map((c) => c.fn))];
