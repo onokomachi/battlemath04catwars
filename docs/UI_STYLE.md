@@ -192,7 +192,7 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 
 ## 8. 案内役「スケにゃん」（2026-12-09 作成・2026-12-14 に「サクにゃん」から差しかえ）
 
-案内役は ネコ軍団 近接系1段目と 同じ「スケにゃん」（赤いバンダナの オレンジの トラネコ）。設定は「月の ストリートを スケボーで すべる ネコ・クルーの リーダー。はじめて来た子に 戦いかたを おしえる 先ぱい」、一人称は「ぼく」。
+案内役は ネコ軍団 近接系1段目と 同じ「スケにゃん」（はじめての あんない `welcome` は §12）（赤いバンダナの オレンジの トラネコ）。設定は「月の ストリートを スケボーで すべる ネコ・クルーの リーダー。はじめて来た子に 戦いかたを おしえる 先ぱい」、一人称は「ぼく」。
 
 チュートリアルの 案内役。部品は `catwars/guide/`（`GuideTour`＝アプリの いちばん上に 1つ・`GuideHelp`＝上の帯の「？」ボタン・`GuideFaceImg`＝顔）。中身は `guide/guides.ts`（`docs/REBUILD_SPEC.md` §7a）。
 - 画面の 上の帯は `<TitleBar help="base" />` のように **`help`** に 画面の id を わたす（「？」が 右はしに 出る。44×44px）。その画面に はじめて来たとき 自動で 出すには `useFirstVisitGuide('base')`。
@@ -259,3 +259,16 @@ node scripts/import-art.mjs ~/x.png bg-home --as bg-home-2            # すで�
 **オープニング → タイトル → ホーム**（`intro/Intro.tsx`・`index.tsx`。2026-12-16 に 毎回・GAME START に かえた）：ひらくたび オープニング（§10 `opening2`・毎回・とばせる）→ タイトルの 絵（`public/assets/title/title-catwars.webp`）。**タイトルは 自動では すすまない**：大きな「GAME START」（シアン・44px いじょう・Enter でも）を 押すと ホーム。タイトルの 上に「だれで あそぶか」の 札（`introWho`：学級コードで 名乗った子＝「がっきゅう　<学級コード>　<番号>ばん」〈**氏名は 出さない**〉／体験＝「たいけんばん（きろくは のこらないよ）」／学級コードなし＝「おためし（きろくは この たんまつだけ）」／デモ＝「デモ」。kit の `getStudent`・`isTrial` と `isDemo` を 読むだけ・通信しない）。下の すみに「オープニングを もういちど」（動画が 出せる 環境だけ）。動画が 読めない・「動きを減らす」・データ節約は タイトルだけ。ホーム（CatWars）は タイトルの うしろで 先に 読みこむ。**ほかの e2e は `window.__cwSkipIntro = true`（`addInitScript`。`index.tsx`）で とばす**（毎回 出るので）。`node scripts/e2e/popvideo.mjs`（E1〜E8。写真は `docs/shots/title-*.png`）。
 
 確かめ：`node scripts/e2e/ui2.mjs`（iPhone 390×844・360×740・iPad 1180×820。写真は `docs/shots/ui2-*.png`）・`npm run test:home`・`test:quick`。
+
+## 12. スマホ縦・URL欄つきの 画面・はじめての あんない（2026-12-17）
+
+先生の 要望：「スマホ縦で まだ 表示の 大きさ・配置に 不足感。**ボタンや 説明は なるべく 小さく、操作する 面を 大きく**。Chrome などで 開くと **URL欄が 画面を おしつぶす**。iPad 横でも URL欄は 画面の 中に あることが 多い」。
+
+- **条件は 1つ**：`(orientation: portrait) and (max-width: 600px)`。`usePortraitPhone.ts` の `PORTRAIT_PHONE_QUERY`・`index.css` の `@media`・Tailwind の **`phone:`**（`tailwind.config.js` の プラグイン `addVariant('phone', …)`）が 同じ。**`screens` に raw で 足さない**（`min-[…]` `max-[…]` が 全部 消える）。iPad・横の 見た目は かえない。
+- **高さは `dvh`**（URL欄・ホームバーを ふくめた 見える高さ）。`#root` は `100vh → 100svh → 100dvh`（古い ブラウザは 先の行が 生きる）。`h-[100dvh]` などの Tailwind の クラスは、`@supports not (height: 100dvh)` で `vh` に もどす（`index.css`）。下の 操作は `env(safe-area-inset-bottom)` の 余白つき。**`100vh`・`h-screen` を 新しく 書かない**（`npm run test:phone` が 見る）。
+- **小さく する もの（`phone:`）**：`TitleBar`＝**1行**（52px・題は 16px・2行まで・副題は かくす・もどる は 矢印だけ）／`Button`＝md 44・lg 46・xl 48・hero 72（**44px の 下限は まもる**）／`TrialChip`・`GuideTour` の 顔（96→64）と 字（16→14）／ホーム＝2段の 上の帯（ロゴ＋「たいけん」「？」／数の 札）・「つぎに やること」68px・4つの ボタン 104px（アイコン 小さく）・数の 札 32px（`.cw-pill`）。
+- **説明は たたむ**：`Notice` の **`fold`**＝スマホ縦だけ「せつめい ▾」の 1行（44px）に して おして ひらく（月の ちず・研究所・パトロール・なかまの基地・ほんばんテストの 説明・出題範囲）。くんれんじょうの 長い 説明は かくす（「？」に ある）。**ひらけない わけ・エラーの 文には 使わない**（いま 見ないと こまる）。
+- **操作する 面を 大きく**：戦闘＝上の帯 50px・戦場は 画面の 5割いじょう（`compact`。§9）／陣地づくり＝ゾーンの **上下 1マスだけ**（左右は もともと）を 切りとって マスを 大きく（664px の 高さで 15px → 約25px）／出題範囲・出撃メンバー・ステージ＝下の 大きな ボタンは 48px で 画面の 中に 見える。
+- **確かめ**：`node scripts/e2e/phone.mjs`（Chrome の URL欄を まねた 高さ：スマホ縦 **390×664・390×740**、iPad 横 **1180×740**。ホーム・ボタンの 中・図鑑・範囲・ステージ・出撃メンバー・陣地づくり・戦闘・くんれんじょう・ネコ部隊・月の ちず・研究所・パトロール・遠征・なかま・対戦で、**下の 操作が 画面の 中・はみ出し 0・12px 未満 0・44px 未満 0・ボタンの かさなり 0**。写真は `docs/shots/phone-*.png`・`ipad-urlbar-*.png`）。`npm run test:phone`（ソースの 点検）。
+
+**はじめての あんない（`welcome`・案内役スケにゃん。§8）**：タイトルの GAME START → ホームの **その端末の はじめての 1回だけ** 自動（`index.tsx` の `useWelcomeGuide`。0.9秒 まって ホームが ならんでから）。9こま：①自己紹介 ②あらまし（問題を とくと ⚡・とかないと すすまない）③ストーリー（ガラクタから 生まれた ロボネコの ノラボットたい・ボスは 銀河の こうてい クロマント）④「つぎに やること」⑤〜⑧ 4つの ボタン（たたかう・そだてる・あつめる・なかま）を **1つずつ 光らせて 指す**（`data-guide` の `home-next`・`hub-fight|grow|collect|friend`）⑨「？」で もういちど。「とばす」（見おわりに する）・ホームの「？」（`<GuideHelp id="welcome" />`）で 何度でも。確かめ用の 近道（`__cwSkipIntro`）では 出さない。ほかの あんない（戦いかた など）とは 別の 画面で 出るので ぶつからない。確かめは `node scripts/e2e/tutorial.mjs`（写真 `docs/shots/tutorial-*.png`）。

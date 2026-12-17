@@ -29,11 +29,12 @@ const FACES: GuideFace[] = ['smile', 'idea', 'hmm', 'serious'];
 
 console.log('[1] 中身');
 {
-  check(IDS.length === 9 && ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'].every((i) => IDS.includes(i as GuideId)),
-    '出撃（戦闘）・基地づくり・ネコ部隊（5枠・育成）・あつめる・遠征・なかまの基地・対戦・くんれんじょうの 9画面');
+  check(IDS.length === 10 && ['welcome', 'sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'].every((i) => IDS.includes(i as GuideId)),
+    'はじめての あんない・出撃（戦闘）・基地づくり・ネコ部隊（5枠・育成）・あつめる・遠征・なかまの基地・対戦・くんれんじょうの 10画面');
   for (const id of IDS) {
     const g = GUIDES[id];
-    check(g.id === id && g.steps.length >= 3 && g.steps.length <= 6, `${id}（${g.title}）：${g.steps.length}こま（3〜6）`);
+    const maxSteps = id === 'welcome' ? 9 : 6;   // はじめての あんないは 4つの ボタンを 1つずつ 指すので 9こま
+    check(g.id === id && g.steps.length >= 3 && g.steps.length <= maxSteps, `${id}（${g.title}）：${g.steps.length}こま（3〜${maxSteps}）`);
     check(g.steps.every((s) => s.text.length >= 10 && s.text.length <= 130 && FACES.includes(s.face)), `${id}：文は 10〜130字・顔は 4つのどれか`);
   }
   check(!/[ぁ-んァ-ン一-龥]*(ポケモン|ドラえもん|ハローキティ|キティ|ミッキー|ピカチュウ|クラッシュ|バーバリアン)/.test(JSON.stringify(GUIDES)) && /^[ぁ-んァ-ンー]+$/.test(GUIDE_NAME), `名前「${GUIDE_NAME}」は オリジナル（他社の 名前を 使わない）`);
@@ -43,7 +44,17 @@ console.log('[1] 中身');
   // 光る枠の 場所は 画面の ソースに ある
   const used = new Set(IDS.flatMap((i) => GUIDES[i].steps.map((s) => s.target).filter((t): t is string => !!t)));
   const body = allSrc.map(([, s]) => s).join('\n');
-  for (const t of used) check(new RegExp(`data-guide="${t}"`).test(body), `光る枠の 場所「${t}」が 画面に ある`);
+  // ホームの 4つの ボタン（hub-<id>）は data-guide={`hub-${it.id}`} で 1か所から つける
+  const groups = src('catwars/components/home/HomeGroups.tsx');
+  const HUB = ['hub-fight', 'hub-grow', 'hub-collect', 'hub-friend'];
+  for (const t of used) {
+    const ok = HUB.includes(t) ? /data-guide=\{`hub-\$\{it\.id\}`\}/.test(groups) && /id: 'fight'|'fight'/.test(groups) : new RegExp(`data-guide="${t}"`).test(body);
+    check(ok, `光る枠の 場所「${t}」が 画面に ある`);
+  }
+  const welcome = GUIDES.welcome.steps;
+  check(welcome.length === 9 && welcome[0].face === 'smile' && /スケにゃん/.test(welcome[0].text) && /ストーリー|ノラボット|クロマント/.test(welcome[2].text)
+    && ['home-next', 'hub-fight', 'hub-grow', 'hub-collect', 'hub-friend'].every((t) => welcome.some((s) => s.target === t)),
+    'はじめての あんない：自己紹介・あらまし・ストーリー・「つぎに やること」と 4つの ボタンを 1つずつ 指す');
 }
 
 console.log('[2] 絵');
@@ -126,6 +137,10 @@ console.log('[5] 画面の つなぎ（ソース）');
     ['friend', 'catwars/components/friend/FriendParts.tsx'], ['versus', 'catwars/components/versus/VersusParts.tsx'],
     ['training', 'catwars/components/training/TrainingScreen.tsx'],
   ];
+  const idx = src('index.tsx');
+  check(/useWelcomeGuide\(fromTitle\)/.test(idx) && /hasSeenGuide\('welcome'\)/.test(idx) && /setFromTitle\(true\)/.test(idx) && !/__cwSkipIntro[\s\S]{0,80}openGuide/.test(idx),
+    'welcome：タイトルの GAME START の あと はじめての 1回だけ 自動（確かめ用の 近道では 出さない）');
+  check(/<GuideHelp id="welcome" \/>/.test(src('catwars/components/CatWars.tsx')), 'welcome：ホームに「？」');
   for (const [id, f] of files) {
     const s = src(f);
     check(new RegExp(`useFirstVisitGuide\\('${id}'`).test(s), `${id}：はじめて来たとき 自動で 出る（${f.split('/').pop()}）`);

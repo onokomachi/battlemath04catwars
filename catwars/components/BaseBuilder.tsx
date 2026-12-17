@@ -219,6 +219,9 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
   // スマホ縦：自陣ゾーンの まわり（左はしから ゾーンの 右 +3 マス）だけを 大きく 出す（全体を 入れると 1マスが 14px で おしにくい）
   const xOff = phone ? Math.max(0, zone.xMin - 1) : 0;
   const viewCols = phone ? Math.min(GRID_W, zone.xMax + 1 + 3) - xOff : GRID_W;
+  // たても おなじ：ゾーンの 上下 1マスだけ（おける ばしょは ゾーンの 中だけ。ぜんぶ 入れると 1マスが 15px に なって おしにくい。2026-12-17）
+  const yOff = phone ? Math.max(0, zone.yMin - 1) : 0;
+  const viewRows = phone ? Math.min(GRID_H, zone.yMax + 1 + 1) - yOff : GRID_H;
   React.useLayoutEffect(() => {
     const fit = () => {
       const el = boardRef.current;
@@ -226,7 +229,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
       const w = el.clientWidth - 8;
       const h = el.clientHeight - 8;
       if (w <= 0 || h <= 0) return;
-      setCell(Math.max(14, Math.min(44, Math.floor(Math.min(w / viewCols, h / GRID_H)))));
+      setCell(Math.max(14, Math.min(44, Math.floor(Math.min(w / viewCols, h / viewRows)))));
     };
     fit();
     const el = boardRef.current;
@@ -237,7 +240,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [viewCols]);
+  }, [viewCols, viewRows]);
   const CELL = cell;
   const enemyBaseList = (enemyBase ?? map.enemyBase).filter(e => !placedFootprintHidden(e));
 
@@ -357,8 +360,8 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
 
       {/* 盤面 */}
       <div ref={boardRef} className="flex-1 min-h-0 overflow-auto px-2 py-1 flex items-center justify-center" data-guide="base-field">
-        <div style={{ width: viewCols * CELL, height: GRID_H * CELL, overflow: phone ? 'hidden' : undefined, flexShrink: 0 }}>
-        <div className="cw-board" style={{ position: 'relative', width: GRID_W * CELL, height: GRID_H * CELL, flexShrink: 0, marginLeft: -xOff * CELL }}>
+        <div style={{ width: viewCols * CELL, height: viewRows * CELL, overflow: phone ? 'hidden' : undefined, flexShrink: 0 }}>
+        <div className="cw-board" style={{ position: 'relative', width: GRID_W * CELL, height: GRID_H * CELL, flexShrink: 0, marginLeft: -xOff * CELL, marginTop: -yOff * CELL }}>
           {Array.from({ length: GRID_H }, (_, y) =>
             Array.from({ length: GRID_W }, (_, x) => {
               const t = terrainAt(x, y);

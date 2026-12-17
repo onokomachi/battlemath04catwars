@@ -16,7 +16,7 @@ export const TrialChip: React.FC<{ className?: string }> = ({ className = '' }) 
     <>
       <button type="button" data-testid="trial-chip" aria-label="たいけんばん。きろくは のこらないよ"
         onClick={() => { sfx.tap(); setAsk(true); }}
-        className={`cw-btn cw-press cw-btn-secondary cw-tone-reward min-h-[44px] min-w-[44px] px-2.5 text-cw-14 flex-shrink-0 ${className}`}
+        className={`cw-btn cw-press cw-btn-secondary cw-tone-reward min-h-[44px] min-w-[44px] px-2.5 phone:px-1.5 text-cw-14 flex-shrink-0 ${className}`}
         style={{ color: 'var(--tone)', boxShadow: 'var(--tone-lit)' }}>
         たいけん
       </button>

@@ -1,7 +1,7 @@
 import './index.css';
 // 学級／おためし の セーブの入れかえ。ストアが localStorage を読む前に動かすので、CatWars より先に読みこむ（CW-5a）
 import './catwars/portal/saveProfile';
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { adoptStudentFromUrl, endTrial } from 'learning-app-kit/sync';
 import { Intro } from './catwars/components/intro/Intro';
@@ -11,6 +11,7 @@ import { PortalGate } from './catwars/portal/PortalGate';
 import { Button, Panel } from './catwars/components/ui';
 import { trialOnClassDevice, trialBlocked, isDemo } from './catwars/portal/saveProfile';
 import { GuideTour } from './catwars/guide/GuideTour';
+import { hasSeenGuide, isGuideOpen, openGuide } from './catwars/guide/useGuide';
 
 // SOL から #c=<学級コード>&n=<番号> 付きで来たら、その子として名乗る（await しない。つないでいないビルドでは何もしない）
 void adoptStudentFromUrl(PORTAL);
@@ -26,11 +27,27 @@ void loadCatWars();
  */
 const skipIntroForTest = (): boolean => (window as unknown as { __cwSkipIntro?: boolean }).__cwSkipIntro === true;
 
+/**
+ * はじめての あんない（案内役「スケにゃん」の `welcome`）：タイトルの GAME START → ホームに 入った あと、**その端末の はじめての 1回だけ** 自動で 出す。
+ * ホームの「？」で 何度でも 見られる。確かめ用の 近道（`__cwSkipIntro`）では 出さない（ほかの e2e の じゃまを しない）。
+ */
+const WELCOME_DELAY_MS = 900;
+function useWelcomeGuide(fromTitle: boolean): void {
+  useEffect(() => {
+    if (!fromTitle || hasSeenGuide('welcome')) return;
+    // ホーム（CatWars）が 並んでから（光る枠の 場所が 決まるよう）
+    const t = setTimeout(() => { if (!hasSeenGuide('welcome') && !isGuideOpen()) openGuide('welcome'); }, WELCOME_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [fromTitle]);
+}
+
 /** オープニング → タイトル → ホーム。おわるまで ホーム・名乗りの入力・案内役は 出さない（かさならない） */
 const Root: React.FC = () => {
   const [introDone, setIntroDone] = useState(skipIntroForTest);
+  const [fromTitle, setFromTitle] = useState(false);
   const blocked = trialBlocked();
   const showIntro = !blocked && !introDone;
+  useWelcomeGuide(fromTitle);
   return (
     <>
     <ErrorBoundary>
@@ -43,7 +60,7 @@ const Root: React.FC = () => {
             <Button variant="primary" size="lg" fullWidth onClick={endTrial}>ふつうの CAT-WARS を ひらく</Button>
           </Panel>
         </div>
-      ) : showIntro ? <Intro onDone={() => setIntroDone(true)} /> : (
+      ) : showIntro ? <Intro onDone={() => { setFromTitle(true); setIntroDone(true); }} /> : (
         <Suspense fallback={<div className="cw-screen min-h-[100dvh]" />}><CatWars /></Suspense>
       )}
       {/* デモモード（紹介用）であることを いつも小さく出す（SANMON と同じ。押せない）。おわるのは ホームの「デモを おわる」。
