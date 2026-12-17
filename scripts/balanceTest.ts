@@ -40,8 +40,15 @@ const MAX_PROBLEMS_BY_TIER: Record<ChapterTier, number> = { normal: MAX_PROBLEMS
 /** TIER=hard / TIER=extreme で、むずかしい・げきむず を測る（目標は ふつう −15／−30） */
 const TIER = (['normal', 'hard', 'extreme'].includes(process.env.TIER ?? '') ? process.env.TIER : 'normal') as ChapterTier;
 const TIER_MINUS: Record<ChapterTier, number> = { normal: 0, hard: 15, extreme: 30 };
-const BASE_TARGET: Record<number, number> = { 1: 85, 2: 85, 3: 70, 4: 70, 5: 70, 6: 70, 7: 55, 8: 55 };
-const TARGET: Record<number, number> = Object.fromEntries(Object.entries(BASE_TARGET).map(([k, v]) => [k, v - TIER_MINUS[TIER]]));
+/**
+ * 「にがて」（まぜた 編成・まちがいが 多い）の 目標。第4章から（2026-12-17 §15）は 章の しかけ・ボスの スキルが ある ので、
+ * 相手に 合わせない 編成（にがて・ふつう）は ほとんど 勝てない作り＝目標 10%（±15 の 帯）。「合わせた」子の 勝率は
+ * `npm run test:fx:balance`（ゴリ押し 25〜35%・相性 75〜90%・とかない 0%）で 測る。
+ */
+const BASE_TARGET: Record<number, number> = { 1: 85, 2: 85, 3: 70, 4: 10, 5: 10, 6: 10, 7: 10, 8: 10 };
+const TARGET: Record<number, number> = Object.fromEntries(Object.entries(BASE_TARGET).map(([k, v]) => [k, Math.max(0, v - TIER_MINUS[TIER])]));
+/** 第4章から しかけが 重いので、解く問題の 数の 上限を ふやす（勝った 回が 少ないと 平均が ゆれるので 3回 いじょう 勝った ときだけ 見る） */
+const LATE_PROBLEM_ALLOWANCE = 4;
 /**
  * 「ふつう」の勝率の帯（げきむず だけ。2026-11-15 CW-4b）。
  * むずかしい の帯（70〜98）は やめた：問題を解く間は戦闘が止まるので、にがての帯と両立させるには 1手の速さの差しかなく、
@@ -49,6 +56,8 @@ const TARGET: Record<number, number> = Object.fromEntries(Object.entries(BASE_TA
  * 「じょうず − にがて ≥ 30ポイント」（正確さが効いている証拠）を見る。
  */
 const NORMAL_BAND: Record<ChapterTier, [number, number] | null> = { normal: null, hard: null, extreme: [50, 90] };
+/** げきむず の「ふつう」の 帯は 第3章まで。第4章から は ふつう（合わせない 編成）が 勝てない 作りなので 下限を 外す（§15。上限と 差だけ 見る） */
+const NORMAL_BAND_LATE: [number, number] = [0, 90];
 /** じょうず − にがて の勝率の差の下限（段ごと。無ければ見ない） */
 const SKILL_GAP_MIN: Record<ChapterTier, number | null> = { normal: null, hard: null, extreme: 30 };
 // CH=5 のように章を絞れる（1章だけ詰めたいときに使う）
@@ -171,9 +180,10 @@ for (let i = 0; i < CAMPAIGN.length; i++) {
   const diff = rates[2] - target;
   const balance = Math.abs(diff) <= 15 ? '✅' : diff > 0 ? '⬆️易' : '⬇️難';
   const noSolveOk = noneRate === 0;
-  const probsOk = normalWins.length === 0 || probs <= MAX_PROBLEMS_BY_TIER[TIER];
+  const probsLimit = MAX_PROBLEMS_BY_TIER[TIER] + (ch.no >= 4 ? LATE_PROBLEM_ALLOWANCE : 0);
+  const probsOk = normalWins.length === 0 || (ch.no >= 4 && normalWins.length < 3) || probs <= probsLimit;
   const bandOk = Math.abs(diff) <= 15;
-  const nb = NORMAL_BAND[TIER];
+  const nb = NORMAL_BAND[TIER] && ch.no >= 4 ? NORMAL_BAND_LATE : NORMAL_BAND[TIER];
   const gapMin = SKILL_GAP_MIN[TIER];
   const normalOk = (!nb || (rates[1] >= nb[0] && rates[1] <= nb[1])) && (gapMin == null || rates[0] - rates[2] >= gapMin);
   if (!noSolveOk || !probsOk) failed++;

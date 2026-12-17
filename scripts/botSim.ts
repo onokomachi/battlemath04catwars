@@ -405,7 +405,7 @@ export class BotPlayer implements CommandProvider {
         let sc = this.rng.next() * 0.6;
         for (const h of hz) if (fxAreaContains(h.d, h.x, h.y, c.x, c.y, 0.8)) sc -= 100;
         const near = mine.filter(m => Math.abs(m.x - c.x) < 2.5 && Math.abs(m.y - c.y) < 2.5).length;
-        sc -= near * Number(process.env.SPREAD ?? 0.25);
+        sc -= near * 0.25;
         if (sc > bestScore) { bestScore = sc; best = c; }
       }
     }
@@ -552,8 +552,9 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   const threat = opts.noThreat ? 1 : threatMultFor(baseLevel + plus, baseLevel);
   const difficulty0 = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
   // 第4章からの 手ごわさは キャンペーンの 章だけ（画面は effectiveDifficulty）。差しかえた 難易度（レート探索）には かけない
-  const difficulty = opts.noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id);
-  const stageFx = opts.noFx ? [] : stageFxForChapter(ch.id);
+  const noFx = opts.noFx || process.env.CW_NOFX === '1';
+  const difficulty = noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id);
+  const stageFx = noFx ? [] : stageFxForChapter(ch.id);
   // 相性：敵と しかけに 合わせて 出撃の 5枠を えらぶ（レベル・スキルは 全系統ぶん 持っている）
   const kit = skill.style === 'smart' ? { ...kit0, formation: smartFormation(stageFx, difficulty.unitPool) } : kit0;
 

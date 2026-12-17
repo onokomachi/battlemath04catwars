@@ -145,7 +145,7 @@ export const CHAPTER_STAGE_FX: Record<string, FxDef[]> = {
       brief: 'ときどき 流星が おちる。ねらわれる 場所には 赤い わく が 出るよ',
       tip: 'わくの 外に ネコを 出そう', warn: 'りゅうせいが {where}に おちる！',
       firstMs: 14000, everyMs: 13000, warnMs: 2600, side: 'both', aim: 'spots', area: { kind: 'circle', r: 1.9 },
-      spots: [{ x: 11, y: 3 }, { x: 11, y: 12 }, { x: 11, y: 7 }], dmg: 24,
+      spots: [{ x: 11, y: 3 }, { x: 11, y: 12 }, { x: 11, y: 7 }], dmg: 5,
     }),
   ],
   // 第4章：流星ぐん。ネコが あつまっている ところを ねらう
@@ -241,7 +241,7 @@ export const CHAPTER_BOSS_FX: Record<string, FxDef[]> = {
       brief: 'ロックニャンが いん石ミサイルを うつ。ネコが あつまっている ところを ねらうよ',
       tip: 'ネコを 1ヶ所に あつめすぎない',
       warn: 'いん石ミサイル！ {where}に おちる！',
-      firstMs: 24000, everyMs: 22000, warnMs: 2600, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.5 }, dmg: 28,
+      firstMs: 24000, everyMs: 22000, warnMs: 2600, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.5 }, dmg: 8,
     }),
   ],
   // ヨロイニャン：通行止めスプレー
@@ -416,7 +416,7 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.25, ch5: 1.18, ch6: 1.7, ch7: 1, ch8: 1.25,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.13, ch6: 1.62, ch7: 1, ch8: 1.2,
 };
 
 // ── 呼びだし（画面・想定プレイヤー・試験が 使う）──────────────────────────────
