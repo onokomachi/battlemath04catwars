@@ -416,7 +416,7 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.13, ch6: 1.62, ch7: 1, ch8: 1.2,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
 };
 
 // ── 呼びだし（画面・想定プレイヤー・試験が 使う）──────────────────────────────
