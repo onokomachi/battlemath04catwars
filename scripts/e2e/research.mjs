@@ -26,7 +26,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4191';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 // 日本時間 2026-12-DD 12:00 の ミリ秒
 const day = (d) => Date.UTC(2026, 11, d, 3, 0, 0);
 

@@ -24,7 +24,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4191';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const OPEN = ['bignum', 'graph', 'angle'];
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
@@ -139,6 +139,7 @@ for (const [tag, opts] of [
     assert.deepEqual(chips.sort(), ['アングル・クレーター', 'ウェーブ谷', 'ギガ高原'].sort(), `出題の 単元＝ひらいた 3区画 ${chips}`);
     assert.match(await tid(page, 'chapter-units').innerText(), /えらべない/);
     assert.ok(await tid(page, 'chapter-units-territory').isVisible(), '月の ちずへ');
+    await page.waitForTimeout(800);   // 画面が 出る 動き（scale）が おわるまで
     await uiRules(page, `${tag} ステージえらび`);
     await shot('stage');
   });

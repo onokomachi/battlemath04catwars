@@ -15,7 +15,6 @@ import { seedTrialStamina } from './_seedStamina.mjs';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { hubTid } from './lib/hub.mjs';
-import { seedTrialStamina } from './_seedStamina.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -24,7 +23,7 @@ const TAG = process.env.TAG ?? 'after';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const ONLY = process.env.ONLY ?? '';
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
 let failed = 0;
@@ -59,7 +58,6 @@ async function newPage(contextOptions) {
   await ctx.addInitScript((seen) => {
     try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ }
   }, process.env.GUIDE ? [] : ALL_GUIDES);
-  await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

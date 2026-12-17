@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { hubTid } from './lib/hub.mjs';
+import { seedTrialStamina } from './_seedStamina.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -20,7 +21,7 @@ const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4188';
 const TAG = process.env.TAG ?? 'after';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const FAMS = ['barbarian', 'archer', 'giant', 'magic', 'speed', 'flying', 'healer', 'bomber', 'boss_titan', 'boss_artillery', 'boss_overlord'];
 const ENEMY_KEYS = ['unit:grunt', 'unit:shooter', 'unit:runner', 'unit:brute', 'unit:guard', 'unit:medic', 'unit:kamikaze', 'unit:flyer', 'unit:boss',
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `boss:ch${n}`)];
@@ -52,6 +53,7 @@ async function handle(route) {
 /** options.guide=true なら 案内を「まだ 見ていない」ままに する。options.dex=true なら 図鑑に ぜんぶ そろえた 状態から */
 async function newPage(contextOptions, { guide = false, dex = false } = {}) {
   const ctx = await browser.newContext(contextOptions);
+  await seedTrialStamina(ctx);
   await ctx.addInitScript(({ seen, dex, fams, enemies }) => {
     try {
       localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true;

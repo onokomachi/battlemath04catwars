@@ -24,7 +24,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4189';
 const WEBM = process.env.WEBM ?? '/tmp/cw-popvideo-test.webm';
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!fs.existsSync(WEBM)) {
   const { execFileSync } = await import('node:child_process');

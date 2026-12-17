@@ -174,12 +174,9 @@ for (const [tag, opts, phone] of CASES) {
     await sleep(400); await S('4-collection'); await rules(page, '図鑑');
     await page.getByRole('button', { name: /もどる/ }).first().dispatchEvent('click'); await tid(page, 'home').waitFor();
   });
-  await step(`[${tag}] 章：範囲 → ステージ → 出撃メンバー → 陣地づくり`, async () => {
+  await step(`[${tag}] 章：ステージ → 出撃メンバー → 陣地づくり`, async () => {
     await click(page, 'hub-sortie');
-    await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-    await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-    await sleep(300); await S('5-range'); await rules(page, '範囲えらび', { bottom: ['range-next'] });
-    await click(page, 'range-next');
+    // 章は 範囲えらびを 出さない（2026-12-17。出題は ひらいた 区画の 単元から 自動）
     await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
     await sleep(300); await S('6-stage'); await rules(page, 'ステージ', { bottom: ['stage-launch'] });
     await click(page, 'stage-launch');

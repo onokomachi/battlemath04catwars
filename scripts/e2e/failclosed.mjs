@@ -25,7 +25,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4173';
 const SHOTS = new URL('../../docs/shots/', import.meta.url).pathname;
 const STUDENT = { studentId: 'stu-e2e', joinCode: '4-2', number: 12 };
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const MSG = 'つうしんが うまく いかないよ';
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
