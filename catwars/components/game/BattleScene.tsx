@@ -6,6 +6,8 @@ import { isTrial, endTrial } from 'learning-app-kit/sync';
 import { usePortraitPhone } from '../../utils/usePortraitPhone';
 import { SAVE_KEYS } from '../../portal/saveKeys';
 import { TerrainLayer } from './TerrainLayer';
+import { FxLayer, FxBriefing } from './FxParts';
+import type { FxDef } from '../../data/gimmicks';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
 import { SimRunner, LocalCommandProvider } from '../../sim/runner';
@@ -141,6 +143,11 @@ interface Props {
     cardLimit?: number | null;
     focus?: readonly string[];
   };
+  /**
+   * ステージの しかけ・ボスの スキル（data/gimmicks.ts。キャンペーンの 章と 区画の主だけ。無ければ 何も 起きない）。
+   * 試合の前に sim の 設定に 入れる。同時対戦（pvp）には わたさない。
+   */
+  stageFx?: FxDef[];
   /** 試合の前に SimConfig を書きかえる（遠征のルール。sim の外で1回だけ。決定的な関数を わたす） */
   tuneConfig?: (cfg: SimConfig) => SimConfig;
   /** 結果画面のボタン・退却（画面を閉じる）。stars＝勝ったときの星（1〜3。まちがえずに解けた割合で決まる） */
@@ -170,6 +177,7 @@ export const BattleScene: React.FC<Props> = ({
   onEndBattle,
   expedition,
   tuneConfig,
+  stageFx,
 }) => {
   /** 自分がどちらのプレイヤーか。PvEでは常に P1 */
   const localPlayer: PlayerId = pvp?.localPlayer ?? 'P1';
@@ -271,6 +279,7 @@ export const BattleScene: React.FC<Props> = ({
       seed: (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0,
       chapter, difficulty, battleMap: battleMap ?? null,
       p1: { levels, buffs: { values }, formation, skills },
+      stageFx,
     });
     // 個体の クセ（段階2）：出撃の枠で えらんだ 個体の 倍率を 性能表に かける（試合の前に 1回。sim の中では ストアを 読まない。対戦は ここを 通らない）
     const tuned = tuneConfig ? tuneConfig(built) : built;
@@ -375,6 +384,7 @@ export const BattleScene: React.FC<Props> = ({
   const msgTimerRef = useRef<number | undefined>(undefined);
   /** スマホ縦の 下の操作の 行の数（ネコの数＋強化 を 4れつに ならべた 数。どの タブも 同じ高さ＝切りかえで 戦場が 動かない） */
   const dockRows = Math.max(1, Math.ceil((availableTroops.length + 1) / 4));
+  const fxMsgUntilRef = useRef(0);
   const showMessage = (text: string, ms = 2000) => {
     setTriggerMessage(text);
     window.clearTimeout(msgTimerRef.current);
@@ -403,6 +413,7 @@ export const BattleScene: React.FC<Props> = ({
     const newFx: typeof hitFx = [];
     const playedSfx = new Set<string>();   // 同じ音を1フレームに何度も鳴らさない
     let message: { text: string; ms: number } | null = null;
+    let fxMessage: { text: string; ms: number } | null = null;
     const now = Date.now();
     let seq = 0;
 
@@ -431,6 +442,8 @@ export const BattleScene: React.FC<Props> = ({
             (sfx as unknown as Record<string, () => void>)[e.name]?.();
           }
           break;
+        case 'FX_WARN': fxMessage = { text: e.text, ms: 2800 }; break;   // 予告：細い帯に 出す（印は 戦場の FxLayer）
+        case 'FX_HIT': break;   // 音は SFX イベント
         case 'RESULT': break;   // 勝敗は simState.result を直接見る
       }
     }
@@ -438,7 +451,9 @@ export const BattleScene: React.FC<Props> = ({
     if (newProj.length > 0) setProjectiles(prev => [...prev, ...newProj].slice(-60));
     if (newFx.length > 0) setHitFx(prev => [...prev, ...newFx].slice(-40));
     setDamagedEntities(damaged);
-    if (message) showMessage(message.text, message.ms);
+    // しかけの 予告は ほかの 知らせより 先（予告の あいだ ほかの 知らせで 上書きしない）
+    if (fxMessage) { fxMsgUntilRef.current = Date.now() + 2400; showMessage(fxMessage.text, fxMessage.ms); }
+    else if (message && Date.now() >= fxMsgUntilRef.current) showMessage(message.text, message.ms);
   }, []);
 
   /**
@@ -592,9 +607,11 @@ export const BattleScene: React.FC<Props> = ({
   // 開発のときだけ：画面の確かめ（Playwright）で 結果画面を出す。__cwEndBattle(true)＝勝ち・false＝負け（本番のビルドには入らない）
   useEffect(() => {
     if (!import.meta.env.DEV || isPvp) return;
-    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void };
+    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void; __cwGrantEnergy?: (n: number) => void };
     w.__cwEndBattle = (win: boolean) => issue({ type: 'SURRENDER', player: win ? 'P2' : localPlayer });
-    return () => { delete w.__cwEndBattle; };
+    // 確かめ用：ネコを たくさん 出して しかけの 予告を 見る（問題を とかずに エナジーを 足す道は 本番には 入らない）
+    w.__cwGrantEnergy = (n: number) => issue({ type: 'GRANT_ENERGY', player: localPlayer, amount: n });
+    return () => { delete w.__cwEndBattle; delete w.__cwGrantEnergy; };
   }, [issue, isPvp, localPlayer]);
 
   const handleGridClick = (x: number, y: number) => {
@@ -911,7 +928,7 @@ export const BattleScene: React.FC<Props> = ({
 
        {/* 戦闘中の ひとこと通知 */}
        {!compact && triggerMessage && (
-         <div role="status" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
+         <div role="status" data-testid="battle-notice" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
            style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-lit-reward)' }}>
            {triggerMessage}
          </div>
@@ -1268,6 +1285,9 @@ export const BattleScene: React.FC<Props> = ({
                 </React.Fragment>
               );
             })}
+
+            {/* ステージの しかけ・ボスの スキル：予告の 印と 続いている ぬま・どく・通行止め・あらし（FxParts.tsx） */}
+            {!isPvp && runner.cfg.stageFx && <FxLayer defs={runner.cfg.stageFx} fx={simState.fx} tick={simState.tick} />}
 
             {/* Entities Render sorted correctly */}
             {entities
@@ -1995,6 +2015,7 @@ export const BattleScene: React.FC<Props> = ({
                <p className="text-cw-14 leading-relaxed mb-2" style={{ color: 'var(--cw-fg)' }}>▸ {chapter.briefing}</p>
                <p className="text-cw-14 leading-relaxed mb-3" style={{ color: 'var(--cw-reward)' }}><Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />{chapter.hint}</p>
                {expedition?.introExtra}
+               {!isPvp && runner.cfg.stageFx && <FxBriefing defs={runner.cfg.stageFx} unitPool={difficulty.unitPool} />}
                {!isPvp && activeCardLimit != null && (
                  <p className="cw-tone-danger text-cw-14 leading-relaxed mb-3 p-3 rounded-cw-md" data-testid="briefing-card-limit"
                    style={{ background: 'var(--tone-bg)', boxShadow: 'inset 0 0 0 1px var(--cw-line-strong)', color: 'var(--cw-fg)' }}>

@@ -10,7 +10,7 @@ import { deployAnchors, inDeployReach, isBlockedCell } from '../catwars/sim/simu
 import { buildSimConfig, ResolvedBuffs } from '../catwars/sim/setup';
 import { SimCommand, TICK_MS, TICKS_PER_SEC } from '../catwars/sim/types';
 import {
-  CAMPAIGN, ChapterDifficulty, QUIZ_BASE_REWARD, ChapterTier, tierDifficulty, withThreat, threatMultFor, chapterBaseLevel, cardLimitFor,
+  CAMPAIGN, ChapterDifficulty, withStagePressure, QUIZ_BASE_REWARD, ChapterTier, tierDifficulty, withThreat, threatMultFor, chapterBaseLevel, cardLimitFor,
 } from '../catwars/data/campaign';
 import { unlockedSkillIds } from '../catwars/data/skills';
 import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
@@ -18,6 +18,9 @@ import { facilityMult } from '../catwars/data/facilities';
 import { BuildingType } from '../catwars/types';
 import { BUILDING_STATS } from '../catwars/constants';
 import { DetRNG } from '../catwars/sim/rng';
+import { stageFxForChapter, stageFxForRegionBoss, type FxDef } from '../catwars/data/gimmicks';
+import { fxAreaContains } from '../catwars/sim/stageFx';
+import { isFlying } from '../catwars/utils/combatRules';
 
 /**
  * プレイヤーの上手さ。
@@ -45,6 +48,22 @@ export interface Skill {
    * ネコを出す ⚡ が たりないとき、解くかわりに 押す（1回目は敵1体・2回目から2体のペナルティ）。
    */
   swapSpam?: boolean;
+  /**
+   * 遊びかた（2026-12-17。ステージの しかけ・ボスの スキルの 試験）。
+   * brute＝ゴリ押し：いちばん強い 1系統だけを 数で ならべる（相手も しかけも 見ない・よけない・指示を 出さない）。
+   * smart＝相性：敵と しかけを 見て 系統を えらぶ・予告の わくを よける・ばらけて ならべる・指示（MOVE_TO）を 出す。
+   * 無し＝これまでの 想定プレイヤー（敵の 種類で すこし 混ぜるだけ）。
+   */
+  style?: 'brute' | 'smart';
+  /** brute の 系統 */
+  family?: string;
+  /** smart：予告に 気づいて よける 確率（子どもは 見のがす ことも ある） */
+  reactRate?: number;
+  /** smart：予告を 見てから 動かしはじめるまでの 時間（最短・ばらつき。秒） */
+  reactMinSec?: number;
+  reactSpreadSec?: number;
+  /** smart：相性を わすれて いつもの えらびかたに なる 割合（子どもは いつも 完ぺきでは ない） */
+  sloppy?: number;
 }
 
 /**
@@ -58,6 +77,11 @@ export const SKILL_LEVELS: Skill[] = [
   { label: 'にがて',   accuracy: 0.58, maxProblems: 30, tankRatio: 0.10, actionIntervalSec: 4.0 },
 ];
 export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxProblems: 0, tankRatio: 0.25, actionIntervalSec: 3.5, swapSpam: true };
+
+/** ゴリ押し：ふつうと 同じ 正答率・速さで、1系統だけを ならべる（系統は 試験が 5つとも 測って いちばん 勝つ ものを 報告する） */
+export const BRUTE_SKILL: Skill = { label: 'ゴリ押し', accuracy: 0.78, maxProblems: 30, tankRatio: 0, actionIntervalSec: 3.5, style: 'brute', family: 'barbarian' };
+/** 相性：ふつうと 同じ 正答率・速さで、相手と しかけに 合わせる */
+export const SMART_SKILL: Skill = { label: '相性', accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5, style: 'smart', reactRate: 0.85, reactMinSec: 0.9, reactSpreadSec: 1.3, sloppy: 0.25 };
 
 export const NORMAL_SKILL: Skill = SKILL_LEVELS[1];
 export const WEAK_SKILL: Skill = SKILL_LEVELS[2];
@@ -175,6 +199,20 @@ export const BARE_LOADOUT: Loadout = {
   levels: {}, buffs: { values: {} }, buildings: CORE_ONLY, formation: BOT_FORMATION,
 };
 
+/** 相性プレイヤーの 系統の 重み（敵の 種類と しかけの counter から）。5枠は 重みの 大きい 順 */
+export function smartWeights(fx: FxDef[], pool: string[]): Record<string, number> {
+  const w: Record<string, number> = { barbarian: 2.5, archer: 3.5, giant: 1.5, bomber: 1, magic: 2, flying: 0, healer: 0 };
+  for (const d of fx) for (const c of d.counter ?? []) if (c in w) w[c] += 1.5;
+  if (pool.includes('guard')) w.magic += 2;
+  if (pool.includes('flyer')) { w.archer += 1.5; w.magic += 1; w.flying += 1; }
+  if (pool.includes('medic')) w.archer += 1;
+  return w;
+}
+export function smartFormation(fx: FxDef[], pool: string[]): string[] {
+  const w = smartWeights(fx, pool);
+  return Object.keys(w).sort((a, b) => w[b] - w[a] || a.localeCompare(b)).slice(0, 5);
+}
+
 /**
  * AIプレイヤー。
  * ・出せるものがあれば自陣ゾーンの前線寄りに出す（安いものを主軸に、たまにタンク）
@@ -196,7 +234,16 @@ export class BotPlayer implements CommandProvider {
   /** 1戦で引ける カードの まいすう（げきむず は cardLimit、ほかは 根気＝maxProblems） */
   private cardCap: number;
 
-  constructor(private runner: SimRunner, private skill: Skill, seed: number, private tiered = false, cardLimit: number | null = null) {
+  /** 相性：もう 見て 動いた 予告（「しかけの id#回」） */
+  private reacted = new Set<string>();
+  private reactAt = new Map<string, number>();
+  /** 相性：よけて ついた 場所で とまって まっている 兵（id → この tick まで） */
+  private holds = new Map<string, number>();
+  /** 敵の 種類（unitPool） */
+  private pool: string[];
+
+  constructor(private runner: SimRunner, private skill: Skill, seed: number, private tiered = false, cardLimit: number | null = null, pool: string[] = []) {
+    this.pool = pool;
     this.rng = new DetRNG(seed);
     this.cardCap = cardLimit == null ? skill.maxProblems : Math.min(skill.maxProblems, cardLimit);
   }
@@ -208,6 +255,8 @@ export class BotPlayer implements CommandProvider {
 
     const zone = this.runner.statics.deployZones.P1;
     if (!zone) return;
+    // 相性：予告を 見て よける（人の 速さで：予告から 0.6びょう あとに 決める）
+    if (this.skill.style === 'smart') this.react();
     // 人の速さでしか動かない
     if (st.tick < this.nextActionTick) return;
     // ボスにシールドがあるときは、復習の問題を解いて わる（まちがえたら われない。1手ぶんの時間を使う）
@@ -224,10 +273,12 @@ export class BotPlayer implements CommandProvider {
     // むずかしい・げきむず では、新しい敵に合わせて 魔法（盾持ちに強い）・遠距離（空中にとどく）を混ぜる。
     // 役割が分かっている子ほど（tankRatio を目安にする）よく混ぜる
     const counter = this.tiered && this.rng.next() < 0.15 + this.skill.tankRatio;
-    const order = counter ? (this.rng.next() < 0.5 ? ['magic', 'archer', 'barbarian'] : ['archer', 'barbarian', 'giant'])
+    let order = counter ? (this.rng.next() < 0.5 ? ['magic', 'archer', 'barbarian'] : ['archer', 'barbarian', 'giant'])
                 : roll < 0.18 ? ['bomber', 'giant', 'barbarian']
                 : roll < this.skill.tankRatio + 0.18 ? ['giant', 'barbarian', 'archer']
                 : ['barbarian', 'archer', 'giant'];
+    if (this.skill.style === 'brute') order = [this.skill.family ?? 'barbarian'];
+    else if (this.skill.style === 'smart' && this.rng.next() >= (this.skill.sloppy ?? 0)) order = this.smartOrder();
 
     // このティックに 解いて入るぶん（命令は次のティックで効くので、見こみを足して考える）
     let pending = 0;
@@ -258,7 +309,7 @@ export class BotPlayer implements CommandProvider {
       }
       if (p.energy + pending < cost) continue;
       // 出せる場所は コア・キャンプの まわり（2026-12-09）。その中で いちばん前（右）の 2列から えらぶ
-      const spot = this.frontSpot();
+      const spot = this.skill.style === 'smart' ? this.smartSpot() : this.frontSpot();
       if (!spot) continue;
       pending -= cost;
       this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
@@ -296,6 +347,125 @@ export class BotPlayer implements CommandProvider {
     // その段の いちばん右（前）か そのとなり
     const k = Math.max(0, row.length - 1 - this.rng.int(2));
     return row[k];
+  }
+
+  // ── 相性プレイヤー（2026-12-17）──────────────────────────────────────
+
+  /** 重みで 系統を ならべかえる（出撃の 5枠の 中だけ。おもみの 大きい 系統ほど 先に 出る 見こみ） */
+  private smartOrder(): string[] {
+    const cfg = this.runner.cfg;
+    const w = smartWeights(cfg.stageFx ?? [], this.pool);
+    const ids = Object.keys(cfg.unitStats.P1).filter(id => (w[id] ?? 0) > 0);
+    const out: string[] = [];
+    const left = [...ids];
+    while (left.length > 0) {
+      const tot = left.reduce((a, id) => a + w[id], 0);
+      let r = this.rng.next() * tot;
+      let k = 0;
+      for (; k < left.length - 1; k++) { r -= w[left[k]]; if (r <= 0) break; }
+      out.push(left.splice(k, 1)[0]);
+    }
+    return out;
+  }
+
+  /** 兵に あたる しかけの 範囲（予告中・続いている zone）。{def,x,y} */
+  private hazards(): { d: FxDef; x: number; y: number }[] {
+    const st = this.runner.state;
+    const defs = this.runner.cfg.stageFx ?? [];
+    const out: { d: FxDef; x: number; y: number }[] = [];
+    const hurts = (d: FxDef) => d.side !== 'enemy' && (d.kind === 'strike' || (d.kind === 'zone' && (!!d.dps || (d.slow ?? 1) < 1)));
+    for (const pd of st.fx.pending) { const d = defs.find(x => x.id === pd.defId); if (d && hurts(d)) out.push({ d, x: pd.x, y: pd.y }); }
+    for (const a of st.fx.active) { const d = defs.find(x => x.id === a.defId); if (d && hurts(d)) out.push({ d, x: a.x, y: a.y }); }
+    return out;
+  }
+
+  private mine(): import('../catwars/types').BattleEntity[] {
+    return this.runner.state.entities.filter(e => e.type === 'TROOP' && e.team === 'ATTACKER' && e.hp > 0);
+  }
+
+  /** 出す 場所：しかけの 範囲を さけ、ほかの 兵と かさならない 場所（前の 2列から） */
+  private smartSpot(): { x: number; y: number } | null {
+    const st = this.runner.state;
+    const zone = this.runner.statics.deployZones.P1;
+    if (!zone) return null;
+    const anchors = deployAnchors(st, 'P1');
+    const hz = this.hazards();
+    const mine = this.mine();
+    const defs = this.runner.cfg.stageFx ?? [];
+    const clusterFx = defs.some(d => d.aim === 'cluster' || d.kind === 'strike');
+    const blocked = new Set(st.fx.active.flatMap(a => a.cells ?? []));
+    let best: { x: number; y: number } | null = null;
+    let bestScore = -Infinity;
+    for (let y = zone.yMin; y <= zone.yMax; y++) {
+      const cells: { x: number; y: number }[] = [];
+      for (let x = zone.xMin; x <= zone.xMax; x++) {
+        if (inDeployReach(zone, anchors, x, y) && !isBlockedCell(st, this.runner.statics, x, y) && !blocked.has(`${x},${y}`)) cells.push({ x, y });
+      }
+      for (const c of cells.slice(-2)) {
+        let sc = this.rng.next() * 0.6;
+        for (const h of hz) if (fxAreaContains(h.d, h.x, h.y, c.x, c.y, 0.8)) sc -= 100;
+        const near = mine.filter(m => Math.abs(m.x - c.x) < 2.5 && Math.abs(m.y - c.y) < 2.5).length;
+        sc -= near * 0.25;
+        if (sc > bestScore) { bestScore = sc; best = c; }
+      }
+    }
+    return best;
+  }
+
+  /** 予告を 見て、範囲の 中の 兵を 外へ うごかし、当たる まで そこで まつ（おわったら もどす） */
+  private react(): void {
+    const st = this.runner.state;
+    const cfg = this.runner.cfg;
+    const defs = cfg.stageFx ?? [];
+    // 待ちを とく
+    for (const [id, until] of [...this.holds]) {
+      const e = st.entities.find(x => x.id === id);
+      if (!e || e.hp <= 0) { this.holds.delete(id); continue; }
+      if (st.tick >= until) {
+        this.holds.delete(id);
+        this.queued.push({ type: 'MOVE_TO', player: 'P1', entityId: id, x: Math.round(e.x), y: Math.round(e.y) });
+      } else if (e.targetPreference !== 'MOVE_TO' && e.targetPreference !== 'HOLD') {
+        this.queued.push({ type: 'SET_ORDER', player: 'P1', entityId: id, order: 'HOLD' });
+      }
+    }
+    if (defs.length === 0) return;
+    const zone = this.runner.statics.deployZones.P1;
+    for (const pd of st.fx.pending) {
+      const key = `${pd.defId}#${pd.n}`;
+      if (this.reacted.has(key)) continue;
+      // 見つけて 決めて 動かす までの 時間（子どもは 1〜2.2びょう かかる）
+      let at = this.reactAt.get(key);
+      if (at === undefined) { at = pd.warnTick + Math.round((this.skill.reactMinSec ?? 0.6) * TICKS_PER_SEC) + this.rng.int(Math.round((this.skill.reactSpreadSec ?? 1.2) * TICKS_PER_SEC)); this.reactAt.set(key, at); }
+      if (st.tick < at) continue;
+      this.reacted.add(key);
+      if (this.rng.next() >= (this.skill.reactRate ?? 1)) continue;
+      const d = defs.find(x => x.id === pd.defId);
+      if (!d || d.side === 'enemy') continue;
+      if (!(d.kind === 'strike' || (d.kind === 'zone' && (!!d.dps || (d.slow ?? 1) < 1)))) continue;
+      const hz = this.hazards();
+      let moved = 0;
+      for (const e of this.mine()) {
+        if (moved >= 8) break;
+        if (d.hitAir === false && isFlying(e.subType)) continue;
+        if (!fxAreaContains(d, pd.x, pd.y, e.x, e.y, 0.2)) continue;
+        // いちばん ちかい 「どの 範囲にも 入らない」 マス
+        let best: { x: number; y: number } | null = null;
+        let bd = Infinity;
+        for (let dx = -8; dx <= 8; dx++) for (let dy = -8; dy <= 8; dy++) {
+          const x = Math.round(e.x) + dx, y = Math.round(e.y) + dy;
+          if (x < 0 || y < 0 || x >= 28 || y >= 16) continue;
+          if (isBlockedCell(st, this.runner.statics, x, y)) continue;
+          if (hz.some(h => fxAreaContains(h.d, h.x, h.y, x, y, 0.9))) continue;
+          const dd = Math.hypot(dx, dy) + (zone && x > zone.xMax + 3 ? 2 : 0);
+          if (dd < bd) { bd = dd; best = { x, y }; }
+        }
+        if (!best) continue;
+        this.queued.push({ type: 'MOVE_TO', player: 'P1', entityId: e.id, x: best.x, y: best.y });
+        this.holds.set(e.id, pd.impactTick + 3);
+        moved++;
+      }
+      if (moved > 0) this.nextActionTick = Math.max(this.nextActionTick, st.tick + Math.round(this.skill.actionIntervalSec * 0.5 * TICKS_PER_SEC));
+    }
   }
 
   commandsForTick(): SimCommand[] {
@@ -366,6 +536,8 @@ export interface PlayOptions {
   cardLimit?: number | null;
   /** 研究が かんせいした 想定（段階3。無ければ 研究なし） */
   research?: ResearchEffects;
+  /** ステージの しかけ・ボスの スキルを はたらかせない（2026-12-17。くらべるため） */
+  noFx?: boolean;
 }
 
 /** 1試合ぶんシミュレーションして結果を返す（同じ seed なら必ず同じ結果） */
@@ -375,16 +547,23 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   const tier = opts.tier ?? 'normal';
   const plus = opts.plusLevel ?? 0;
   const baseLevel = chapterBaseLevel(ch, tier);
-  const kit = withResearchKit(opts.loadout ?? loadoutForChapter(chapterIndex, tier, plus), opts.research, map);
+  const kit0 = withResearchKit(opts.loadout ?? loadoutForChapter(chapterIndex, tier, plus), opts.research, map);
   const skill = opts.skill ?? NORMAL_SKILL;
   const threat = opts.noThreat ? 1 : threatMultFor(baseLevel + plus, baseLevel);
-  const difficulty = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
+  const difficulty0 = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
+  // 第4章からの 手ごわさは キャンペーンの 章だけ（画面は effectiveDifficulty）。差しかえた 難易度（レート探索）には かけない
+  const noFx = opts.noFx || process.env.CW_NOFX === '1';
+  const difficulty = noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id);
+  const stageFx = noFx ? [] : stageFxForChapter(ch.id);
+  // 相性：敵と しかけに 合わせて 出撃の 5枠を えらぶ（レベル・スキルは 全系統ぶん 持っている）
+  const kit = skill.style === 'smart' ? { ...kit0, formation: smartFormation(stageFx, difficulty.unitPool) } : kit0;
 
   const cfg = withResearchCfg(buildSimConfig({
     mode: 'PVE', seed, chapter: ch,
     difficulty,
     battleMap: map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: opts.noSkills ? undefined : kit.skills },
+    stageFx,
   }), opts.research);
   const runner = new SimRunner(cfg, {
     defenderBuildings: tierEnemyBase(map, tier),
@@ -394,7 +573,7 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   // 特別な敵（空中・盾持ち など）が出る章では、それに合う系統を混ぜる（章の画面に 敵の種類と たおし方を出している）
   const special = difficulty.unitPool.some(k => k === 'flyer' || k === 'guard' || k === 'medic' || k === 'kamikaze');
   const limit = opts.cardLimit !== undefined ? opts.cardLimit : cardLimitFor(ch, tier);
-  const bot = new BotPlayer(runner, skill, seed ^ 0x5bf03635, special, limit);
+  const bot = new BotPlayer(runner, skill, seed ^ 0x5bf03635, special, limit, difficulty.unitPool);
 
   const maxTicks = (opts.maxSeconds ?? 300) * TICKS_PER_SEC;
   let peak = 0;
@@ -440,6 +619,8 @@ export interface ExpeditionPlayOptions {
   quirks?: QuirkPicks;
   /** 研究が かんせいした 想定（段階3） */
   research?: ResearchEffects;
+  /** 区画の 主の スキルを はたらかせない（2026-12-17。くらべるため） */
+  noFx?: boolean;
 }
 
 /** 遠征を1試合（同じ week・level・seed なら必ず同じ結果） */
@@ -521,10 +702,14 @@ import type { QuirkPicks } from '../catwars/individuals/core';
 export function playTerritory(key: string, boss: boolean, level: number, seed: number, opts: ExpeditionPlayOptions = {}): PlayResult & { checksum: string } {
   const su = territorySetup(key, boss, level);
   if (!su) throw new Error(`区画が ない: ${key}`);
-  const kit = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, su.map);
+  const kit0 = withResearchKit(opts.loadout ?? loadoutForLevel(level, chapterNoForLevel(level), 'normal'), opts.research, su.map);
+  // 主の 戦いだけ スキルが ある（区画の 戦い・ほかの ゲームには かけない）
+  const stageFx = boss && !opts.noFx ? stageFxForRegionBoss(key) : [];
+  const kit = opts.skill?.style === 'smart' ? { ...kit0, formation: smartFormation(stageFx, su.difficulty.unitPool) } : kit0;
   const built = buildSimConfig({
     mode: 'PVE', seed, chapter: su.chapter, difficulty: su.difficulty, battleMap: su.map,
     p1: { levels: kit.levels, buffs: kit.buffs, formation: kit.formation, skills: kit.skills },
+    stageFx,
   });
   const cfg = withResearchCfg(opts.quirks ? applyIndividualsToConfig(built, opts.quirks) : built, opts.research);
   const runner = new SimRunner(cfg, {
@@ -533,7 +718,7 @@ export function playTerritory(key: string, boss: boolean, level: number, seed: n
     spellCharges: { P1: { HEAL: 2, RAGE: 2 }, P2: { HEAL: 0, RAGE: 0 } },
   });
   const special = su.difficulty.unitPool.some(k => k === 'flyer' || k === 'guard' || k === 'medic' || k === 'kamikaze');
-  const bot = new BotPlayer(runner, opts.skill ?? NORMAL_SKILL, seed ^ 0x5bf03635, special, null);
+  const bot = new BotPlayer(runner, opts.skill ?? NORMAL_SKILL, seed ^ 0x5bf03635, special, null, su.difficulty.unitPool);
   const maxTicks = (opts.maxSeconds ?? 300) * TICKS_PER_SEC;
   let peak = 0;
   for (let i = 0; i < maxTicks; i++) {

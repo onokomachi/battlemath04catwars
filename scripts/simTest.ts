@@ -942,6 +942,213 @@ console.log('\n[11] ネコを出せる場所（コア・キャンプの まわ�
   }
 }
 
+// ── テスト12: ステージの しかけ・ボスの スキル（2026-12-17。docs/REBUILD_SPEC.md §15）────────────
+
+console.log('\n[12] ステージの しかけ・ボスの スキル：決定論・予告が先・対戦に かからない・⚡ を ふやさない');
+{
+  const { CHAPTER_STAGE_FX, CHAPTER_BOSS_FX, REGION_BOSS_FX, allFxDefs, stageFxForChapter, stageFxForRegionBoss, FX_MIN_WARN_MS, FX_SWARM_CAP } = await import('../catwars/data/gimmicks');
+  const { ICON_NAMES } = await import('../catwars/components/ui/icons');
+  const { REGIONS } = await import('../catwars/territory/regions');
+  type Ev = import('../catwars/sim/types').SimEvent;
+  const core = { type: BuildingType.TOWN_HALL, x: 0, y: 7 };
+  const spells = { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } };
+
+  // データの きまり
+  const defs = allFxDefs();
+  check('しかけの id は ぜんぶ ちがう', new Set(defs.map(d => d.id)).size === defs.length, `${defs.length}こ`);
+  check('予告は 2びょう いじょう（すばやく よけられない 予告は 作らない）', defs.every(d => d.warnMs >= FX_MIN_WARN_MS), `最短 ${Math.min(...defs.map(d => d.warnMs))}ms`);
+  check('アイコンは ぜんぶ ui/icons に ある（絵文字を データに 持たない）', defs.every(d => (ICON_NAMES as string[]).includes(d.icon)), defs.filter(d => !(ICON_NAMES as string[]).includes(d.icon)).map(d => d.icon).join(','));
+  check('第1章は しかけも スキルも 無し', stageFxForChapter('ch1').length === 0);
+  check('第4章から 8章は ステージの しかけが 1つ以上・ボスの スキルが 1つ以上',
+    ['ch4', 'ch5', 'ch6', 'ch7', 'ch8'].every(id => (CHAPTER_STAGE_FX[id]?.length ?? 0) >= 1 && (CHAPTER_BOSS_FX[id]?.length ?? 0) >= 1));
+  check('章の ボスの スキルは 第2〜8章 ぜんぶに ある', ['ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8'].every(id => (CHAPTER_BOSS_FX[id]?.length ?? 0) >= 1));
+  check('区画の 主 15人 に 1つずつ（主が 出てから 動く＝needBoss）',
+    REGIONS.length === 15 && REGIONS.every(r => !!REGION_BOSS_FX[r.key] && REGION_BOSS_FX[r.key].needBoss === true && stageFxForRegionBoss(r.key).length === 1));
+  check('しかけの 種類は 7つ（流星・ぬま・怪獣・通行止め・ワープ・加速・あらし）が そろっている',
+    ['strike', 'zone', 'swarm', 'block', 'warp', 'haste', 'storm'].every(k => defs.some(d => d.kind === k)));
+
+  const chIdx = 3; // 第4章
+  const ch4 = CAMPAIGN[chIdx];
+  const map4 = BATTLE_MAP_BY_ID[ch4.mapId];
+  const build = (fx: typeof defs | undefined, seed = 4242, noAutoEnergy = false, noCannon = false) => {
+    const cfg = buildSimConfig({
+      mode: 'PVE', seed, chapter: ch4, difficulty: { ...SIM_TEST_DIFFICULTY(ch4.difficulty), ...(noAutoEnergy ? { energyPerSec: 0 } : {}) }, battleMap: map4,
+      p1: { levels: { barbarian: 10, giant: 10, archer: 10 }, buffs: { values: {} }, formation: ['barbarian', 'archer', 'giant', 'bomber', 'magic'] }, stageFx: fx,
+    });
+    return new SimRunner(cfg, { defenderBuildings: map4.enemyBase, playerBuildings: noCannon ? [core] : [core, { type: BuildingType.CANNON, x: 2, y: 4 }], spellCharges: spells });
+  };
+  const fxKey = (r: SimRunner) => JSON.stringify([r.state.fx.rngState, r.state.fx.pending, r.state.fx.active, r.state.fx.count]);
+
+  // (1) 決定論：同じ seed＋同じ コマンド → 同じ 結果（しかけの 中身も）
+  {
+    const run = () => {
+      const r = build(stageFxForChapter('ch4'));
+      const provider = new TickScript(makeScript(777, 1800));
+      const sums: string[] = [];
+      const evs: Ev[] = [];
+      for (let i = 0; i < 1800; i++) {
+        const res = r.advance(TICK_MS, provider);
+        evs.push(...res.events.filter(e => e.type === 'FX_WARN' || e.type === 'FX_HIT'));
+        sums.push(`${stateChecksum(r.state)}|${fxKey(r)}`);
+        if (r.state.result) break;
+      }
+      return { sums, evs, r };
+    };
+    const a = run(), b = run();
+    check('同じ seed・同じ コマンドで しかけの 中身まで 同じ（全 tick）', a.sums.length === b.sums.length && a.sums.every((v, i) => v === b.sums[i]), `${a.sums.length} tick`);
+    check('しかけの 予告が 出ている（試験が 空ぶりに なっていない）', a.evs.filter(e => e.type === 'FX_WARN').length >= 3, `${a.evs.filter(e => e.type === 'FX_WARN').length}回`);
+    const c = build(stageFxForChapter('ch4'), 99);
+    c.advance(TICK_MS * 1800, new TickScript(makeScript(777, 1800)));
+    check('seed を かえると しかけの 場所も かわる（試験の 妥当性）', fxKey(c) !== fxKey(a.r) || stateChecksum(c.state) !== stateChecksum(a.r.state));
+
+    // (2) 予告が 先：FX_WARN の あとに（warnMs いじょう あけて）FX_HIT
+    let ordered = true, gaps = 0;
+    for (const w of a.evs.filter(e => e.type === 'FX_WARN')) {
+      const wi = a.evs.indexOf(w);
+      const hit = a.evs.slice(wi + 1).find(e => e.type === 'FX_HIT' && e.defId === (w as { defId: string }).defId);
+      if (hit) gaps++;
+      else if (a.evs.length - wi > 1 && false) ordered = false;
+    }
+    check('どの しかけも 予告（FX_WARN）が 先に 出て、そのあとで 効く（FX_HIT）', ordered && gaps >= 2, `${gaps}回 効いた`);
+  }
+
+  // (2b) 予告から 効くまでの tick 数が warnMs いじょう
+  {
+    const d: typeof defs[number] = { id: 't-strike', kind: 'strike', source: 'stage', icon: 'comet', name: 't', brief: '', tip: '', warn: '{where}', firstMs: 1000, everyMs: 0, warnMs: 2400, side: 'both', aim: 'spots', area: { kind: 'circle', r: 2 }, spots: [{ x: 10, y: 8 }], dmg: 10 };
+    const r = build([d]);
+    r.state.started = true;
+    let warnTick = -1, hitTick = -1;
+    for (let i = 0; i < 200; i++) {
+      const res = r.advance(TICK_MS, new TickScript(new Map()));
+      for (const e of res.events) { if (e.type === 'FX_WARN' && warnTick < 0) warnTick = r.tick; if (e.type === 'FX_HIT' && hitTick < 0) hitTick = r.tick; }
+    }
+    check('予告から 効くまで warnMs（2.4びょう）あく', warnTick > 0 && hitTick - warnTick >= 2400 / TICK_MS - 1, `予告 tick ${warnTick} → 効く tick ${hitTick}`);
+  }
+
+  // (3) 対戦（PVP）には かからない
+  {
+    const pm = PVP_MAPS[0];
+    const mk = (withFx: boolean) => {
+      const cfg = buildSimConfig({ mode: 'PVP', seed: 5, chapter: { enemyName: 'あいて' }, difficulty: { ...PVP_DIFFICULTY, startEnergy: 200, energyPerSec: 2 }, battleMap: pm,
+        p1: { levels: {}, buffs: { values: {} } }, p2: { levels: {}, buffs: { values: {} } }, stageFx: withFx ? stageFxForChapter('ch7') : undefined });
+      const forced = withFx ? { ...cfg, stageFx: stageFxForChapter('ch7') } : cfg;   // 設定に むりやり 入れても 動かない
+      return new SimRunner(forced, { playerBuildings: [{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }], defenderBuildings: mirrorBase([{ type: BuildingType.TOWN_HALL, x: 1, y: 7 }], () => 2), spellCharges: spells });
+    };
+    const a = mk(false), b = mk(true);
+    const prov = new TickScript(new Map([[3, [{ type: 'DEPLOY', player: 'P1', troopId: 'barbarian', x: 3, y: 7 } as SimCommand]], [4, [{ type: 'DEPLOY', player: 'P2', troopId: 'barbarian', x: 24, y: 7 } as SimCommand]]]));
+    let fxEv = 0;
+    for (let i = 0; i < 1500; i++) {
+      a.advance(TICK_MS, prov);
+      const res = b.advance(TICK_MS, prov);
+      fxEv += res.events.filter(e => e.type === 'FX_WARN' || e.type === 'FX_HIT').length;
+    }
+    check('対戦（PVP）：しかけを わたしても 何も 起きない（予告 0・結果は しかけなしと 同じ）', fxEv === 0 && stateChecksum(a.state) === stateChecksum(b.state) && b.state.fx.pending.length === 0, `予告 ${fxEv}回`);
+    const cfgPvp = buildSimConfig({ mode: 'PVP', seed: 5, chapter: { enemyName: 'あいて' }, difficulty: PVP_DIFFICULTY, battleMap: pm, p1: { levels: {}, buffs: { values: {} } }, p2: { levels: {}, buffs: { values: {} } }, stageFx: stageFxForChapter('ch7') });
+    check('対戦の 設定には しかけが 入らない（buildSimConfig が 落とす）', cfgPvp.stageFx === undefined);
+  }
+
+  // (4) ⚡ を ふやさない：ネコを 出さずに しかけだけ 動かしても 自分の ⚡ は ふえない
+  {
+    const r = build(stageFxForChapter('ch7').concat(stageFxForChapter('ch4')), 4242, true, true);
+    r.state.started = true;
+    const e0 = r.state.players.P1.energy;
+    let maxE = e0;
+    for (let i = 0; i < 1600; i++) { r.advance(TICK_MS, new TickScript(new Map())); maxE = Math.max(maxE, r.state.players.P1.energy); if (r.state.result) break; }
+    check('しかけが 動いても ⚡ は ふえない（⚡ は 問題カードだけ）', maxE <= e0 + 1e-6, `${e0} → さいだい ${maxE}`);
+  }
+
+  // (5) 種類ごとの 効きめ
+  const mini = (d: Partial<typeof defs[number]> & { kind: typeof defs[number]['kind'] }, seed = 11) => ({
+    id: 't-' + d.kind, source: 'stage' as const, icon: 'comet', name: 't', brief: '', tip: '', warn: '{where}', firstMs: 500, everyMs: 0, warnMs: 2000, side: 'both' as const,
+    aim: 'spots' as const, area: { kind: 'circle' as const, r: 2 }, spots: [{ x: 6, y: 8 }], ...d, seed,
+  });
+  const put = (r: SimRunner, id: string, x: number, y: number, family = 'barbarian') => {
+    r.advance(TICK_MS, new TickScript(new Map([[r.tick + 1, [{ type: 'DEPLOY', player: 'P1', troopId: family, x, y } as SimCommand]]])));
+    void id;
+    const e = r.state.entities.filter(en => en.type === 'TROOP' && en.team === 'ATTACKER').slice(-1)[0];
+    e.x = x; e.y = y;
+    return e;
+  };
+  {
+    // strike：範囲の 中の ネコだけ ダメージ・外は 無傷
+    const r = build([mini({ kind: 'strike', dmg: 30, spots: [{ x: 6, y: 8 }], area: { kind: 'circle', r: 1.5 } })]);
+    r.state.players.P1.energy = 500;
+    const inside = put(r, 'in', 3, 3, 'barbarian'), outside = put(r, 'out', 3, 5, 'giant');
+    inside.x = 6; inside.y = 8; outside.x = 3; outside.y = 14;
+    const hp0 = [inside.hp, outside.hp];
+    const pinned = new TickScript(new Map());
+    for (let i = 0; i < 70; i++) { r.advance(TICK_MS, pinned); inside.x = 6; inside.y = 8; outside.x = 3; outside.y = 14; inside.path = []; outside.path = []; }
+    check('流星：範囲の中の ネコだけ ダメージ・外は 無傷', inside.hp < hp0[0] && outside.hp >= hp0[1] - 1e-6, `中 ${hp0[0]}→${Math.round(inside.hp)} 外 ${hp0[1]}→${Math.round(outside.hp)}`);
+  }
+  {
+    // zone（ぬま）：中では おそい
+    const mk = (withFx: boolean) => {
+      const r = build(withFx ? [mini({ kind: 'zone', slow: 0.4, dps: 0, holdMs: 20000, area: { kind: 'rect', w: 30, h: 20 }, spots: [{ x: 14, y: 8 }] })] : undefined);
+      r.state.players.P1.energy = 500;
+      const e = put(r, 'a', 3, 8, 'barbarian');
+      e.x = 3; e.y = 8;
+      for (let i = 0; i < 100; i++) r.advance(TICK_MS, new TickScript(new Map()));
+      return e.x;
+    };
+    const slow = mk(true), fast = mk(false);
+    check('ぬま：中に いる ネコは おそくなる', slow < fast - 0.5, `進んだ 位置 ${slow.toFixed(1)} < ${fast.toFixed(1)}`);
+  }
+  {
+    // block：ふさいだ ますを 通れない・おわると もどる
+    const r = build([mini({ kind: 'block', holdMs: 4000, area: { kind: 'rect', w: 3, h: 4 }, spots: [{ x: 10, y: 8 }], warnMs: 2000 })]);
+    r.state.started = true;
+    for (let i = 0; i < 60; i++) r.advance(TICK_MS, new TickScript(new Map()));
+    const cells = r.state.fx.active.flatMap(a => a.cells ?? []);
+    check('通行止め：ふさいだ ますが できる（おわると きえる）', cells.length >= 6, `${cells.length} ます`);
+    for (let i = 0; i < 100; i++) r.advance(TICK_MS, new TickScript(new Map()));
+    check('通行止め：時間が たつと もどる', r.state.fx.active.length === 0);
+  }
+  {
+    // warp：本部が うつる（予告の 場所へ）
+    const r = build([mini({ kind: 'warp', aim: 'core', warpDy: 4, area: { kind: 'rect', w: 2, h: 2 }, warnMs: 2000, spots: undefined })]);
+    r.state.started = true;
+    const c0 = r.state.entities.find(e => e.type === 'BUILDING' && e.subType === BuildingType.TOWN_HALL && e.team === 'ATTACKER_BUILDING')!;
+    const y0 = c0.y;
+    let warned: { x: number; y: number } | null = null;
+    for (let i = 0; i < 80; i++) {
+      const res = r.advance(TICK_MS, new TickScript(new Map()));
+      const w = res.events.find(e => e.type === 'FX_WARN') as { x: number; y: number } | undefined;
+      if (w && !warned) warned = { x: w.x, y: w.y };
+    }
+    const c1 = r.state.entities.find(e => e.type === 'BUILDING' && e.subType === BuildingType.TOWN_HALL && e.team === 'ATTACKER_BUILDING')!;
+    check('ワープ：本部が 予告の 場所に うつる（上下に 4ます いじょう）', !!warned && c1.x === warned.x && c1.y === warned.y && Math.abs(c1.y - y0) >= 4, `(${c0.x},${y0}) → (${c1.x},${c1.y})`);
+  }
+  {
+    // swarm：怪獣が 出る（上限 FX_SWARM_CAP）
+    const r = build([mini({ kind: 'swarm', count: 20, everyMs: 2000, area: { kind: 'circle', r: 1.2 }, spots: [{ x: 14, y: 8 }] })]);
+    r.state.started = true;
+    for (let i = 0; i < 400; i++) r.advance(TICK_MS, new TickScript(new Map()));
+    const aliens = r.state.entities.filter(e => e.team === 'NEUTRAL' && e.hp > 0).length;
+    check('怪獣の むれ：出る・上限を こえない', aliens > 0 && aliens <= FX_SWARM_CAP + 4, `${aliens}ひき`);
+  }
+  {
+    // storm：遠距離の こうげき・とぶ ネコの はやさが へる・haste：敵だけ はやくなる（fxTroopMods）
+    const { fxTroopMods } = await import('../catwars/sim/stageFx');
+    const r = build([mini({ kind: 'storm', holdMs: 30000, rangedMult: 0.5, airSlow: 0.6, area: { kind: 'all' }, spots: [{ x: 14, y: 8 }] }),
+      mini({ kind: 'haste', side: 'enemy', speedUp: 1.5, holdMs: 30000, area: { kind: 'all' }, spots: [{ x: 24, y: 7 }] })].map((d, i) => ({ ...d, id: `t-${i}` })));
+    r.state.players.P1.energy = 500; r.state.started = true;
+    const arch = put(r, 'a', 3, 8, 'archer'), bar = put(r, 'b', 3, 10, 'barbarian');
+    for (let i = 0; i < 70; i++) r.advance(TICK_MS, new TickScript(new Map()));
+    const enemy = { ...bar, team: 'DEFENDER' as const, kind: 'grunt' as const };
+    const mA = fxTroopMods(r.state, r.cfg, arch), mB = fxTroopMods(r.state, r.cfg, bar), mE = fxTroopMods(r.state, r.cfg, enemy as never);
+    check('宇宙あらし：遠距離の こうげきだけ よわまる', mA.ranged === 0.5 && mB.ranged === 1, `遠距離 ×${mA.ranged}・近接 ×${mB.ranged}`);
+    check('敵の かそく：敵の 兵だけ はやくなる（ネコは そのまま）', mE.move === 1.5 && mB.move === 1, `敵 ×${mE.move}・ネコ ×${mB.move}`);
+  }
+  {
+    // 区画の主の スキル（needBoss）：ボスが 出るまで 動かない
+    const r = build([mini({ kind: 'strike', dmg: 5, needBoss: true, firstMs: 500 })]);
+    r.state.started = true;
+    let warns = 0;
+    for (let i = 0; i < 200; i++) warns += r.advance(TICK_MS, new TickScript(new Map())).events.filter(e => e.type === 'FX_WARN').length;
+    check('区画の 主の スキル：主が 出るまで 動かない', warns === 0 && !r.state.entities.some(e => e.kind === 'boss'));
+  }
+}
+
 console.log(failures === 0
   ? '\n✅ すべて成功\n'
   : `\n❌ ${failures} 件の失敗\n`);

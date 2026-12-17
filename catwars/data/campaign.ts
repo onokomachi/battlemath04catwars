@@ -41,6 +41,7 @@
 
 import { BuildingType } from '../types';
 import { levelMult } from './characters';
+import { STAGE_PRESSURE } from './gimmicks';
 
 export type EnemyUnitKind = 'grunt' | 'shooter' | 'runner' | 'brute' | 'flyer' | 'guard' | 'medic' | 'kamikaze' | 'boss';
 
@@ -624,12 +625,18 @@ export function withThreat(d: ChapterDifficulty, mult: number): ChapterDifficult
 export const tierKey = (chapterId: string, tier: ChapterTier): string =>
   tier === 'normal' ? chapterId : `${chapterId}:${tier}`;
 
+/** 第4章からの 手ごわさ（敵の 兵の HP・こうげき。data/gimmicks.ts の STAGE_PRESSURE。キャンペーンの 章だけ） */
+export function withStagePressure(d: ChapterDifficulty, chapterId: string): ChapterDifficulty {
+  const m = STAGE_PRESSURE[chapterId] ?? 1;
+  return m === 1 ? d : { ...d, enemyHpMult: d.enemyHpMult * m, enemyDamageMult: d.enemyDamageMult * m };
+}
+
 /** サポート段階を反映した実効難易度を返す */
 export function effectiveDifficulty(
   ch: CampaignChapter, assist: 0 | 1 | 2, tier: ChapterTier = 'normal', threatMult = 1,
 ): ChapterDifficulty {
   const a = ASSIST_LEVELS[assist];
-  const d = withThreat(tierDifficulty(ch, tier), threatMult);
+  const d = withStagePressure(withThreat(tierDifficulty(ch, tier), threatMult), ch.id);
   return {
     ...d,
     enemyDamageMult: d.enemyDamageMult * a.damageMult,
