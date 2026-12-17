@@ -982,7 +982,7 @@ export const BattleScene: React.FC<Props> = ({
          <TitleBar
            title={expedition ? <span className="inline-flex items-center gap-2"><Icon name={expedition.ruleIcon} size={24} />{expedition.label ?? '遠征'}</span> : `第${chapter.no}章`}
            subtitle={chapter.title}
-           className="!z-50 !px-3 !gap-2 !py-1.5 !min-h-[56px]"
+           className="!z-50 !px-3 !gap-2 !py-0.5 !min-h-[50px]"
            noTrial
            data-testid="battle-topbar"
            help={isPvp ? undefined : 'sortie'}

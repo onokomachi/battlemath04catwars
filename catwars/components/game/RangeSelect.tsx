@@ -58,10 +58,17 @@ export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) =
 
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="mx-auto max-w-[980px]">
-          <p className="text-cw-14 leading-relaxed mb-3" style={{ color: 'var(--cw-fg-2)' }}>
+          <p className="text-cw-14 leading-relaxed mb-3 phone:hidden" style={{ color: 'var(--cw-fg-2)' }}>
             えらんだ単元の問題（SOL のアプリと同じ問題）が、<b style={{ color: 'var(--cw-reward)' }}>戦闘中にランダム出題</b>されます。
             正解すると <b style={{ color: 'var(--cw-reward)' }}>⚡エナジー</b> が手に入り、ネコをどんどん出撃させられる！
           </p>
+          {/* スマホ縦：せつめいは たたんで 1行（ひらくと 同じ文）。単元の 一覧を 大きく するため（docs/UI_STYLE.md §12） */}
+          <div className="hidden phone:block mb-2">
+            <Notice tone="neutral" icon="bulb" fold>
+            えらんだ単元の問題（SOL のアプリと同じ問題）が、<b style={{ color: 'var(--cw-reward)' }}>戦闘中にランダム出題</b>されます。
+            正解すると <b style={{ color: 'var(--cw-reward)' }}>⚡エナジー</b> が手に入り、ネコをどんどん出撃させられる！
+          </Notice>
+          </div>
           {noneOpen && !down && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-none">{NO_UNITS_MESSAGE}</span></Notice>}
           {down && <Notice tone="reward" icon="lock" className="mb-3"><span data-testid="range-unavailable">{SCOPE_UNAVAILABLE_MESSAGE}</span></Notice>}
           <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-2.5" data-guide="range-units">

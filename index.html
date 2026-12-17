@@ -23,7 +23,8 @@ body {
   background: var(--bg-deep);
 }
 
-#root { position: relative; z-index: 10; height: 100vh; }
+/* URL欄（Chrome）を ふくめた 見える高さ：古い ブラウザは vh → svh → dvh の じゅん（docs/UI_STYLE.md §12） */
+#root { position: relative; z-index: 10; height: 100vh; height: 100svh; height: 100dvh; }
 
 /* --- Space HUD & Hologram Styles --- */
 .hud-panel {

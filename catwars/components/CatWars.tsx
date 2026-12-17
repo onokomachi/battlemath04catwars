@@ -39,6 +39,7 @@ import { ExpeditionCard, ExpeditionRewardNote, FriendCard, VersusCard, Territory
 import { TodayThree, ClassGoalPanel } from './home/TodayParts';
 import { BigButtons, NextStepCard, GroupScreen, type BigItem, type HomeGroup } from './home/HomeGroups';
 import { HomeBackdrop } from './home/HomeBackdrop';
+import { GuideHelp } from '../guide/GuideTour';
 import { computeNextStep, type NextStep } from '../utils/nextStep';
 import { useExpeditionStore } from '../store/useExpeditionStore';
 import { useDueSkills } from 'learning-app-kit/react';
@@ -900,27 +901,29 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     <div className="cw-screen cw-scroll min-h-[100dvh] h-[100dvh] overflow-y-auto" data-testid="home">
       <HomeBackdrop />
       <div className="mx-auto w-full max-w-[980px] px-4 pb-8 cw-enter relative">
-        {/* ロゴ・数 */}
-        <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap pt-3">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* ロゴ・数（スマホ縦は 2段：ロゴ＋ボタン／数。右の まとまりを `contents` に して order で ならべかえる。docs/UI_STYLE.md §12） */}
+        <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap pt-3 phone:gap-x-2 phone:gap-y-1 phone:pt-1.5 phone:justify-start">
+          <div className="flex items-center gap-3 min-w-0 phone:gap-2 phone:flex-1">
             {onExit && <Button variant="secondary" size="sm" onClick={onExit}>メニュー</Button>}
             <HomeEmblem />
             <div className="min-w-0">
-              <h1 className="cw-logo text-cw-40 leading-none">CAT-WARS</h1>
-              <p className="text-cw-12 mt-1" style={{ color: 'var(--cw-fg-2)' }}>基地を きずき ネコぐんだんで せめこもう</p>
+              <h1 className="cw-logo text-cw-40 phone:text-cw-28 leading-none">CAT-WARS</h1>
+              <p className="text-cw-12 mt-1 phone:hidden" style={{ color: 'var(--cw-fg-2)' }}>基地を きずき ネコぐんだんで せめこもう</p>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2 flex-wrap justify-end">
+          <div className="flex flex-col items-end gap-2 phone:contents">
+            <div className="flex items-center gap-2 flex-wrap justify-end phone:order-3 phone:gap-1.5 phone:justify-start">
               {dailyStreak >= 1 && <StatPill icon="streak" value={dailyStreak} label="れんぞく" />}
               <StatPill icon="credit" value={Math.floor(resources.gold)} label="クレジット" data-testid="pill-credit" />
               <StatPill icon="energy" value={dailyStars} label="エナジー" />
               <StatPill icon="coin" value={coins} label="シールコイン" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 phone:contents">
               {/* 体験の入口から来た子の しるし（おわる は 押すと 出る）。画面の 上の 帯の よこに 小さく（下の kit の 帯は かくした） */}
-              {!onExit && <TrialChip />}
-              <TitleChip />
+              {!onExit && <span className="phone:order-1"><TrialChip /></span>}
+              <span className="hidden phone:block phone:order-2 w-full h-0" aria-hidden />
+              <span className="phone:order-3"><TitleChip /></span>
+              <span className="phone:order-1"><GuideHelp id="welcome" /></span>
             </div>
           </div>
         </div>
@@ -1087,7 +1090,7 @@ export function topFamiliesAvgLevel(army: Record<string, { level: number }>): nu
 const HomeEmblem: React.FC = () => {
   const src = useOptionalImage(['/assets/emblem/emblem-catwars.webp', '/assets/emblem/emblem-catwars.png']);
   return src
-    ? <img src={src} alt="" draggable={false} className="w-14 h-14 object-contain flex-shrink-0" data-testid="home-emblem" />
+    ? <img src={src} alt="" draggable={false} className="w-14 h-14 phone:w-10 phone:h-10 object-contain flex-shrink-0" data-testid="home-emblem" />
     : <Icon name="sortie" size={52} />;
 };
 

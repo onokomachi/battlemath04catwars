@@ -311,3 +311,18 @@ button.cw-card:hover:not([aria-disabled="true"]) { background: #2e2170; }
 /* 体験版：kit の 下の 帯（TrialBanner。下に fixed）は 下の ボタン・出撃ボタンを ふさぐので どの画面でも かくす。
    かわりに 画面の 上の 帯（TitleBar）の よこに 小さな「たいけん」（ui/TrialChip。押すと「おわる」）。 */
 .lak-trial-banner, [data-lak="trial-banner"] { display: none !important; }
+
+/* 高さは dvh（URL欄・ホームバーを ふくめた 見える高さ）。dvh が 使えない 古い ブラウザ（iOS 15.3 まで など）は vh に もどす。
+   Tailwind の `h-[100dvh]` などは そのままだと 古い ブラウザで 高さが 消えるので ここで うけとめる（docs/UI_STYLE.md §12） */
+@supports not (height: 100dvh) {
+  .h-\[100dvh\] { height: 100vh; }
+  .min-h-\[100dvh\] { min-height: 100vh; }
+  .max-h-\[94dvh\] { max-height: 94vh; }
+  .max-h-\[88dvh\] { max-height: 88vh; }
+  .max-h-\[40dvh\] { max-height: 40vh; }
+}
+
+/* スマホ縦：数の札（💠⚡🪙🔥）は 小さく つめる（上の帯を 細く する。docs/UI_STYLE.md §12） */
+@media (orientation: portrait) and (max-width: 600px) {
+  .cw-pill { min-height: 32px; padding: 1px 8px 1px 6px; gap: 4px; }
+}

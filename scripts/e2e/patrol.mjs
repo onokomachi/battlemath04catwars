@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * パトロール（わすれかけ 3問の ミニ戦）の 通しの確かめ（2026-12-15 段階5）。Playwright。
  *
@@ -72,6 +73,7 @@ async function newPage(contextOptions, { named }) {
       if (s) { localStorage.setItem('lak_student_v1', JSON.stringify(s)); localStorage.setItem('lak_join_choice_v1', 'named'); }
     } catch { /* */ }
   }, { seen: ALL_GUIDES, s: named ? STUDENT : null });
+  if (!named) await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

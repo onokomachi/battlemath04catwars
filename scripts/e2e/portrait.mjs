@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * スマホ縦の バトル画面の 通しの確かめ（2026-12-13）。Playwright。体験版（#trial）で 第1章の バトルまで 行く。
  *
@@ -56,6 +57,7 @@ async function newPage(contextOptions) {
   await ctx.addInitScript((seen) => {
     try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ }
   }, process.env.GUIDE ? [] : ALL_GUIDES);
+  await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

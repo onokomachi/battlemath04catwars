@@ -111,7 +111,7 @@ export const ResearchScreen: React.FC<Props> = ({ onBack, onDojo, onFight, onTer
         subtitle={<span data-testid="research-summary">{built ? `研究 ${done}/${RESEARCH.length} かんせい` : 'まだ 建っていないよ'}</span>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3">
-          <Notice tone="action" icon="bulb" data-testid="research-note">
+          <Notice tone="action" icon="bulb" fold data-testid="research-note">
             区画を 制圧すると、その区画の 研究が ひらくよ。研究を すすめるのは <b>まちがえずに とく ことだけ</b>：
             その区画の 単元の 問題を まちがえずに {PERFECT_PER_DAY}問 とくと その日は 1回。ちがう日に {DAYS_TO_COMPLETE}回で かんせい！
             💠や 待つことでは すすまないよ。

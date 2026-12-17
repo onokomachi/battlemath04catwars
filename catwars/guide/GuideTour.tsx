@@ -7,6 +7,7 @@ import { useOptionalImage } from '../components/ui/useOptionalImage';
 import { PopVideo, popVideoSeenToday, markPopVideoSeen } from '../components/ui/PopVideo';
 import { GUIDES, GUIDE_NAME, guideArt, type GuideFace, type GuideId } from './guides';
 import { useGuideStore, openGuide } from './useGuide';
+import { usePortraitPhone } from '../utils/usePortraitPhone';
 
 /**
  * 案内役（スケにゃん）の 短い会話と、押すところを 示す 光る枠（2026-12-09）。アプリの いちばん上に 1つだけ 出す（index.tsx）。
@@ -27,11 +28,11 @@ export const GuideFaceImg: React.FC<{ face: GuideFace; size?: number; className?
 };
 
 /** 1こま目の 顔：その日 はじめてなら あいさつの 動画（guide-hello）。無い・動きを減らす・2回目は いつもの 顔（docs/UI_STYLE.md §10） */
-const GuideHello: React.FC<{ face: GuideFace }> = ({ face }) => {
+const GuideHello: React.FC<{ face: GuideFace; px: number }> = ({ face, px }) => {
   const [play] = useState(() => !popVideoSeenToday('guide-hello'));
-  const img = <GuideFaceImg face={face} size={96} />;
+  const img = <GuideFaceImg face={face} size={px} />;
   if (!play) return img;
-  return <PopVideo name="guide-hello" maxMs={8000} className="object-cover flex-shrink-0 rounded-cw-lg" style={{ width: 96, height: 96, boxShadow: '0 0 0 3px var(--cw-ink)' }}
+  return <PopVideo name="guide-hello" maxMs={8000} className="object-cover flex-shrink-0 rounded-cw-lg" style={{ width: px, height: px, boxShadow: '0 0 0 3px var(--cw-ink)' }}
     fallback={img} onReady={() => markPopVideoSeen('guide-hello')} data-testid="guide-hello-video" />;
 };
 
@@ -53,6 +54,9 @@ export const GuideTour: React.FC = () => {
   const prev = useGuideStore((s) => s.prev);
   const close = useGuideStore((s) => s.close);
   const [rect, setRect] = useState<Rect | null>(null);
+  const phone = usePortraitPhone();
+  /** スマホ縦は 顔と 字を 小さく（光る枠で 示す 場所を かくさない・操作の 面を 大きく。docs/UI_STYLE.md §12） */
+  const facePx = phone ? 64 : 96;
 
   const def = active ? GUIDES[active.id] : null;
   const step = def && active ? def.steps[active.step] : null;
@@ -99,19 +103,19 @@ export const GuideTour: React.FC = () => {
       <div className="absolute inset-0" />
       <div className="absolute left-0 right-0 px-3 flex justify-center pointer-events-none"
         style={lower ? { top: 'max(env(safe-area-inset-top), 12px)' } : { bottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
-        <Panel strong className="cw-enter w-full max-w-[640px] pointer-events-auto" data-testid="guide-panel"
+        <Panel strong className="cw-enter w-full max-w-[640px] pointer-events-auto phone:!p-3" data-testid="guide-panel"
           style={{ boxShadow: 'var(--cw-lit-action)' }}>
           <div className="flex items-start gap-3">
-            {active.step === 0 ? <GuideHello key={def.id} face={step.face} /> : <GuideFaceImg face={step.face} size={96} />}
+            {active.step === 0 ? <GuideHello key={def.id} face={step.face} px={facePx} /> : <GuideFaceImg face={step.face} size={facePx} />}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-action)' }}>{GUIDE_NAME}</span>
                 <span className="text-cw-14 font-bold font-cw-num" style={{ color: 'var(--cw-fg-2)' }} data-testid="guide-count">{active.step + 1}/{total}</span>
               </div>
-              <p className="text-cw-16 font-bold leading-relaxed" style={{ color: 'var(--cw-fg)' }} data-testid="guide-text">{step.text}</p>
+              <p className="text-cw-16 phone:text-cw-14 font-bold leading-relaxed phone:leading-snug" style={{ color: 'var(--cw-fg)' }} data-testid="guide-text">{step.text}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 mt-3 flex-wrap">
+          <div className="flex items-center gap-2 mt-3 phone:mt-2 flex-wrap">
             <Button variant="ghost" size="sm" onClick={close} data-testid="guide-skip">とばす</Button>
             <span className="flex-1" />
             {active.step > 0 && <Button variant="secondary" size="sm" onClick={prev} data-testid="guide-prev">もどる</Button>}
