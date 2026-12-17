@@ -21,7 +21,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4191';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const STUDENT = { studentId: 'stu-e2e', joinCode: '4-2', number: 12 };
 const DUE_ROWS = [
   { app_id: 'bunsuu4', skill_id: 'hyo-kind', attempts: 8, corrects: 8, perfect_streak: 6, next_due_ts: 1 },

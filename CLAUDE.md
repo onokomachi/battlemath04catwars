@@ -65,6 +65,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
   XP・💠の値段・報酬を変えたら `npm run test:progress`。
 - **速さを報酬にしない。** 星と報酬は「まちがえずに解けたか」で決める。げきむず は カードの まいすう（`TIER_CARD_LIMIT`）で 正確さが効く（まちがいを責める文は出さない）。
 - **スキルは `data/skills.ts`（数値）と `sim/simulate.ts`（きまり）の2か所。** sim には試合開始時に開いているスキルを焼きこむ（sim の中でストアを読まない）。変えたら `npm run test:sim` と `test:balance:all`。
+- **章の もんだいは 単元を えらばせない（章の 出撃に 範囲えらびは 出ない。同時対戦・なかま・遠征は 今までどおり）。出る 単元は「月の ちずで ひらいた 区画 ∩ 出題の範囲」だけ（`territory/chapterRegions.ts`・`core.ts` の `chapterRegionView`。読めないときは 閉じる）・まだ 熟達して いない 項目を 少し 出やすく（`learn/weakFirst.ts` の `UNMASTERED_WEIGHT` の1か所）。章を ひらく 条件には 区画の 数も 入る（`chapterMastery.ts` の `REGIONS_FOR_CHAPTER`。先生が 閉じた 単元の ぶんは 上限を へらす・一度 ひらいた 章は 閉じなおさない）。`chapterRegions.ts` を `useCampaignStore` から import しない（循環。provider で つなぐ）。棒人間の 敵は 出さない（`data/enemySprites.ts` の 既存の 絵＋filter）。** `docs/REBUILD_SPEC.md` §9b・`npm run test:chapters`・e2e `scripts/e2e/chapter-auto.mjs`。
 - **章の開放の 学習の条件は `learn/chapterMastery.ts` の 1か所。** 数（`MASTERY_RATIO_*`・`MASTERY_ITEMS_CAP`）を変えたら `npm run test:chapters:balance` と `test:progress`。数えるのは ひらいている 単元だけ・読めないときは 閉じる・一度 ひらいた章は 閉じなおさない・新しい通信は 足さない（`docs/REBUILD_SPEC.md` §9）。
 - **放置で増える収入を作らない。** 施設は持ちつづけるが、その日に動かすには その日の学習が要る（`activeFacilityLimit`）。
 - **スマホ縦（`(orientation: portrait) and (max-width: 600px)`）の戦闘画面は `BattleScene` の `compact` で 並べかえる**（戦場を 画面の半分に・問題カードは 戦場の 下に よこ1列（`ProblemCards` の `strip`）・下の操作は 3つの タブ・知らせは 戦場の 上の 細い帯1つ・たいきゃくは 上の すみ＋確認）。**iPad・横の 見た目は 変えない。** 新しい ボタン・知らせを 足すときは かさならない場所に（`docs/UI_STYLE.md` §9・`node scripts/e2e/portrait.mjs`）。

@@ -355,8 +355,6 @@ await step('[たりない] 陣地づくり：「くんれんじょうで スタ�
   const server = makeServer({ common: 0, towns: {} });
   const { ctx, page } = await newPage({ width: 1024, height: 768 }, { server });
   await (await hubTid(page, 'hub-sortie')).click({ force: true });
-  await tid(page, 'range-screen').waitFor();
-  await tid(page, 'range-next').click({ force: true });
   await tid(page, 'stage-screen').waitFor();
   await tid(page, 'stage-launch').click({ force: true });
   await tid(page, 'formation-screen').waitFor();

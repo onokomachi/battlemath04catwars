@@ -30,3 +30,17 @@ export function bossSprite(chapterId: string): string | undefined {
 export function enemyUnitSprite(kind: string | undefined): string | undefined {
   return kind && kind in ENEMY_UNIT_SPRITE ? ENEMY_UNIT_SPRITE[kind as EnemyUnitKind] : undefined;
 }
+
+/**
+ * kind の 無い 敵（墓から 出てくる スケルトンガード など）の 絵（2026-12-17。前は 棒人間で 描かれていた）。
+ * **新しい 絵は 作らない**：今ある 敵の 絵を 色ちがい（CSS の filter）で 当てる。どれに 当てたかは docs/ART_LIST.md。
+ */
+export const ENEMY_SUBTYPE_ART: Record<string, { src: string; filter: string }> = {
+  // 墓から 出てくる 兵：親衛兵（guard）の 絵を 白っぽい 骨の 色に（灰色に して 明るく）
+  skeleton: { src: `${DIR}/enemy-guard.webp`, filter: 'grayscale(0.95) brightness(1.35) contrast(1.05)' },
+};
+export function enemySubtypeArt(subType: string | undefined): { src: string; filter: string } | undefined {
+  return subType && subType in ENEMY_SUBTYPE_ART ? ENEMY_SUBTYPE_ART[subType] : undefined;
+}
+/** どの 絵にも 当てはまらない 敵の 兵の 絵（棒人間は 出さない）。ざこの 絵 */
+export const ENEMY_FALLBACK_SPRITE = `${DIR}/enemy-grunt.webp`;

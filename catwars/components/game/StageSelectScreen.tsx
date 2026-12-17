@@ -11,7 +11,9 @@ import { useCampaignStore } from '../../store/useCampaignStore';
 import { useBaseStore } from '../../store/useBaseStore';
 import { useStudyStore } from '../../store/useStudyStore';
 import { useMasterySource, masteryLockNote, masteryMeaning, type ChapterMastery } from '../../learn/chapterMastery';
-import { ensureScope } from '../../portal/usePortal';
+import { ensureScope, refreshStatusSoft } from '../../portal/usePortal';
+import { useChapterRegions, persistOpenRegionsNow } from '../../territory/chapterRegions';
+import { REGIONS } from '../../territory/regions';
 import { DailyBuffsPanel } from '../learn/DailyBuffsPanel';
 import {
   Button, Chip, Disclosure, FacilityImg, Icon, Panel, ProgressBar, ScreenBackdrop, Segmented, TitleBar, type IconName, type SegOption, type Tone,
@@ -26,6 +28,8 @@ interface Props {
   onStart: (chapterId: string, tier: ChapterTier) => void;
   /** 章が 学習の条件で 閉じているとき「くんれんじょうへ」を 出す（無ければ 出さない） */
   onTraining?: () => void;
+  /** 月の ちずへ（区画を ひらく 場所。無ければ 出さない） */
+  onTerritory?: () => void;
 }
 
 const TIER_PLUS: Record<ChapterTier, number> = { normal: 0, hard: 1, extreme: 2 };
@@ -53,19 +57,25 @@ const TIER_LOCK_NOTE: Record<ChapterTier, string> = {
  * ステージによって自陣ゾーンの広さが変わるため、ここで章を決めてから
  * 次の「陣地づくり」でその広さに合わせて陣地を組む。
  */
-export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart, onTraining }) => {
+export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart, onTraining, onTerritory }) => {
   const campaign = useCampaignStore();
   const { clearedChapters, isUnlocked, assistLevelFor, nextChapterId, isTierUnlocked, starsFor } = campaign;
   const baseStore = useBaseStore();
   // 学習の条件（learn/chapterMastery.ts）の もとに なる 値が かわったら 描きなおす（熟達の記録・サーバの記録・開いている単元）
   useStudyStore(s => s.perfect);
   useMasterySource();
+  // 章の 出題は 月の ちずで ひらいた 区画から 自動（2026-12-17）。区画の ひらきぐあいが かわったら 描きなおす
+  const regionsNow = useChapterRegions();
   useEffect(() => {
     // 名乗っている子は 開いている単元を 読みなおしてから 数える（10分いないは 読みなおさない）。読めたら 満たした章を のこす
-    void ensureScope().then(() => campaign.noteMastery());
-    campaign.noteMastery();
+    const settle = () => { persistOpenRegionsNow(); campaign.noteMastery(); };
+    void ensureScope().then(settle);
+    // スタミナ・町の status と「ひらいた 区画」の 一覧も 読みなおす（8秒の 間かく・失敗は のばす。くんれんじょうから もどったとき 区画が ふえている）
+    void refreshStatusSoft().then(settle);
+    settle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => { persistOpenRegionsNow(); campaign.noteMastery(); }, [regionsNow]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [selectedId, setSelectedId] = useState<string>(() => nextChapterId());
   const [tier, setTier] = useState<ChapterTier>('normal');
 
@@ -184,9 +194,11 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
 
           {/* 右：しらべる（はじめは「出てくる敵」だけ ひらく） */}
           <div className="flex flex-col gap-3">
+            {/* 出題の 単元（えらべない。月の ちずで ひらいた 区画から 自動） */}
+            <ChapterUnitsNote keys={regionsNow.keys} known={regionsNow.known} onTerritory={onTerritory} />
             {/* 章が 学習の条件で 閉じているとき：理由・進み具合・どこで れんしゅうするか */}
             {!chapterOpen && (
-              <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} />
+              <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} onTerritory={onTerritory} />
             )}
             {/* げきむず：カードの まいすう（正確に解くほど 多く出撃できる） */}
             {cardLimitFor(selected, tier, assist) != null && (
@@ -273,9 +285,42 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
   );
 };
 
+/** 出題の 単元（章の 問題は えらべない。月の ちずで ひらいた 区画の 単元から 自動で 出る。にがてな 項目を 多めに） */
+const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; onTerritory?: () => void }> = ({ keys, known, onTerritory }) => {
+  const names = REGIONS.filter((r) => keys.includes(r.key)).map((r) => r.name);
+  return (
+    <div className="cw-panel cw-tone-action p-3 flex flex-col gap-2" data-testid="chapter-units" style={{ boxShadow: 'var(--tone-lit)' }}>
+      <div className="flex items-start gap-3">
+        <Icon name="target" size={30} />
+        <div className="min-w-0">
+          <div className="text-cw-14 font-extrabold" style={{ color: 'var(--tone)' }}>この 戦いの もんだい</div>
+          <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>
+            月の ちずで ひらいた 区画の 単元から 自動で 出るよ（えらべない）。まだ 熟達していない 項目を 多めに 出す。区画が ふえると 出る もんだいも ふえて、章も ひらいていく。
+          </p>
+        </div>
+      </div>
+      {!known ? (
+        <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }} data-testid="chapter-units-unknown">つうしんが うまく いかないよ。すこし まってね</p>
+      ) : names.length === 0 ? (
+        <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }} data-testid="chapter-units-none">せんせいが たんげんを ひらくまで まってね</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5" data-testid="chapter-units-list">
+          {names.map((n) => <Chip key={n} tone="action">{n}</Chip>)}
+        </div>
+      )}
+      {onTerritory && <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTerritory(); }} data-testid="chapter-units-territory">月の ちずで 区画を ひらく</Button>}
+    </div>
+  );
+};
+
 /** 章が まだ ひらかない わけ（学習の条件の 進み具合。責めない・どこで れんしゅうするかを 出す） */
-const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: ChapterMastery; onTraining?: () => void }> = ({ chapterNo, prevCleared, m, onTraining }) => {
+const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: ChapterMastery; onTraining?: () => void; onTerritory?: () => void }> = ({ chapterNo, prevCleared, m, onTraining, onTerritory }) => {
   const pct = m.total > 0 ? Math.round((m.need / m.total) * 100) : 0;
+  const unknown = m.status === 'unknown' || m.regionStatus === 'unknown';
+  // 条件が 2つ いじょう 出るときだけ ①②③ を つける
+  const shown = (prevCleared ? 0 : 1) + (m.status !== 'none' ? 1 : 0) + (m.regionNeed > 0 ? 1 : 0);
+  let n = prevCleared ? 0 : 1;
+  const mark = (): string => (shown > 1 ? `${['①', '②', '③'][n++]} ` : '');
   return (
     <div className="cw-panel cw-tone-growth p-3 flex flex-col gap-2" data-testid="mastery-lock"
       style={{ boxShadow: 'var(--tone-lit)' }}>
@@ -284,24 +329,39 @@ const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: Chap
         <div className="min-w-0">
           <div className="text-cw-14 font-extrabold" style={{ color: 'var(--tone)' }}>第{chapterNo}章を ひらくには</div>
           {!prevCleared && <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>① 前の章を クリアする</p>}
-          {m.status === 'unknown' ? (
+          {unknown ? (
             <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>つうしんが うまく いかないよ。すこし まってね</p>
           ) : (
-            <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }} data-testid="mastery-need">
-              {!prevCleared ? '② ' : ''}ひらいている 単元の 項目を {m.need}こ 熟達する（{m.total}こ の {pct}％）。いま {m.done}こ・あと {m.remaining}こ
-            </p>
+            <>
+              {m.status !== 'none' && (
+                <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }} data-testid="mastery-need">
+                  {mark()}ひらいている 単元の 項目を {m.need}こ 熟達する（{m.total}こ の {pct}％）。いま {m.done}こ・{m.masteryMet ? 'できた！' : `あと ${m.remaining}こ`}
+                </p>
+              )}
+              {m.regionNeed > 0 && (
+                <p className="text-cw-12 mt-0.5 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }} data-testid="region-need">
+                  {mark()}月の ちずで 区画を {m.regionNeed}こ ひらく。いま {m.regionHave}こ・{m.regionMet ? 'できた！' : `あと ${m.regionRemaining}こ（くんれんじょうで れんしゅう・ほんばんテスト・かいだんを すすめると ひらく）`}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
-      {m.status !== 'unknown' && <ProgressBar value={m.need > 0 ? m.done / m.need : 1} tone="growth" label="熟達した 項目" />}
-      {m.status !== 'unknown' && (
+      {!unknown && m.status !== 'none' && <ProgressBar value={m.need > 0 ? m.done / m.need : 1} tone="growth" label="熟達した 項目" />}
+      {!unknown && m.regionNeed > 0 && <ProgressBar value={Math.min(1, m.regionHave / m.regionNeed)} tone="action" label="ひらいた 区画" />}
+      {!unknown && m.status !== 'none' && (
         <p className="text-cw-12 leading-relaxed" style={{ color: 'var(--cw-fg-3)' }}>
           {masteryMeaning(m.basis)}。{m.basis === 'server' ? 'くんれんじょうか 単元アプリで れんしゅうしよう' : '戦いや くんれんじょうで とくと ふえるよ'}。
         </p>
       )}
-      {onTraining && m.status !== 'unknown' && (
-        <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTraining(); }} data-testid="mastery-training">くんれんじょうへ</Button>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {onTraining && !unknown && (
+          <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTraining(); }} data-testid="mastery-training">くんれんじょうへ</Button>
+        )}
+        {onTerritory && !unknown && m.regionNeed > 0 && !m.regionMet && (
+          <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTerritory(); }} data-testid="region-territory">月の ちずへ</Button>
+        )}
+      </div>
     </div>
   );
 };

@@ -20,7 +20,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4190';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const STAMINA_KEY = 'cw_train_stamina_v1';
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
@@ -100,12 +100,13 @@ async function uiRules(page, label) {
   assert.equal(r.tiny.length, 0, `${label}: 44px 未満の押せる所 ${r.tiny.slice(0, 5).join(' / ')}`);
 }
 
-/** ホーム → 出撃 → 範囲 → 章 → 出撃メンバー → 陣地づくり */
+/** ホーム → 出撃 → 章（出題は 区画から 自動） → 出撃メンバー → 陣地づくり */
 async function toChapterPrep(page) {
+  // 章の 出題は「ひらいた 区画 ∩ 出題の範囲」。分数の 区画を ひらいた ことに して、範囲の 2単元（分数・角）を 出す
+  await page.evaluate(() => localStorage.setItem('catwars-territory-v1', JSON.stringify({ state: { open: ['fraction'], wins: {}, flags: [], settledBattleId: null }, version: 0 })));
+  await page.reload();
+  await tid(page, 'home').waitFor({ timeout: 20000 });
   await (await hubTid(page, 'hub-sortie')).click({ force: true });
-  await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await tid(page, 'range-next').click({ force: true });
   await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
   await tid(page, 'stage-launch').click({ force: true });
   await tid(page, 'formation-screen').waitFor({ timeout: 8000 });
@@ -220,7 +221,7 @@ for (const [tag, opts] of [
     trialApps = [];
     ({ ctx, page } = await newPage(opts, { fraction: 30 }));
     await (await hubTid(page, 'hub-sortie')).click({ force: true });
-    await tid(page, 'range-screen').waitFor({ timeout: 8000 });
+    await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
     await page.getByText('せんせいが たんげんを ひらくまで まってね').first().waitFor({ timeout: 8000 });
     await shot('none-range');
     await ctx.close();
