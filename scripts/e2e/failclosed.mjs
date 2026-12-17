@@ -163,21 +163,20 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   // ───────────────────────────────────── [2] モードは 開いている・単元の開け閉めだけ 読めない
   const B = makeServer();
   B.closedDown = true;
-  await step(`[${tag}][2] 単元の開け閉めが 読めない：出撃の 範囲の画面が 止まる`, async () => {
+  await step(`[${tag}][2] 単元の開け閉めが 読めない：章の画面の 出題の 単元が 止まる`, async () => {
     ({ ctx, page } = await newPage(viewport, B));
-    await page.waitForFunction(() => /第/.test(document.querySelector('[data-testid="hub-sortie"]')?.innerText ?? ''), null, { timeout: 8000 });
+    await sleep(1500);
     await (await hubTid(page, 'hub-sortie')).click({ force: true });
-    await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-    await tid(page, 'range-unavailable').waitFor({ timeout: 8000 });
-    assert.match(await tid(page, 'range-unavailable').innerText(), new RegExp(MSG));
-    assert.equal(await page.locator('[data-testid="range-next"]').isDisabled(), true, '「つぎへ」は 押せない');
-    await smallText(page, `${tag} 範囲の画面（読めない）`);
+    await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
+    await tid(page, 'chapter-units-unknown').waitFor({ timeout: 8000 });
+    assert.match(await tid(page, 'chapter-units-unknown').innerText(), new RegExp(MSG));
+    assert.equal(await page.locator('[data-testid="chapter-units-list"]').count(), 0, '出題の 単元は 出さない（全部には しない）');
+    await smallText(page, `${tag} 章の画面（読めない）`);
     await shot(page, `${tag}-range-down`);
   });
-  await step(`[${tag}][2] 復帰すると 範囲の画面に 単元が 出る（自動）`, async () => {
+  await step(`[${tag}][2] 復帰すると 章の画面に 出題の 単元（区画）が 出る（自動）`, async () => {
     B.closedDown = false;
-    await page.waitForFunction(() => !document.querySelector('[data-testid="range-unavailable"]') && document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 60000 });
-    assert.equal(await page.locator('[data-testid="range-next"]').isDisabled(), false, '「つぎへ」が 押せる');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="chapter-units-unknown"]') && !!document.querySelector('[data-testid="chapter-units-list"]'), null, { timeout: 60000 });
     await shot(page, `${tag}-range-recovered`);
   });
   await ctx.close();

@@ -104,6 +104,17 @@ export function regionLockOf(key: string, scope: ScopeView, gate: RegionGate | n
   return { kind: 'town', practice: t.practice, test: t.test, trial: t.trial, days: t.days };
 }
 
+/**
+ * **章の 出題と 章の 開放が 見る「いま ひらいている 区画」**（2026-12-17 先生の ねがい「章は 区画と 連動」。docs/REBUILD_SPEC.md §9b）。
+ *  open＝いま 入れる 区画の key（regionLockOf が null。先生が 閉じた 単元は 入らない）・available＝先生が 閉じていない 区画の 数（章の 条件の 上限に 使う）。
+ * 判定は regionLockOf の 1か所（ここで 数を 作らない）。REGIONS の ならび（学習の順）。
+ */
+export function chapterRegionView(scope: ScopeView, gate: RegionGate | null, save: Pick<TerritorySave, 'open'>, opened?: readonly string[] | null): { open: string[]; available: number } {
+  const here = REGIONS.filter((r) => !scope.open || scope.open.includes(r.key));
+  const open = scope.down ? [] : here.filter((r) => regionLockOf(r.key, scope, gate, save, opened) === null).map((r) => r.key);
+  return { open, available: scope.down ? 0 : here.length };
+}
+
 /** 条件の ならび（子どもの 言葉）。「れんしゅう 5/12」「テスト 1/3日」「かいだん ✓」「ねばり 2/3日」 */
 export interface LockPart { key: 'practice' | 'test' | 'trial' | 'days'; label: string; text: string; done: boolean }
 export function lockParts(lock: RegionLock): LockPart[] {

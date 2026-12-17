@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { CAMPAIGN, assistLevelForLosses, tierKey, type ChapterTier } from '../data/campaign';
 import { SAVE_KEYS } from '../portal/saveKeys';
 import { isDemo } from '../portal/demoMode';
-import { chapterMastery, masteryProgress, readMasteryInput, useMasterySource, type ChapterMastery } from '../learn/chapterMastery';
+import { chapterMastery, masteryProgress, regionProgress, readMasteryInput, useMasterySource, type ChapterMastery } from '../learn/chapterMastery';
 import { useStudyStore } from './useStudyStore';
 
 interface CampaignStore {
@@ -112,16 +112,19 @@ export const useCampaignStore = create<CampaignStore>()(
       masteryFor: (chapterId) => {
         const ch = CAMPAIGN.find(c => c.id === chapterId);
         const no = ch?.no ?? 1;
-        const m = chapterMastery(no, masteryProgress(readMasteryInput(useStudyStore.getState().perfect)));
+        const inp = readMasteryInput(useStudyStore.getState().perfect);
+        const m = chapterMastery(no, masteryProgress(inp), regionProgress(inp));
         // 一度 満たした章は 満たしたまま（読めない・ふえた・まちがえた でも 閉じない）
-        if (!m.met && (get().masteryMet ?? []).includes(chapterId)) return { ...m, met: true, remaining: 0 };
+        if (!m.met && (get().masteryMet ?? []).includes(chapterId)) return { ...m, met: true, remaining: 0, regionRemaining: 0, regionMet: true, masteryMet: true };
         return m;
       },
 
       noteMastery: () => {
         const have = get().masteryMet ?? [];
-        const p = masteryProgress(readMasteryInput(useStudyStore.getState().perfect));   // 1回だけ 数える
-        const add = CAMPAIGN.filter(c => !have.includes(c.id) && chapterMastery(c.no, p).sticky).map(c => c.id);
+        const inp = readMasteryInput(useStudyStore.getState().perfect);   // 1回だけ 数える
+        const p = masteryProgress(inp);
+        const rp = regionProgress(inp);
+        const add = CAMPAIGN.filter(c => !have.includes(c.id) && chapterMastery(c.no, p, rp).sticky).map(c => c.id);
         if (add.length > 0) set({ masteryMet: [...have, ...add] });
       },
 

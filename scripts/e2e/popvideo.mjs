@@ -78,9 +78,7 @@ async function open({ media, reducedMotion, saveData, intro, mobile = true }) {
 async function toSortie(page) {
   const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
-  await page.getByTestId('range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await go('range-next'); await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
+  await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
   await go('stage-launch'); await page.getByTestId('formation-screen').waitFor({ timeout: 8000 });
   await go('formation-proceed'); await page.getByTestId('sortie-go').waitFor({ timeout: 8000 });
   await go('sortie-go');

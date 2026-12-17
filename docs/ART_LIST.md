@@ -166,6 +166,7 @@
 | unit:kamikaze | ばくだんロボ | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-kamikaze.webp`） | ネコには 目もくれず 施設に つっこむ。 |
 | unit:flyer | 飛行ドローン | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-flyer.webp`） | 空を とぶ ドローン。 |
 | unit:boss | 皇帝の親衛隊 | 先生の 新しい絵（2026-12-14。`pop/enemies/enemy-elite.webp`） | 皇帝を まもる つよい 兵。シールドを もつことが ある。 |
+| (棒人間の かわり) | スケルトンガード ほか | 新しい 絵は 足さない（2026-12-17）。墓から 出る `skeleton` ＝ `pop/enemies/enemy-guard.webp` を CSS filter（`grayscale(0.95) brightness(1.35) contrast(1.05)`）で 骨の いろに。どれにも 当てはまらない 兵は `enemy-grunt.webp`（攻めの 側は ネコの `barbarian`）。棒人間（`renderStickFigure`）は なくした。`data/enemySprites.ts` の `ENEMY_SUBTYPE_ART`・`ENEMY_FALLBACK_SPRITE` | 戦場で 色ちがいに 見わけがつく。 |
 | boss:ch1 | ガラクタ隊長 | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch1.webp`） | ノラボット隊 隊長。宇宙にすてられたガラクタが集まって生まれたロボネコ。ひろった部品を勝手に組み立てて、月のはずれに小さ |
 | boss:ch2 | ウエニャン＆シタニャン | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch2.webp`） | ふたごの見張り番。いつもケンカばかりしている双子の見張りネコ。ふたりで峡谷の上の道と下の道を1本ずつ守っている。 |
 | boss:ch3 | ロックニャン | 先生の 新しい絵（2026-12-14。`pop/enemies/boss-ch3.webp`） | 隕石王。隕石をあやつって自分のなわばりをつくる、いばりんぼうのネコ。中央に大きな隕石のかべを積み上げて通せんぼしている。 |

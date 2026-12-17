@@ -17,8 +17,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   MASTERY_ITEMS_CAP, masteryRatioFor, masteryProgress, chapterMastery, masteryLockNote, masteryMeaning, setMasterySource, useMasterySource, masteredByApp,
+  REGIONS_FOR_CHAPTER, regionsForChapter, regionsNeededFor, regionProgress, setRegionProvider,
   type MasteryInput,
 } from '../catwars/learn/chapterMastery';
+import { UNMASTERED_WEIGHT, itemMastered, weightOfItem, pickWeighted } from '../catwars/learn/weakFirst';
+import { chapterRegionView, type RegionGate } from '../catwars/territory/core';
+import { REGIONS } from '../catwars/territory/regions';
+import { SANMON_UNITS } from 'learning-app-kit/sanmon';
+import { loadPack } from '../catwars/learn/gradePack';
 import { PACK_UNITS, unitSkillIds } from '../catwars/learn/gradePack';
 import { useCampaignStore, grandfatheredChapters } from '../catwars/store/useCampaignStore';
 import { useStudyStore } from '../catwars/store/useStudyStore';
@@ -229,6 +235,165 @@ console.log('[8] 画面');
   check(/ensureScope\(\)/.test(ss), '名乗っている子は 開いている単元を 読みなおしてから 数える');
   check(/onTraining=/.test(src('catwars/components/CatWars.tsx')) && /'prep' \| 'stage'/.test(src('catwars/components/CatWars.tsx')), 'ステージえらびから くんれんじょうへ いって もどれる');
   check(!/text-\[1[01]px\]|text-white\/40/.test(ss), '12px 未満・薄い字を 使わない');
+}
+
+
+console.log('[9] 章と 区画（2026-12-17）：ひらいた 区画の 数・ひらける 数で 上限・読めないときは 閉じる');
+{
+  check(CAMPAIGN.length === 8 && REGIONS.length === 15, '章は 8つ・区画は 15');
+  const table = CAMPAIGN.map((c) => regionsForChapter(c.no));
+  check(JSON.stringify(table) === JSON.stringify([0, 3, 4, 6, 7, 9, 10, 12]), `要る 区画の 数：第1章 0・第2章 3 … 第8章 12（${table.join('・')}）`);
+  check(table.every((n, i) => i === 0 || n >= table[i - 1]) && regionsForChapter(9) === 12 && REGIONS_FOR_CHAPTER.length === 9, '章が すすむほど ふえる・第8章いじょうは 12');
+  const always = SANMON_UNITS.filter((u) => u.alwaysOpen && PACK_UNITS.some((p) => p.key === u.key)).map((u) => u.key);
+  check(always.length === 3 && regionsForChapter(2) <= always.length, `はじめから ひらいている 区画は ${always.length}つ（${always.join('・')}）：第2章までは 区画を ふやさなくても ひらける`);
+  check(regionsNeededFor(8, 15) === 12 && regionsNeededFor(8, 5) === 5 && regionsNeededFor(8, 0) === 0 && regionsNeededFor(2, 2) === 2 && regionsNeededFor(1, 15) === 0, 'ひらける 区画の 数で 上限を かける（先生が 閉じて 5つしか ひらけないなら 第8章も 5つで よい）');
+
+  // 純粋：章の 条件（熟達 ＋ 区画）
+  const mp = masteryProgress(local(['fraction'], Object.fromEntries(unitSkillIds('fraction').slice(0, 40).map((s) => [`fraction/${s}`, 3]))));   // 熟達は ぜんぶ
+  const rp = (open: number, available = 15) => regionProgress({ ...local(null), regions: { open, available } });
+  check(chapterMastery(2, mp, rp(3)).met && !chapterMastery(2, mp, rp(2)).met, '第2章：熟達が そろっていても 区画が 2つなら 閉じる・3つで ひらく');
+  check(chapterMastery(2, mp, rp(2)).regionRemaining === 1 && chapterMastery(8, mp, rp(5)).regionRemaining === 7 && chapterMastery(8, mp, rp(12)).met, '区画の あと いくつ（第8章は 12）');
+  check(chapterMastery(8, mp, rp(5, 5)).met, '先生が 閉じて ひらける 区画が 5つ → 5つ ひらいて いれば 第8章も ひらく（行きどまりに しない）');
+  const noMas = masteryProgress(local(['fraction']));   // 熟達 0
+  check(!chapterMastery(2, noMas, rp(3)).met && chapterMastery(2, noMas, rp(3)).regionMet && !chapterMastery(2, noMas, rp(3)).masteryMet, '区画が そろっても 熟達が まだなら 閉じる（どちらが たりないかも わかる）');
+  check(chapterMastery(1, noMas, rp(0)).met, '第1章は いつも ひらく（区画 0 でも）');
+  check(!chapterMastery(3, mp, regionProgress({ ...local(null), regions: null })).met && !chapterMastery(3, mp, regionProgress({ ...local(null), regions: null })).sticky, '区画が まだ 読めていない（null）→ 閉じる・のこさない');
+  check(chapterMastery(3, mp, regionProgress({ ...local(null), regions: { open: 0, available: 0 } })).met, 'ひらける 区画が 0（先生が ぜんぶ 閉じた）→ 区画の 条件なし（出撃の関門が 先に 止める）');
+  check(chapterMastery(4, mp, rp(2)).sticky === false && chapterMastery(4, mp, rp(6)).sticky === true, 'sticky：満たしたときだけ のこす');
+  const legacy = chapterMastery(4, masteryProgress(local(['fraction'])));
+  check(legacy.regionMet && legacy.regionNeed === 0 && legacy.met === false, '区画の 材料が 無いとき（差しこみ前）は 区画の 条件を 見ない（むかしと おなじ）');
+  // 文
+  const m1 = chapterMastery(3, noMas, rp(4));
+  const m2 = chapterMastery(3, mp, rp(2));
+  const m3 = chapterMastery(3, noMas, rp(2));
+  check(/熟達すると ひらく$/.test(masteryLockNote(m1)) && !/区画/.test(masteryLockNote(m1)), '熟達だけ たりない：「項目を あと n こ 熟達すると ひらく」');
+  check(masteryLockNote(m2) === '月の ちずで 区画を あと 2こ ひらくと ひらく', `区画だけ たりない：「月の ちずで 区画を あと n こ ひらくと ひらく」（${masteryLockNote(m2)}）`);
+  check(/熟達して、月の ちずで 区画を あと 2こ ひらくと ひらく$/.test(masteryLockNote(m3)), '両方：「熟達して、月の ちずで 区画を … ひらくと ひらく」');
+  check(/つうしん/.test(masteryLockNote(chapterMastery(3, mp, regionProgress({ ...local(null), regions: null })))), '区画が 読めないときの 文：「つうしんが うまく いかないよ」');
+
+  // ストア：区画の 数え方を 差しこむ
+  reset();
+  let open = 3;
+  let known = true;
+  setRegionProvider(() => (known ? { open, available: 15 } : null));
+  const st = useCampaignStore.getState();
+  const c2 = CAMPAIGN[1].id, c3 = CAMPAIGN[2].id;
+  const done = Object.fromEntries(unitSkillIds('fraction').map((sid) => [`fraction/${sid}`, 3]));
+  useStudyStore.setState({ perfect: done });
+  setMasterySource({ named: false, server: null, scope: ['fraction'], scopeDown: false });
+  useCampaignStore.setState({ clearedChapters: [CAMPAIGN[0].id] });
+  check(st.isUnlocked(c2), '章（ストア）：第2章は 前の章 ＋ 熟達 ＋ 区画 3つで ひらく');
+  useCampaignStore.setState({ clearedChapters: [CAMPAIGN[0].id, c2] });
+  check(!useCampaignStore.getState().isUnlocked(c3) && useCampaignStore.getState().masteryFor(c3).regionRemaining === 1, '第3章は 区画が 3つだと あと 1つ たりなくて 閉じる');
+  open = 4; setMasterySource({ scope: ['fraction'] });
+  check(useCampaignStore.getState().isUnlocked(c3), '区画が 4つに ふえたら 第3章が ひらく');
+  useCampaignStore.getState().noteMastery();
+  check(useCampaignStore.getState().masteryMet.includes(c3), '満たした章は masteryMet に 自動で のこる（sticky）');
+  open = 3; known = false;
+  setMasterySource({ scope: ['fraction'] });
+  check(useCampaignStore.getState().isUnlocked(c3) && useCampaignStore.getState().masteryFor(c3).met, '一度 ひらいた章は 区画が へっても・読めなくなっても 閉じなおさない');
+  const c4 = CAMPAIGN[3].id;
+  useCampaignStore.setState({ clearedChapters: [CAMPAIGN[0].id, c2, c3] });
+  check(!useCampaignStore.getState().isUnlocked(c4) && useCampaignStore.getState().masteryFor(c4).regionStatus === 'unknown', '読めていない間は まだの 章を ひらかない（閉じる）');
+  useCampaignStore.getState().noteMastery();
+  check(!useCampaignStore.getState().masteryMet.includes(c4), '読めていない間は のこさない');
+  known = true; open = 6;
+  check(useCampaignStore.getState().isUnlocked(c4), '読めて 区画が 6つ → 第4章が ひらく');
+  // デモは 条件なし
+  memLocal.setItem(DEMO_KEY, '1');
+  check(CAMPAIGN.every((c) => useCampaignStore.getState().isUnlocked(c.id)), 'デモは ぜんぶ ひらく（区画の 条件も 見ない）');
+  memLocal.removeItem(DEMO_KEY);
+  setRegionProvider(null);
+  reset();
+}
+
+console.log('[10] 区画の 判定（純粋）：章の 出題の 単元');
+{
+  const keysAll = REGIONS.map((r) => r.key);
+  const towns = (open: string[]): RegionGate => ({
+    kind: 'class',
+    towns: Object.fromEntries(keysAll.map((k) => [k, { open: open.includes(k), always: false }])),
+  });
+  const none = { open: [] as string[] };
+  const v1 = chapterRegionView({ open: null, down: false }, towns(['bignum', 'graph', 'angle']), none, []);
+  check(JSON.stringify(v1.open) === JSON.stringify(keysAll.filter((k) => ['bignum', 'graph', 'angle'].includes(k))) && v1.available === 15, 'ひらいている 区画だけ（先生の 制限なし）');
+  const v2 = chapterRegionView({ open: keysAll.filter((k) => k !== 'graph'), down: false }, towns(['bignum', 'graph', 'angle']), none, []);
+  check(!v2.open.includes('graph') && v2.available === 14, '先生が 閉じた 単元の 区画は 出さない（ひらいていても）・ひらける 数も へる');
+  const v3 = chapterRegionView({ open: null, down: false }, towns(['bignum']), { open: ['angle'] }, ['graph']);
+  check(['bignum', 'angle', 'graph'].every((k) => v3.open.includes(k)) && v3.open.length === 3, 'いちど ひらいた 区画（セーブ・サーバの 一覧）は 条件が たりなく なっても ひらいたまま');
+  const v4 = chapterRegionView({ open: null, down: false }, { kind: 'unavailable' }, none, []);
+  check(v4.open.length === 0, '材料が 読めない（unavailable）ときは 閉じる');
+  const v5 = chapterRegionView({ open: [], down: true }, towns(keysAll), { open: keysAll }, keysAll);
+  check(v5.open.length === 0 && v5.available === 0, '範囲が 読めない（名乗っていて 覚えも 無い）ときは 閉じる');
+  const v6 = chapterRegionView({ open: null, down: false }, { kind: 'all' }, none, []);
+  check(v6.open.length === 15, 'デモは ぜんぶ');
+
+  // いまの ストアから（おためし：端末の 台帳）
+  const { currentOpenRegions } = await import('../catwars/territory/status');
+  const cur = currentOpenRegions();
+  const always = SANMON_UNITS.filter((u) => u.alwaysOpen && PACK_UNITS.some((p) => p.key === u.key)).map((u) => u.key).sort();
+  check(JSON.stringify([...cur.keys].sort()) === JSON.stringify(always) && cur.known, `おためし（記録なし）：はじめから ひらいている ${always.length}区画だけ（${cur.keys.join('・')}）`);
+  // 第1章は その 3単元だけで 問題が たりるか
+  const pack = await loadPack();
+  const pool = pack.rounds.filter((r) => cur.keys.includes(r.unitKey));
+  const band = (f: (d: number) => boolean) => pool.filter((r) => f(r.difficulty)).length;
+  check(pool.length >= 60 && band((d) => d <= 2) >= 15 && band((d) => d === 3) >= 10 && band((d) => d >= 4) >= 15, `第1章（3区画）の 項目は ${pool.length}こ（やさしい ${band((d) => d <= 2)}・ふつう ${band((d) => d === 3)}・むずかしい ${band((d) => d >= 4)}）：1戦で 引く 18もん ほどには 十分（同じ 項目ばかりに ならない）`);
+  check(new Set(pool.map((r) => r.unitKey)).size === 3, '3つの 単元に わたって 出る');
+
+  // つなぎ（chapterRegions）：差しこんだ 数え方・ひらいた 区画の のこし
+  const { persistOpenRegionsNow } = await import('../catwars/territory/chapterRegions');
+  const { readMasteryInput } = await import('../catwars/learn/chapterMastery');
+  const { useTerritoryStore } = await import('../catwars/store/useTerritoryStore');
+  const rin = readMasteryInput({});
+  check(rin.regions?.open === always.length && rin.regions?.available === 15, `差しこんだ 数え方：ひらいている ${rin.regions?.open}・ひらける ${rin.regions?.available}`);
+  useTerritoryStore.getState().reset();
+  persistOpenRegionsNow();
+  check(JSON.stringify([...useTerritoryStore.getState().open].sort()) === JSON.stringify(always), 'いま ひらいている 区画を セーブに のこす（章の 画面・出撃が 呼ぶ。足すだけ）');
+  useTerritoryStore.getState().reset();
+  setRegionProvider(null);
+}
+
+console.log('[11] にがて優先（learn/weakFirst.ts）');
+{
+  const inp = (named: boolean, server: Record<string, string[]> | null, perfect: Record<string, number> = {}) => ({ named, server, perfect });
+  const sk = unitSkillIds('bignum');
+  const app = appOf('bignum');
+  check(itemMastered(inp(true, { [app]: [sk[0]] }), 'bignum', app, sk[0]) === true && itemMastered(inp(true, { [app]: [sk[0]] }), 'bignum', app, sk[1]) === false, '名乗っている：サーバの 熟達の 表で 見る');
+  check(itemMastered(inp(true, null), 'bignum', app, sk[0]) === null, '名乗っていて 記録が 読めない：見分けない（null）');
+  check(itemMastered(inp(false, null, { [`bignum/${sk[0]}`]: 3 }), 'bignum', app, sk[0]) === true && itemMastered(inp(false, null, { [`bignum/${sk[0]}`]: 2 }), 'bignum', app, sk[0]) === false, 'おためし：まちがえずに 3回で 熟達');
+  check(weightOfItem(true) === 1 && weightOfItem(null) === 1 && weightOfItem(false) === UNMASTERED_WEIGHT && UNMASTERED_WEIGHT > 1 && UNMASTERED_WEIGHT <= 2, `重み：熟達ずみ・見分けない＝1／まだ＝${UNMASTERED_WEIGHT}（小さく はじめる）`);
+  // 半分ずつ なら まだの項目が 6割（1.5 : 1）
+  const rng = new DetRNG(77);
+  const items = Array.from({ length: 20 }, (_, i) => ({ i, m: i < 10 }));   // 10こ 熟達・10こ まだ
+  let weak = 0;
+  const N = 20000;
+  for (let n = 0; n < N; n++) if (!pickWeighted(items, (t) => weightOfItem(t.m), () => rng.next()).m) weak++;
+  const share = weak / N;
+  check(Math.abs(share - UNMASTERED_WEIGHT / (1 + UNMASTERED_WEIGHT)) < 0.02, `半々なら まだの 項目が ${Math.round(share * 100)}％ 出る（めやす ${Math.round(UNMASTERED_WEIGHT / (1 + UNMASTERED_WEIGHT) * 100)}％）`);
+  check(new Set(Array.from({ length: 400 }, () => pickWeighted(items, (t) => weightOfItem(t.m), () => rng.next()).i)).size === 20, 'どの 項目も 出る（熟達ずみを 出さなく しない）');
+  const all1 = pickWeighted([1, 2, 3], () => 0, () => 0.5);
+  check(all1 === 2, '重みが ぜんぶ 0 でも 落ちない（ふつうに えらぶ）');
+  const pc = src('catwars/components/game/ProblemCards.tsx');
+  check(/weakFirst/.test(pc) && /pickWeighted\(cand/.test(pc) && /DUE_PICK_RATE/.test(pc), 'ProblemCards：わすれかけ（DUE_PICK_RATE）に くわえて 熟達していない 項目を 多めに');
+}
+
+console.log('[12] つなぎ（ソース）：章は 出題範囲を えらべない・区画から 自動');
+{
+  const cw = src('catwars/components/CatWars.tsx');
+  const goSortie = cw.slice(cw.indexOf('const goSortie'), cw.indexOf('/** くんれんじょう（ホームの'));
+  check(/setView\('stage'\)/.test(goSortie) && !/setView\('range'\)/.test(goSortie), 'ホームの「出撃」は 範囲えらびを とばして ステージえらびへ');
+  check(/setView\('range'\)/.test(cw) && /expeditionWeek|setFriendPick/.test(cw), '遠征・なかまの 基地の 範囲えらびは そのまま');
+  check(/RangeSelect/.test(src('catwars/components/versus/VersusParts.tsx')), '同時対戦の 範囲えらびは そのまま（2人で あわせる ため）');
+  const begin = cw.slice(cw.indexOf('const beginBattle'), cw.indexOf('const handleSettle'));
+  check(/currentOpenRegions\(\)/.test(begin) && /persistOpenRegionsNow\(\)/.test(begin) && /chapterUnits/.test(begin), '章の 出撃：いま ひらいている 区画を 数えて のこし、その 単元だけを 出題・スタミナの 町に する');
+  check(/isChapterRun/.test(cw) && /<BattleScene[\s\S]{0,1500}weakFirst/.test(cw), '章の 戦闘だけ にがて優先（weakFirst）');
+  const bs = src('catwars/components/game/BattleScene.tsx');
+  check(!/renderStickFigure/.test(bs) && /enemySubtypeArt/.test(bs), '棒人間の 描画は なくした（敵は 今ある 絵）');
+  const ss = src('catwars/components/game/StageSelectScreen.tsx');
+  check(/chapter-units/.test(ss) && /region-need/.test(ss) && /月の ちずで 区画を/.test(ss), 'ステージえらび：出題の 単元（区画）・区画の あと いくつ・月の ちずへ');
+  check(/chapterRegions/.test(cw) && !/chapterRegions/.test(src('catwars/store/useCampaignStore.ts')), 'chapterRegions は CatWars・画面が 読む（useCampaignStore からは 読まない＝循環を つくらない）');
+  const cr = src('catwars/territory/chapterRegions.ts');
+  check(!/\bfetch\(|flushEvents|spendStamina|fetchSanmon/.test(cr), '章の 区画の つなぎは 新しい 通信を 足さない（すでに 読んだ status・一覧を 使う）');
 }
 
 // ── BALANCE=1：ふつうの子が 何日で 条件に とどくか ─────────────────────────────

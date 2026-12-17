@@ -83,10 +83,7 @@ for (const [tag, opts] of [['ipad', { viewport: { width: 1180, height: 820 }, de
   }
   // 戦闘（第1章）
   await go('hub-sortie');
-  await page.getByTestId('range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await sleep(300); await shot('5-range'); bad += await rules(page, `[${tag}] 範囲えらび`);
-  await go('range-next'); await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
+  await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
   await sleep(300); await shot('6-stage'); bad += await rules(page, `[${tag}] ステージ`);
   await go('stage-launch'); await page.getByTestId('formation-screen').waitFor({ timeout: 8000 });
   await sleep(300); await shot('7-formation'); bad += await rules(page, `[${tag}] 出撃メンバー`);

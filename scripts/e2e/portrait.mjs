@@ -14,6 +14,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { hubTid } from './lib/hub.mjs';
+import { seedTrialStamina } from './_seedStamina.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -53,6 +54,7 @@ async function handle(route) {
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
+  await seedTrialStamina(ctx);
   await ctx.addInitScript((seen) => {
     try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ }
   }, process.env.GUIDE ? [] : ALL_GUIDES);
@@ -73,9 +75,6 @@ async function toBattle(page) {
   // kit の 体験の帯が 下の ボタンに かさなる画面（範囲えらびなど）が あるので、座標ではなく ボタンに じかに click を送る
   const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
-  await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await go('range-next');
   await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
   await go('stage-launch');
   await tid(page, 'formation-screen').waitFor({ timeout: 8000 });

@@ -26,7 +26,7 @@ import { refreshCollection } from '../collection/record';
 import { CAPSULE_RULES } from '../collection/stickers';
 import { sfx } from '../utils/audioEngine';
 import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope, ensureScope } from '../portal/usePortal';
-import { narrowToScope } from '../portal/scope';
+import { narrowToScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
 import { training } from '../portal/training';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
@@ -56,6 +56,8 @@ import { settleLegend, legendLootFor } from '../utils/settleLegend';
 import { useLegendStore } from '../store/useLegendStore';
 import { LEGEND_BY_ID, legendArtUrl, type LegendId } from '../legends/core';
 import { REGION_BY_KEY } from '../territory/regions';
+import { useChapterRegions, persistOpenRegionsNow } from '../territory/chapterRegions';
+import { currentOpenRegions } from '../territory/status';
 import { BossArt, rivalArtUrl } from '../territory/BossArt';
 import { settleTerritory, territoryLootFor } from '../utils/settleTerritory';
 import { useTerritoryStore } from '../store/useTerritoryStore';
@@ -100,7 +102,7 @@ const PatrolResultNote = lazyScreen(() => import('./patrol/PatrolScreen').then((
 /** 体験版で 先生が閉じた項目の ボタンの下の文（押すと kit の TrialLock） */
 const TRIAL_LOCKED = 'たいけんばんでは つかえないよ';
 
-// 出撃導線: 範囲えらび → ステージえらび → 出撃メンバー（5枠）→ 陣地づくり（施設の買う・レベル上げも ここ）→ 戦闘
+// 出撃導線: ステージえらび（出題は 月の ちずで ひらいた 区画から 自動。範囲えらびは 無い）→ 出撃メンバー（5枠）→ 陣地づくり（施設の買う・レベル上げも ここ）→ 戦闘
 // 陣地はステージごとに組む（ゾーンの広さが章によって変わるため）。
 // 週がわりの遠征（CW-6a）: ホームのカード → 遠征の説明（expedition）→ 範囲えらび → 出撃メンバー → 陣地づくり → 戦闘（章えらびは無い）
 // 同時対戦（CW-6c）: ホームのカード → 対戦の画面（versus。へや／れんしゅう → 出題範囲 → とく・おく・みる ×3。戦闘の画面・陣地づくりは 通らない。関門は 画面の中で 通す）
@@ -255,9 +257,14 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   }, [playLock, view]);
 
   /** この出撃で 出る 単元（スタミナの 町の 候補）。区画の戦い・主＝その区画／伝説＝その伝説の区画／パトロール＝まわる単元／ほかは 無し（＝出題の範囲ぜんぶ） */
+  /** 章（ふつうの 出撃）か：遠征・なかまの 基地・区画・パトロールでは ない */
+  const isChapterRun = !patrolPick && !territoryPick && !friendPick && expeditionWeek == null;
+  /** 章の 出題の 単元＝月の ちずで ひらいている 区画（先生が 閉じた 単元は のぞく）。えらべない（2026-12-17）。1つも 無いときは undefined にして 出撃で 止める */
+  const chapterRegions = useChapterRegions();
   const sortieUnits: readonly string[] | undefined = patrolPick
     ? patrolPick.units
-    : territoryPick ? (territoryPick.legend ? LEGEND_BY_ID[territoryPick.legend.id].regions : [territoryPick.key]) : undefined;
+    : territoryPick ? (territoryPick.legend ? LEGEND_BY_ID[territoryPick.legend.id].regions : [territoryPick.key])
+    : isChapterRun && chapterRegions.keys.length > 0 ? chapterRegions.keys : undefined;
 
   /** 出撃の関門。ここだけが battleTicket を作る */
   const beginBattle = async (chapterId: string) => {
@@ -266,7 +273,15 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     setSortieMsg(null);
     setSortieShort(false);
     try {
-      const r = await startSortie(formation, { units: sortieUnits });
+      // 章：出す 問題は 月の ちずで ひらいている 区画の 単元だけ（いま 数えなおす。ひらいた 区画は セーブに のこす）
+      let chapterUnits: string[] | null = null;
+      if (isChapterRun) {
+        persistOpenRegionsNow();
+        const cr = currentOpenRegions();
+        if (cr.keys.length === 0) { setSortieMsg(cr.down || !cr.known ? SCOPE_UNAVAILABLE_MESSAGE : NO_UNITS_MESSAGE); return; }
+        chapterUnits = cr.keys;
+      }
+      const r = await startSortie(formation, { units: chapterUnits ?? sortieUnits });
       if (r.ok === false) {
         // 区画・伝説・パトロールの 単元が 閉じている：スタミナを 使う前に 関門が 止める（文は その戦いの もの）
         const own = sortieUnits && r.kind === 'scope' ? (patrolPick ? 'この たんげんは いま あそべないよ' : territoryPick?.legend ? 'この 伝説の たんげんは いま あそべないよ' : 'この 区画の たんげんは いま あそべないよ') : null;
@@ -298,7 +313,12 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         return;
       }
       // 出題の範囲：先生が SOL で閉じた単元・体験版に出していない単元は 出さない（関門が 読んだ範囲）
-      setQuizSubtopics((cur) => narrowToScope(cur, r.units));
+      if (chapterUnits) {
+        // 章：ひらいている 区画の 単元 ∩ 出題の 範囲（関門が 読んだ）。選べない
+        const open = chapterUnits.filter((k) => !r.units || r.units.includes(k));
+        if (open.length === 0) { setSortieMsg(NO_UNITS_MESSAGE); return; }
+        setQuizSubtopics(open);
+      } else setQuizSubtopics((cur) => narrowToScope(cur, r.units));
       if (friendPick) {
         // なかまの 基地は 章の記録（連敗＝サポートモード）にも 遠征にも 数えない
         setFriendPerfect(0);
@@ -518,6 +538,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         onBack={() => setView('home')}
         avgLevel={topAvgLevel}
         onTraining={training.available() && trialOpen('sortie') ? () => { setTrainingFrom('stage'); setTrainingUnit(null); setView('training'); } : undefined}
+        onTerritory={trialOpen('sortie') ? () => { sfx.select(); setView('territory'); } : undefined}
         onStart={(chapterId, tier) => {
           setActiveChapterId(chapterId);
           setActiveTier(tier);
@@ -816,6 +837,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         threat={threat}
         threatPct={Math.round((tMult - 1) * 100)}
         quizSubtopics={quizSubtopics}
+        weakFirst
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />
@@ -840,7 +862,8 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     if (homeLock) { setHomeNotice(homeLock); reportSortieLock(); return; }
     if (!trialOpen('sortie')) return;
     void beginScope();
-    setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setTerritoryPick(null); setView('range');
+    // 章の 出題は 月の ちずで ひらいた 区画から 自動（出題範囲を えらぶ 画面は 出さない。2026-12-17）
+    setSortieMsg(null); resetBattleSession(); setExpeditionWeek(null); setFriendPick(null); setTerritoryPick(null); setView('stage');
   };
   /** くんれんじょう（ホームの カード・きょうの 3つ から） */
   const goTraining = () => {

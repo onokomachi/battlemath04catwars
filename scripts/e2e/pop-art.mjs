@@ -151,9 +151,6 @@ for (const [tag, opts] of CASES) {
     await ctx.close();
     ({ ctx, page } = await newPage(opts));
     await go(page, 'hub-sortie');
-    await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-    await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-    await go(page, 'range-next');
     await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
     await sleep(400);
     await shot(page, `${tag}-6-stage`);
