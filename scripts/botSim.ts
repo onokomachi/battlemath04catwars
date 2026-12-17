@@ -201,8 +201,8 @@ export const BARE_LOADOUT: Loadout = {
 
 /** 相性プレイヤーの 系統の 重み（敵の 種類と しかけの counter から）。5枠は 重みの 大きい 順 */
 export function smartWeights(fx: FxDef[], pool: string[]): Record<string, number> {
-  const w: Record<string, number> = { barbarian: 3, archer: 2, giant: 1.5, bomber: 1, magic: 2, flying: 0, healer: 0 };
-  for (const d of fx) for (const c of d.counter ?? []) if (c in w) w[c] += 2.5;
+  const w: Record<string, number> = { barbarian: 2.5, archer: 3.5, giant: 1.5, bomber: 1, magic: 2, flying: 0, healer: 0 };
+  for (const d of fx) for (const c of d.counter ?? []) if (c in w) w[c] += 1.5;
   if (pool.includes('guard')) w.magic += 2;
   if (pool.includes('flyer')) { w.archer += 1.5; w.magic += 1; w.flying += 1; }
   if (pool.includes('medic')) w.archer += 1;

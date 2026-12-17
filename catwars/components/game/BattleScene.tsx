@@ -532,6 +532,7 @@ export const BattleScene: React.FC<Props> = ({
   const msgTimerRef = useRef<number | undefined>(undefined);
   /** スマホ縦の 下の操作の 行の数（ネコの数＋強化 を 4れつに ならべた 数。どの タブも 同じ高さ＝切りかえで 戦場が 動かない） */
   const dockRows = Math.max(1, Math.ceil((availableTroops.length + 1) / 4));
+  const fxMsgUntilRef = useRef(0);
   const showMessage = (text: string, ms = 2000) => {
     setTriggerMessage(text);
     window.clearTimeout(msgTimerRef.current);
@@ -560,6 +561,7 @@ export const BattleScene: React.FC<Props> = ({
     const newFx: typeof hitFx = [];
     const playedSfx = new Set<string>();   // 同じ音を1フレームに何度も鳴らさない
     let message: { text: string; ms: number } | null = null;
+    let fxMessage: { text: string; ms: number } | null = null;
     const now = Date.now();
     let seq = 0;
 
@@ -588,7 +590,7 @@ export const BattleScene: React.FC<Props> = ({
             (sfx as unknown as Record<string, () => void>)[e.name]?.();
           }
           break;
-        case 'FX_WARN': message = { text: e.text, ms: 2800 }; break;   // 予告：細い帯に 出す（印は 戦場の FxLayer）
+        case 'FX_WARN': fxMessage = { text: e.text, ms: 2800 }; break;   // 予告：細い帯に 出す（印は 戦場の FxLayer）
         case 'FX_HIT': break;   // 音は SFX イベント
         case 'RESULT': break;   // 勝敗は simState.result を直接見る
       }
@@ -597,7 +599,9 @@ export const BattleScene: React.FC<Props> = ({
     if (newProj.length > 0) setProjectiles(prev => [...prev, ...newProj].slice(-60));
     if (newFx.length > 0) setHitFx(prev => [...prev, ...newFx].slice(-40));
     setDamagedEntities(damaged);
-    if (message) showMessage(message.text, message.ms);
+    // しかけの 予告は ほかの 知らせより 先（予告の あいだ ほかの 知らせで 上書きしない）
+    if (fxMessage) { fxMsgUntilRef.current = Date.now() + 2400; showMessage(fxMessage.text, fxMessage.ms); }
+    else if (message && Date.now() >= fxMsgUntilRef.current) showMessage(message.text, message.ms);
   }, []);
 
   /**
@@ -751,9 +755,11 @@ export const BattleScene: React.FC<Props> = ({
   // 開発のときだけ：画面の確かめ（Playwright）で 結果画面を出す。__cwEndBattle(true)＝勝ち・false＝負け（本番のビルドには入らない）
   useEffect(() => {
     if (!import.meta.env.DEV || isPvp) return;
-    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void };
+    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void; __cwGrantEnergy?: (n: number) => void };
     w.__cwEndBattle = (win: boolean) => issue({ type: 'SURRENDER', player: win ? 'P2' : localPlayer });
-    return () => { delete w.__cwEndBattle; };
+    // 確かめ用：ネコを たくさん 出して しかけの 予告を 見る（問題を とかずに エナジーを 足す道は 本番には 入らない）
+    w.__cwGrantEnergy = (n: number) => issue({ type: 'GRANT_ENERGY', player: localPlayer, amount: n });
+    return () => { delete w.__cwEndBattle; delete w.__cwGrantEnergy; };
   }, [issue, isPvp, localPlayer]);
 
   const handleGridClick = (x: number, y: number) => {
@@ -1069,7 +1075,7 @@ export const BattleScene: React.FC<Props> = ({
 
        {/* 戦闘中の ひとこと通知 */}
        {!compact && triggerMessage && (
-         <div role="status" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
+         <div role="status" data-testid="battle-notice" className="cw-panel cw-panel-strong cw-enter absolute top-[76px] left-1/2 -translate-x-1/2 z-50 text-cw-14 font-bold py-2 px-5 rounded-cw-pill max-w-[92vw] text-center"
            style={{ color: 'var(--cw-fg)', boxShadow: 'var(--cw-lit-reward)' }}>
            {triggerMessage}
          </div>

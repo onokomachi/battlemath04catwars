@@ -81,7 +81,7 @@ export const FxLayer: React.FC<{ defs: FxDef[]; fx: FxState; tick: number }> = (
         const prog = Math.max(0, Math.min(1, 1 - (p.impactTick - tick) / total));
         const all = d.area.kind === 'all';
         return (
-          <div key={`p-${p.defId}-${p.n}`} data-testid="fx-warn-mark" style={{ position: 'absolute', left: b.left, top: b.top, width: b.width, height: b.height, borderRadius: b.round ? '50%' : all ? 0 : 10, border: `3px dashed ${tone}` }}>
+          <div key={`p-${p.defId}-${p.n}`} data-testid="fx-warn-mark" data-fx={p.defId} style={{ position: 'absolute', left: b.left, top: b.top, width: b.width, height: b.height, borderRadius: b.round ? '50%' : all ? 0 : 10, border: `3px dashed ${tone}` }}>
             <div style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', left: '50%', top: '50%', width: '100%', height: '100%', borderRadius: b.round ? '50%' : 8, background: tone, opacity: 0.12 + prog * 0.22, transform: `translate(-50%,-50%) scale(${Math.max(0.05, prog)})` }} />
             </div>

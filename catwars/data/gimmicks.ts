@@ -184,11 +184,11 @@ export const CHAPTER_STAGE_FX: Record<string, FxDef[]> = {
   ch7: [
     stage({
       id: 'ch7-storm', kind: 'storm', icon: 'storm', name: 'うちゅうあらし',
-      brief: '30びょうごとに 9びょう 宇宙嵐が ふく。遠距離の こうげきが 半分に よわり、空を とぶ ネコが おそくなる',
+      brief: '30びょうごとに 9びょう 宇宙嵐が ふく。遠距離の こうげきが 4わりへり、空を とぶ ネコが おそくなる',
       tip: 'あらしの あいだは 近接と タンクが かつやく。遠距離は 嵐が 終わるまで まとう',
       warn: 'うちゅうあらしが くる！ えんきょりが よわくなるよ',
       firstMs: 20000, everyMs: 30000, warnMs: 3000, holdMs: 9000, side: 'both', aim: 'spots', area: { kind: 'all' },
-      spots: [{ x: 14, y: 8 }], rangedMult: 0.45, airSlow: 0.55, counter: ['barbarian', 'giant'],
+      spots: [{ x: 14, y: 8 }], rangedMult: 0.6, airSlow: 0.55, counter: ['barbarian', 'giant'],
     }),
   ],
   // 第8章：中央を 一掃する 火山・迷宮の 通路・加速タイル
@@ -267,11 +267,11 @@ export const CHAPTER_BOSS_FX: Record<string, FxDef[]> = {
   ch5: [
     boss({
       id: 'ch5-poison', kind: 'zone', icon: 'poison', name: 'どくスプレー',
-      brief: 'ブリッジャが 22びょうごとに どくを まく。どくの 中の 地面の ネコは ダメージを うける（空は ぶじ）',
-      tip: 'どくが 消えるまで まつか、とぶ ネコ・遠距離で はなれて たたかおう',
+      brief: 'ブリッジャが 16びょうごとに、ネコが あつまっている ところへ どくを まく（10びょう）。どくの 中の 地面の ネコは ダメージを うける（空は ぶじ）',
+      tip: 'わくが 出たら ネコを ばらけよう。どくが 消えるまで まつか、とぶ ネコ・遠距離で はなれて たたかおう',
       warn: '{where}に どくスプレー！',
-      firstMs: 26000, everyMs: 22000, warnMs: 2400, holdMs: 10000, side: 'player', aim: 'lane', area: { kind: 'rect', w: 4, h: 5 },
-      xBand: { xMin: 9, xMax: 13 }, dps: 16, hitAir: false, counter: ['flying', 'archer', 'healer'],
+      firstMs: 22000, everyMs: 16000, warnMs: 2400, holdMs: 10000, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 2.2 },
+      dps: 12, hitAir: false, counter: ['flying', 'archer', 'healer'],
     }),
   ],
   // グラビニャ：本部を うごかす
@@ -291,7 +291,7 @@ export const CHAPTER_BOSS_FX: Record<string, FxDef[]> = {
       brief: 'アステロが 17びょうごとに サテライトキャノンで ネコの いちばん あつまっている ところを ねらう。いたい！',
       tip: '赤い わくが 出たら そこに いる ネコを うごかそう（ネコを タップ→行き先を タップ）',
       warn: 'サテライトキャノン！ {where}を ねらっている！',
-      firstMs: 22000, everyMs: 17000, warnMs: 2800, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.5 }, dmg: 120, minTargets: 1,
+      firstMs: 22000, everyMs: 17000, warnMs: 2800, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.5 }, dmg: 80, minTargets: 1,
     }),
   ],
   // クロマント：味方の 加速・ミサイル
@@ -416,7 +416,7 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1, ch5: 1, ch6: 1, ch7: 1, ch8: 1,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.25, ch5: 1.18, ch6: 1.7, ch7: 1, ch8: 1.25,
 };
 
 // ── 呼びだし（画面・想定プレイヤー・試験が 使う）──────────────────────────────
