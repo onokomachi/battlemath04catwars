@@ -10,7 +10,7 @@ import { deployAnchors, inDeployReach, isBlockedCell } from '../catwars/sim/simu
 import { buildSimConfig, ResolvedBuffs } from '../catwars/sim/setup';
 import { SimCommand, TICK_MS, TICKS_PER_SEC } from '../catwars/sim/types';
 import {
-  CAMPAIGN, ChapterDifficulty, QUIZ_BASE_REWARD, ChapterTier, tierDifficulty, withThreat, threatMultFor, chapterBaseLevel, cardLimitFor,
+  CAMPAIGN, ChapterDifficulty, withStagePressure, QUIZ_BASE_REWARD, ChapterTier, tierDifficulty, withThreat, threatMultFor, chapterBaseLevel, cardLimitFor,
 } from '../catwars/data/campaign';
 import { unlockedSkillIds } from '../catwars/data/skills';
 import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
@@ -59,6 +59,11 @@ export interface Skill {
   family?: string;
   /** smart：予告に 気づいて よける 確率（子どもは 見のがす ことも ある） */
   reactRate?: number;
+  /** smart：予告を 見てから 動かしはじめるまでの 時間（最短・ばらつき。秒） */
+  reactMinSec?: number;
+  reactSpreadSec?: number;
+  /** smart：相性を わすれて いつもの えらびかたに なる 割合（子どもは いつも 完ぺきでは ない） */
+  sloppy?: number;
 }
 
 /**
@@ -76,7 +81,7 @@ export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxPr
 /** ゴリ押し：ふつうと 同じ 正答率・速さで、1系統だけを ならべる（系統は 試験が 5つとも 測って いちばん 勝つ ものを 報告する） */
 export const BRUTE_SKILL: Skill = { label: 'ゴリ押し', accuracy: 0.78, maxProblems: 30, tankRatio: 0, actionIntervalSec: 3.5, style: 'brute', family: 'barbarian' };
 /** 相性：ふつうと 同じ 正答率・速さで、相手と しかけに 合わせる */
-export const SMART_SKILL: Skill = { label: '相性', accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5, style: 'smart', reactRate: 0.8 };
+export const SMART_SKILL: Skill = { label: '相性', accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5, style: 'smart', reactRate: 0.85, reactMinSec: 0.9, reactSpreadSec: 1.3, sloppy: 0.25 };
 
 export const NORMAL_SKILL: Skill = SKILL_LEVELS[1];
 export const WEAK_SKILL: Skill = SKILL_LEVELS[2];
@@ -231,6 +236,7 @@ export class BotPlayer implements CommandProvider {
 
   /** 相性：もう 見て 動いた 予告（「しかけの id#回」） */
   private reacted = new Set<string>();
+  private reactAt = new Map<string, number>();
   /** 相性：よけて ついた 場所で とまって まっている 兵（id → この tick まで） */
   private holds = new Map<string, number>();
   /** 敵の 種類（unitPool） */
@@ -272,7 +278,7 @@ export class BotPlayer implements CommandProvider {
                 : roll < this.skill.tankRatio + 0.18 ? ['giant', 'barbarian', 'archer']
                 : ['barbarian', 'archer', 'giant'];
     if (this.skill.style === 'brute') order = [this.skill.family ?? 'barbarian'];
-    else if (this.skill.style === 'smart') order = this.smartOrder();
+    else if (this.skill.style === 'smart' && this.rng.next() >= (this.skill.sloppy ?? 0)) order = this.smartOrder();
 
     // このティックに 解いて入るぶん（命令は次のティックで効くので、見こみを足して考える）
     let pending = 0;
@@ -399,7 +405,7 @@ export class BotPlayer implements CommandProvider {
         let sc = this.rng.next() * 0.6;
         for (const h of hz) if (fxAreaContains(h.d, h.x, h.y, c.x, c.y, 0.8)) sc -= 100;
         const near = mine.filter(m => Math.abs(m.x - c.x) < 2.5 && Math.abs(m.y - c.y) < 2.5).length;
-        sc -= near * (clusterFx ? 2 : 0.7);
+        sc -= near * Number(process.env.SPREAD ?? 0.25);
         if (sc > bestScore) { bestScore = sc; best = c; }
       }
     }
@@ -427,7 +433,10 @@ export class BotPlayer implements CommandProvider {
     for (const pd of st.fx.pending) {
       const key = `${pd.defId}#${pd.n}`;
       if (this.reacted.has(key)) continue;
-      if (st.tick - pd.warnTick < Math.round(0.6 * TICKS_PER_SEC)) continue;
+      // 見つけて 決めて 動かす までの 時間（子どもは 1〜2.2びょう かかる）
+      let at = this.reactAt.get(key);
+      if (at === undefined) { at = pd.warnTick + Math.round((this.skill.reactMinSec ?? 0.6) * TICKS_PER_SEC) + this.rng.int(Math.round((this.skill.reactSpreadSec ?? 1.2) * TICKS_PER_SEC)); this.reactAt.set(key, at); }
+      if (st.tick < at) continue;
       this.reacted.add(key);
       if (this.rng.next() >= (this.skill.reactRate ?? 1)) continue;
       const d = defs.find(x => x.id === pd.defId);
@@ -541,7 +550,9 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   const kit0 = withResearchKit(opts.loadout ?? loadoutForChapter(chapterIndex, tier, plus), opts.research, map);
   const skill = opts.skill ?? NORMAL_SKILL;
   const threat = opts.noThreat ? 1 : threatMultFor(baseLevel + plus, baseLevel);
-  const difficulty = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
+  const difficulty0 = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
+  // 第4章からの 手ごわさは キャンペーンの 章だけ（画面は effectiveDifficulty）。差しかえた 難易度（レート探索）には かけない
+  const difficulty = opts.noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id);
   const stageFx = opts.noFx ? [] : stageFxForChapter(ch.id);
   // 相性：敵と しかけに 合わせて 出撃の 5枠を えらぶ（レベル・スキルは 全系統ぶん 持っている）
   const kit = skill.style === 'smart' ? { ...kit0, formation: smartFormation(stageFx, difficulty.unitPool) } : kit0;

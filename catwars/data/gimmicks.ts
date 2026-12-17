@@ -254,6 +254,14 @@ export const CHAPTER_BOSS_FX: Record<string, FxDef[]> = {
       firstMs: 28000, everyMs: 25000, warnMs: 2400, holdMs: 12000, side: 'both', aim: 'lane', area: { kind: 'rect', w: 2, h: 6 },
       xBand: { xMin: 9, xMax: 13 }, counter: ['flying', 'archer'],
     }),
+    boss({
+      id: 'ch4-charge', kind: 'haste', icon: 'boost', name: 'とっげき ごうれい',
+      brief: 'ヨロイニャンが 22びょうごとに 6びょう、敵の ぜんぶを 1.5ばいの はやさに する',
+      tip: 'とっげきの あいだは かたい ネコ（タンク）で うけて、おわったら はんげき',
+      warn: 'ヨロイニャンが とっげき ごうれい！',
+      firstMs: 20000, everyMs: 22000, warnMs: 2400, holdMs: 6000, side: 'enemy', aim: 'spots', area: { kind: 'all' },
+      spots: [{ x: 24, y: 7 }], speedUp: 1.5, counter: ['giant'],
+    }),
   ],
   // ブリッジャ：どく スプレー
   ch5: [
@@ -399,6 +407,16 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
     warn: 'ばいばい かそく！', firstMs: 6000, everyMs: 20000, warnMs: 2400, holdMs: 5000, side: 'enemy', aim: 'spots',
     area: { kind: 'all' }, spots: [{ x: 24, y: 7 }], speedUp: 1.7, needBoss: true, counter: ['giant'],
   }),
+};
+
+// ── 第4章からの 手ごわさ（敵の 兵の HP・こうげきの 倍率。キャンペーンの 章だけ）──────────────────
+//
+// 「ふつうに つよい 兵を ならべる」だけでは 勝てなく する（ゴリ押し 3割・相性 8割）ための 土台。
+// しかけ・スキル（上）が 「どう うごくか」を 決め、これは「どれだけ かたいか」。**遠征・なかま・区画・伝説・パトロール・対戦には かけない**
+// （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
+
+export const STAGE_PRESSURE: Record<string, number> = {
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1, ch5: 1, ch6: 1, ch7: 1, ch8: 1,
 };
 
 // ── 呼びだし（画面・想定プレイヤー・試験が 使う）──────────────────────────────

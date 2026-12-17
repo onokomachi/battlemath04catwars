@@ -461,6 +461,102 @@ const ART = {
       <ellipse cx="17.6" cy="15.8" rx="1.1" ry="2.4" fill={HI} stroke="none" opacity=".85" transform="rotate(40 17.6 15.8)" />
     </>
   ),
+  /** かざん（ふんか） */
+  volcano: (
+    <>
+      <path d="M2.6 28 L11.6 12 H20.4 L29.4 28Z" fill="#a16207" />
+      <path d="M29.4 28 L20.4 12 L24 12 Q27 20 27 28Z" fill="#713f12" stroke="none" opacity=".55" />
+      <path d="M11.6 12 Q16 15.4 20.4 12 L19 8.6 H13Z" fill="#ef4444" />
+      <path d="M13 8.6 Q10 4.4 13.6 2.6 Q14.6 5.4 16 4 Q17.6 2.4 19 4.4 Q21.6 6.4 19 8.6Z" fill="#fb923c" />
+      <path d="M8 24 Q10.4 20.6 12 24 M18 25 Q20 21 22 25" fill="none" stroke="#fde047" strokeWidth="1.8" />
+    </>
+  ),
+  /** うちゅうあらし（くもと いなずま） */
+  storm: (
+    <>
+      <path d="M8 21 Q2.6 20.6 3.4 15 Q4.4 10.6 9.4 11 Q11 5.6 17 6 Q22.6 6.4 23.4 11.6 Q29.4 11.6 29 16.6 Q28.6 21 23.6 21Z" fill="#a78bfa" />
+      <path d="M23.6 21 Q28.6 21 29 16.6 Q28.6 19.6 22 20Z" fill="#6d28d9" stroke="none" opacity=".5" />
+      <path d="M17.6 15.6 L12 24.6 H16.4 L14.6 30.4 L22 21 H17.6 L19.6 15.6Z" fill="#fde047" />
+    </>
+  ),
+  /** ぬま（あわの ある どろ） */
+  swamp: (
+    <>
+      <ellipse cx="16" cy="21" rx="13.4" ry="7.4" fill="#65a30d" />
+      <path d="M29.4 21 A13.4 7.4 0 0 1 16 28.4 Q26 27 29.4 21Z" fill="#3f6212" stroke="none" opacity=".55" />
+      <circle cx="11" cy="15" r="3" fill="#bef264" /><circle cx="19.4" cy="11.6" r="3.8" fill="#d9f99d" />
+      <circle cx="23.6" cy="17.4" r="2.2" fill="#bef264" />
+      <ellipse cx="10" cy="14" rx=".8" ry="1.2" fill={HI} stroke="none" opacity=".85" />
+    </>
+  ),
+  /** かそくタイル（やじるし 3つ） */
+  boost: (
+    <>
+      <rect x="2.6" y="5.6" width="26.8" height="20.8" rx="3.4" fill="#22d3ee" />
+      <path d="M29.4 12 V23 Q29.4 26.4 26 26.4 H9 Q22 25 26 17Z" fill="#0891b2" stroke="none" opacity=".5" />
+      <path d="M7 10.6 L12.4 16 L7 21.4 M13.4 10.6 L18.8 16 L13.4 21.4 M19.8 10.6 L25.2 16 L19.8 21.4" fill="none" stroke="#ecfeff" strokeWidth="2.6" />
+    </>
+  ),
+  /** スプレー（けむりを ふく かん） */
+  spray: (
+    <>
+      <rect x="4.4" y="13" width="11" height="16.4" rx="2.6" fill="#f87171" />
+      <rect x="6.6" y="8.4" width="6.6" height="5" rx="1.4" fill="#cbd5e1" />
+      <path d="M8 6.2 H12" fill="none" strokeWidth="2.6" />
+      <circle cx="21" cy="9.4" r="3.2" fill="#fde68a" /><circle cx="26.4" cy="13.4" r="2.8" fill="#fcd34d" />
+      <circle cx="22.4" cy="16.6" r="2.6" fill="#fde68a" /><circle cx="27" cy="20" r="2" fill="#fcd34d" />
+      <ellipse cx="7.8" cy="19" rx=".9" ry="3" fill={HI} stroke="none" opacity=".75" />
+    </>
+  ),
+  /** サテライト（人工衛星と ビーム） */
+  satellite: (
+    <>
+      <rect x="2.6" y="4.4" width="7.6" height="5" rx="1" fill="#38bdf8" transform="rotate(35 6.4 7)" />
+      <rect x="12.6" y="2.6" width="7.6" height="5" rx="1" fill="#38bdf8" transform="rotate(35 16.4 5)" />
+      <rect x="8.4" y="5.6" width="8" height="8" rx="2" fill="#e2e8f0" transform="rotate(35 12.4 9.6)" />
+      <path d="M13.6 14 L26.4 30 H18.4Z" fill="#f87171" opacity=".9" />
+      <circle cx="12.4" cy="9.6" r="1.6" fill={O} stroke="none" />
+    </>
+  ),
+  /** ミサイル */
+  missile: (
+    <>
+      <g transform="rotate(-40 16 16)">
+        <path d="M16 1.6 Q22 7 21.4 17 H10.6 Q10 7 16 1.6Z" fill="#e2e8f0" />
+        <path d="M16 1.6 Q22 7 21.4 17 H16Z" fill="#94a3b8" stroke="none" opacity=".7" />
+        <path d="M10.6 17 L5.6 23.4 L10.6 22Z M21.4 17 L26.4 23.4 L21.4 22Z" fill="#f87171" />
+        <rect x="10.6" y="17" width="10.8" height="5.4" rx="1" fill="#f87171" />
+        <circle cx="16" cy="10" r="2.4" fill="#38bdf8" strokeWidth="1.6" />
+        <path d="M12.6 22.4 Q16 31 19.4 22.4Z" fill="#fb923c" /><path d="M14.4 22.4 Q16 27 17.6 22.4Z" fill="#fde047" stroke="none" />
+      </g>
+    </>
+  ),
+  /** どく（どくろの びん） */
+  poison: (
+    <>
+      <path d="M12 4 H20 V9.4 Q27.4 12.4 27.4 20 Q27.4 28.4 16 28.4 Q4.6 28.4 4.6 20 Q4.6 12.4 12 9.4Z" fill="#a3e635" />
+      <path d="M27.4 20 Q27.4 28.4 16 28.4 Q25 27 25 19Z" fill="#4d7c0f" stroke="none" opacity=".5" />
+      <rect x="10.6" y="2.4" width="10.8" height="4" rx="1.4" fill="#92400e" />
+      <circle cx="12.6" cy="18" r="2.4" fill={O} stroke="none" /><circle cx="19.4" cy="18" r="2.4" fill={O} stroke="none" />
+      <path d="M13.4 23.4 H18.6" fill="none" strokeWidth="2" />
+    </>
+  ),
+  /** ワープ（うずまきの あな） */
+  warp: (
+    <>
+      <circle cx="16" cy="16" r="13" fill="#7c3aed" />
+      <circle cx="16" cy="16" r="9" fill="#a78bfa" />
+      <circle cx="16" cy="16" r="5" fill="#ddd6fe" />
+      <path d="M16 16 m-1.8 0 a1.8 1.8 0 1 1 1.8 1.8 a3.8 3.8 0 1 1 -3.8 -3.8 a5.8 5.8 0 1 1 5.8 5.8" fill="none" stroke="#4c1d95" strokeWidth="1.8" />
+    </>
+  ),
+  /** めいろ（かべの つうろ） */
+  maze: (
+    <>
+      <rect x="3" y="3" width="26" height="26" rx="3" fill="#fbbf24" />
+      <path d="M3 8 H15 V15 H8 V22 H21 V10 H26 M12 29 V26 H26 V19 H16" fill="none" stroke="#92400e" strokeWidth="2.6" />
+    </>
+  ),
   /** ばくだん */
   bomb: (
     <>

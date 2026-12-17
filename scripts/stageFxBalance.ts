@@ -10,7 +10,7 @@
  *   区画の主：相性 55〜75%（ゴリ押しは それより 低い）・とかない 0%
  */
 import { CAMPAIGN, chapterBaseLevel, type ChapterTier } from '../catwars/data/campaign';
-import { allFxDefs } from '../catwars/data/gimmicks';
+import { allFxDefs, STAGE_PRESSURE } from '../catwars/data/gimmicks';
 import { REGIONS } from '../catwars/territory/regions';
 import {
   playOnce, playTerritory, seedFor, BRUTE_SKILL, SMART_SKILL, NORMAL_SKILL, NO_SOLVE_SKILL, type Skill, type PlayResult,
@@ -32,7 +32,9 @@ const QUICK = process.env.QUICK === '1';
   for (const d of allFxDefs()) if (tune[d.id]) Object.assign(d, tune[d.id]);
 }
 
-const SMART: Skill = { ...SMART_SKILL, reactRate: Number(process.env.REACT ?? SMART_SKILL.reactRate) };
+/** PRESSURE='{"ch4":1.3}'：第4章からの 手ごわさを その場で かえる */
+Object.assign(STAGE_PRESSURE, JSON.parse(process.env.PRESSURE ?? '{}'));
+const SMART: Skill = { ...SMART_SKILL, reactRate: Number(process.env.REACT ?? SMART_SKILL.reactRate), sloppy: Number(process.env.SLOPPY ?? SMART_SKILL.sloppy), reactMinSec: Number(process.env.RMIN ?? SMART_SKILL.reactMinSec), reactSpreadSec: Number(process.env.RSPREAD ?? SMART_SKILL.reactSpreadSec) };
 const rate = (rs: PlayResult[]) => (rs.filter(r => r.win).length / rs.length) * 100;
 const pct = (v: number) => (Number.isNaN(v) ? '  - ' : `${v.toFixed(0).padStart(3)}%`);
 

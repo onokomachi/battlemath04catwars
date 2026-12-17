@@ -16,6 +16,7 @@ import { BATTLE_MAP_BY_ID, BATTLE_MAPS, tierEnemyBase } from '../data/battleMaps
 import {
   CHAPTER_BY_ID, CAMPAIGN, effectiveDifficulty, threatLevel, threatMultFor, chapterBaseLevel, type ChapterTier,
 } from '../data/campaign';
+import { stageFxForChapter, stageFxForRegionBoss } from '../data/gimmicks';
 import { useCampaignStore } from '../store/useCampaignStore';
 import { useArmyStore } from '../store/useArmyStore';
 import { DailyBuffsPanel } from './learn/DailyBuffsPanel';
@@ -677,6 +678,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         assistLevel={0}
         tier="normal"
         quizSubtopics={quizSubtopics}
+        stageFx={t.boss && !t.legend ? stageFxForRegionBoss(t.key) : undefined}
         expedition={lg && t.legend ? {
           // 伝説の 撃退戦・試練（出会ったあとだけ ここに 来る。名前・絵を 出して よい）
           enemyLevel: su.enemyLevel, ruleIcon: 'crown', ruleName: lg.name,
@@ -816,6 +818,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
         threat={threat}
         threatPct={Math.round((tMult - 1) * 100)}
         quizSubtopics={quizSubtopics}
+        stageFx={stageFxForChapter(chapter.id)}
         onSettle={handleSettle}
         onEndBattle={handleEndBattle}
       />

@@ -215,7 +215,7 @@ export function stepStageFx(state: SimState, cfg: SimConfig, statics: SimStatics
         const dmg = d.dps / TICKS_PER_SEC;
         for (const e of state.entities) {
           if (e.type !== 'TROOP' || e.hp <= 0 || !onSide(d.side, e) || (d.hitAir === false && isFlying(e.subType))) continue;
-          if (inArea(d, a.x, a.y, e)) { e.hp -= dmg; if (state.tick % 4 === 0) out.push({ type: 'DAMAGED', entityId: e.id }); }
+          if (inArea(d, a.x, a.y, e)) { e.hp -= dmg; if (e.hp <= 0 && e.team === 'DEFENDER') e.noBounty = true; if (state.tick % 4 === 0) out.push({ type: 'DAMAGED', entityId: e.id }); }
         }
       }
     }
@@ -244,9 +244,9 @@ function land(
         if (e.hp <= 0 || !onSide(d.side, e)) continue;
         if (e.type === 'TROOP') {
           if (d.hitAir === false && isFlying(e.subType)) continue;
-          if (inArea(d, p.x, p.y, e)) { e.hp -= d.dmg ?? 0; out.push({ type: 'DAMAGED', entityId: e.id }); }
+          if (inArea(d, p.x, p.y, e)) { e.hp -= d.dmg ?? 0; if (e.hp <= 0 && e.team === 'DEFENDER') e.noBounty = true; out.push({ type: 'DAMAGED', entityId: e.id }); }
         } else if (d.bldMult && inArea(d, p.x, p.y, e)) {
-          e.hp -= (d.dmg ?? 0) * d.bldMult; out.push({ type: 'DAMAGED', entityId: e.id });
+          e.hp -= (d.dmg ?? 0) * d.bldMult; if (e.hp <= 0 && e.team === 'DEFENDER') e.noBounty = true; out.push({ type: 'DAMAGED', entityId: e.id });
         }
       }
       return;
