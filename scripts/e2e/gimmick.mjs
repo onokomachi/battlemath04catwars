@@ -83,9 +83,6 @@ async function newPage(contextOptions) {
 async function toBriefing(page) {
   const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
-  await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await go('range-next');
   await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
   await page.locator(`[data-chapter="${CH}"]`).dispatchEvent('click');
   await go('stage-launch');
