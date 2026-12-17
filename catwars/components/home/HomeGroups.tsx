@@ -23,15 +23,15 @@ export interface BigItem {
 
 /** ホームの 4つの 大きな ボタン（スマホは 2×2・iPad 横は 4つ よこならび） */
 export const BigButtons: React.FC<{ items: BigItem[]; onOpen: (g: HomeGroup) => void }> = ({ items, onOpen }) => (
-  <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3 mt-3" data-testid="home-groups">
+  <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3 mt-3 phone:gap-2 phone:mt-2" data-testid="home-groups">
     {items.map((it) => {
       const off = !!it.lockReason;
       return (
-        <button key={it.id} type="button" data-testid={`hub-${it.id}`} aria-disabled={off || undefined}
+        <button key={it.id} type="button" data-testid={`hub-${it.id}`} data-guide={`hub-${it.id}`} aria-disabled={off || undefined}
           onClick={() => { if (!off) onOpen(it.id); }}
-          className={`cw-card cw-press cw-tone-${it.tone} relative flex flex-col items-center justify-center gap-1.5 px-2 py-3 min-h-[136px] min-[900px]:min-h-[150px] text-center`}>
-          <span className="cw-card-icon !w-[64px] !h-[64px]"><Icon name={it.icon} size={46} /></span>
-          <span className="block text-cw-20 font-cw-pop leading-tight" style={{ color: off ? 'var(--cw-fg-2)' : 'var(--cw-fg)' }}>{it.title}</span>
+          className={`cw-card cw-press cw-tone-${it.tone} relative flex flex-col items-center justify-center gap-1.5 px-2 py-3 min-h-[136px] min-[900px]:min-h-[150px] phone:min-h-[104px] phone:py-2 phone:gap-0.5 text-center`}>
+          <span className="cw-card-icon !w-[64px] !h-[64px] phone:!w-[48px] phone:!h-[48px] phone:[&>*]:scale-75"><Icon name={it.icon} size={46} /></span>
+          <span className="block text-cw-20 phone:text-cw-16 font-cw-pop leading-tight" style={{ color: off ? 'var(--cw-fg-2)' : 'var(--cw-fg)' }}>{it.title}</span>
           <span className="block text-cw-12 leading-snug" style={{ color: 'var(--cw-fg-3)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {off ? <><Icon name="lock" size={14} className="inline-block align-[-2px] mr-1" />{it.lockReason}</> : it.sub}
           </span>
@@ -44,13 +44,13 @@ export const BigButtons: React.FC<{ items: BigItem[]; onOpen: (g: HomeGroup) => 
 
 /** 「つぎに やること」1まい（いちばん すすめたい 1つ。押すと そこへ） */
 export const NextStepCard: React.FC<{ step: NextStep; onGo: () => void; lockReason?: string }> = ({ step, onGo, lockReason }) => (
-  <button type="button" data-testid="next-step" data-step={step.id} aria-disabled={!!lockReason || undefined} onClick={onGo}
-    className="cw-card cw-press cw-tone-action cw-card-on flex items-center gap-3 p-3 min-h-[88px] w-full mt-3 text-left">
-    <span className="cw-card-icon"><Icon name={step.icon} size={38} /></span>
+  <button type="button" data-testid="next-step" data-guide="home-next" data-step={step.id} aria-disabled={!!lockReason || undefined} onClick={onGo}
+    className="cw-card cw-press cw-tone-action cw-card-on flex items-center gap-3 p-3 min-h-[88px] phone:min-h-[68px] phone:p-2 phone:gap-2 w-full mt-3 phone:mt-2 text-left">
+    <span className="cw-card-icon phone:!w-[44px] phone:!h-[44px] phone:[&>*]:scale-75"><Icon name={step.icon} size={38} /></span>
     <span className="min-w-0 flex-1">
       <span className="block text-cw-12 font-bold" style={{ color: 'var(--cw-action)' }}>つぎに やること</span>
       <span className="block text-cw-16 font-cw-pop leading-tight" style={{ color: 'var(--cw-fg)' }}>{step.title}</span>
-      <span className="block text-cw-12 mt-0.5" style={{ color: 'var(--cw-fg-2)' }}>
+      <span className="block text-cw-12 mt-0.5 phone:line-clamp-1" style={{ color: 'var(--cw-fg-2)' }}>
         {lockReason ? <><Icon name="lock" size={14} className="inline-block align-[-2px] mr-1" />{lockReason}</> : step.sub}
       </span>
     </span>

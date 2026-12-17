@@ -155,7 +155,7 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
         subtitle={<span data-testid="territory-summary">ひらいた {openCount}/{REGIONS.length}・制圧の 旗 {flags}/{REGIONS.length}</span>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3">
-          <Notice tone="action" icon="bulb" data-testid="territory-note">
+          <Notice tone="action" icon="bulb" fold data-testid="territory-note">
             月を 15の 区画に わけたよ。区画の 条件は SANMON の 町と おなじ。「くんれんじょう」で れんしゅう・ほんばんテスト・じつりょくの かいだんを すすめると ひらく。
             ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。
           </Notice>

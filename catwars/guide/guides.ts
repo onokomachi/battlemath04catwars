@@ -14,7 +14,7 @@
 
 export const GUIDE_NAME = 'スケにゃん';
 
-export type GuideId = 'sortie' | 'base' | 'formation' | 'army' | 'collect' | 'expedition' | 'friend' | 'versus' | 'training';
+export type GuideId = 'welcome' | 'sortie' | 'base' | 'formation' | 'army' | 'collect' | 'expedition' | 'friend' | 'versus' | 'training';
 export type GuideFace = 'smile' | 'idea' | 'hmm' | 'serious';
 
 export interface GuideStep {
@@ -39,6 +39,22 @@ const ART_FILE: Record<GuideFace, string> = { smile: 'smile-2', idea: 'idea', hm
 export const guideArt = (face: GuideFace): string[] => [`${GUIDE_ART_BASE}-${ART_FILE[face]}.webp`, `${GUIDE_ART_FALLBACK_BASE}-${face}.svg`];
 
 export const GUIDES: Record<GuideId, GuideDef> = {
+  // はじめての あんない（2026-12-17）：タイトルの GAME START → ホームの はじめての 1回だけ 自動（index.tsx の Root）。ホームの「？」で 何度でも。
+  // 自己紹介 → ゲームの あらまし → ストーリー → ホームの 説明（「つぎに やること」と 4つの ボタンを 1つずつ 光らせて 指す）。
+  welcome: {
+    id: 'welcome', title: 'はじめての あんない',
+    steps: [
+      { face: 'smile', text: 'ぼくは スケにゃん！ 月の ストリートを スケボーで すべる ネコ・クルーの リーダーだよ。CAT-WARS へ ようこそ！ ぼくが あんないするね。' },
+      { face: 'idea', text: 'このゲームは、問題を とくと ⚡ が たまって、⚡ で ネコを 出して 戦うんだ。とかないと ⚡ は たまらないよ。まちがえても だいじょうぶ！' },
+      { face: 'serious', text: '月のはずれに、ガラクタから 生まれた ロボネコの ノラボットたいが 基地を つくったんだ。ボスは 銀河の こうてい クロマント。ネコぐんだんで 銀河に へいわを とりもどそう！' },
+      { face: 'idea', target: 'home-next', text: 'ここが「つぎに やること」。まよったら ここを おそう。いまの きみに いちばん おすすめの ことを おしえてくれるよ。' },
+      { face: 'smile', target: 'hub-fight', text: '「たたかう」は 出撃して 章を すすめたり、月の ちずで 区画を とったり、パトロールを したりする ところ。' },
+      { face: 'idea', target: 'hub-grow', text: '「そだてる」は ネコを 強くしたり、基地を つくったり、研究したりする ところ。くんれんじょうで スタミナも ためられるよ。' },
+      { face: 'idea', target: 'hub-collect', text: '「あつめる」は 図鑑・バッジ・シールの ところ。まちがえずに とくと どんどん ふえていくよ。' },
+      { face: 'smile', target: 'hub-friend', text: '「なかま」は 同じクラスの なかまの 基地に せめこんだり、友だちと 対戦したり する ところだよ。' },
+      { face: 'smile', text: 'まずは「つぎに やること」から はじめよう！ わからなく なったら、上の「？」を おすと もういちど あんないするよ。' },
+    ],
+  },
   sortie: {
     id: 'sortie', title: '戦いかた',
     steps: [

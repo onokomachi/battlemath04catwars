@@ -40,5 +40,9 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // スマホ縦だけ（usePortraitPhone.ts の PORTRAIT_PHONE_QUERY・index.css の @media と同じ条件）。`phone:` で 小さく・つめる（docs/UI_STYLE.md §12）。
+    // screens に raw で 足すと min-[…]／max-[…] が 消えるので プラグインで 足す
+    ({ addVariant }) => addVariant('phone', '@media (orientation: portrait) and (max-width: 600px)'),
+  ],
 }
