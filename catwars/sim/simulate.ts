@@ -1200,7 +1200,8 @@ function updateTroop(
     const dy = entity.y - o.y;
     const d2 = dx * dx + dy * dy;
     if (d2 > 0 && d2 < R * R) {
-      const d = Math.sqrt(d2);
+      // ほとんど 同じ場所に 重なった ときに 1/d が 爆発しない ように（ぬまで 兵が かさなる ようになって 見つかった。2026-12-17）
+      const d = Math.max(Math.sqrt(d2), 0.05);
       sepX += (dx / d) / d;
       sepY += (dy / d) / d;
     }

@@ -43,6 +43,13 @@ function inArea(d: FxDef, cx: number, cy: number, e: BattleEntity): boolean {
   return Math.abs(p.x - cx) <= d.area.w / 2 && Math.abs(p.y - cy) <= d.area.h / 2;
 }
 
+/** 点（px,py）が しかけの 範囲（中心 cx,cy）の 中か。想定プレイヤー・画面が 使う（margin＝よゆう） */
+export function fxAreaContains(d: FxDef, cx: number, cy: number, px: number, py: number, margin = 0): boolean {
+  if (d.area.kind === 'all') return true;
+  if (d.area.kind === 'circle') return dist(px, py, cx, cy) <= d.area.r + margin;
+  return Math.abs(px - cx) <= d.area.w / 2 + margin && Math.abs(py - cy) <= d.area.h / 2 + margin;
+}
+
 /** 区画の 主（敵の kind=boss）が 生きているか */
 const bossAlive = (state: SimState): boolean => state.entities.some(e => e.kind === 'boss' && e.hp > 0);
 

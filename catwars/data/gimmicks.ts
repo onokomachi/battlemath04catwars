@@ -148,15 +148,14 @@ export const CHAPTER_STAGE_FX: Record<string, FxDef[]> = {
       spots: [{ x: 11, y: 3 }, { x: 11, y: 12 }, { x: 11, y: 7 }], dmg: 24,
     }),
   ],
-  // 第4章：せまい 陣地に 流星ぐん。まとまって いると まとめて あたる
+  // 第4章：流星ぐん。ネコが あつまっている ところを ねらう
   ch4: [
     stage({
       id: 'ch4-meteor', kind: 'strike', icon: 'comet', name: 'りゅうせいぐん',
-      brief: '10びょうごとに 流星が おちる。1かいめは 左上、2かいめは 下、3かいめは まん中…。同じ 場所に ネコが あつまっていると まとめて やられる',
-      tip: 'わくが 出たら その 外へ ネコを ずらそう。ならべる 場所を ばらけると 安全',
+      brief: '14びょうごとに、ネコが 3ひき いじょう あつまっている ところへ 流星が おちる。まとめて やられるよ',
+      tip: 'わくが 出たら その 外へ ネコを うごかそう。ならべる 場所を ばらけると 安全',
       warn: '{n}かいめの りゅうせいは {where}に おちる！',
-      firstMs: 12000, everyMs: 10000, warnMs: 2400, side: 'both', aim: 'spots', area: { kind: 'circle', r: 2.2 },
-      spots: [{ x: 10, y: 4 }, { x: 11, y: 12 }, { x: 13, y: 8 }, { x: 9, y: 8 }], dmg: 42,
+      firstMs: 10000, everyMs: 14000, warnMs: 2400, side: 'both', aim: 'cluster', area: { kind: 'circle', r: 1.7 }, dmg: 30, minTargets: 3,
     }),
   ],
   // 第5章：橋の たもとから 宇宙怪獣の 群れ。だれの 味方でも ない
