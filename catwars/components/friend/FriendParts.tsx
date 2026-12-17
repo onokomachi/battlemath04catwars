@@ -88,7 +88,7 @@ export const FriendScreen: React.FC<{
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3" data-guide="friend-targets">
           {counts === 'sample' && (
-            <Notice tone="action" icon="bulb" data-testid="friend-sample-note">
+            <Notice tone="action" icon="bulb" fold data-testid="friend-sample-note">
               おためしでは「みほんの 基地」で あそべるよ（コンピュータが つくった 基地）。がっきゅうコードを 入れると、同じ学級の なかまの 基地に せめこめる。
             </Notice>
           )}

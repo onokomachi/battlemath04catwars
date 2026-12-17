@@ -13,7 +13,9 @@ import { training } from '../portal/training';
 import { readTownLedger, LOCAL_TRIAL_APP_PREFIX } from '../portal/townLedger';
 import { statusFromLedger, trialRatioOf, type TownLedger } from '../training/ledgerCore';
 import { PACK_UNITS } from '../learn/gradePack';
-import { gateFromStatus, type RegionGate } from './core';
+import { isDemo } from '../portal/demoMode';
+import { useTerritoryStore } from '../store/useTerritoryStore';
+import { gateFromStatus, chapterRegionView, type RegionGate, type ScopeView } from './core';
 
 /** 実力の 階段で ひとりで 登った いちばん 高い 段の 割合（0〜1。おためし・体験の 端末の 記録） */
 export const localTrialRatio = (app: string): number => trialRatioOf(loadTrials(`${LOCAL_TRIAL_APP_PREFIX}${app}`));
@@ -38,4 +40,39 @@ export function currentRegionGate(): RegionGate {
   if (m === 'demo') return { kind: 'all' };
   if (m === 'class') return classRegionGate(usePortalStore.getState().status);
   return localRegionGate();
+}
+
+/**
+ * いまの 出題の 範囲（名乗っている子は 読めるまで 閉じる）→ 判定の 材料。月の ちずの 画面（useScopeView）と 章（chapterRegions）が 同じ 読み方を する。
+ * pending＝名乗っていて まだ 範囲を 読めていない。
+ */
+export function scopeViewOf(mode: 'class' | 'local' | 'demo', demo: boolean, scope: readonly string[] | null, down: boolean): { view: ScopeView; pending: boolean } {
+  if (mode === 'demo' || demo) return { view: { open: null, down: false }, pending: false };
+  if (mode === 'class') {
+    if (down) return { view: { open: [], down: true }, pending: false };
+    if (scope === null) return { view: { open: [], down: true }, pending: true };
+    return { view: { open: [...scope], down: false }, pending: false };
+  }
+  return { view: { open: scope ? [...scope] : null, down: false }, pending: false };
+}
+
+export interface OpenRegions {
+  /** いま 入れる 区画（＝章の 問題に 出せる 単元）の key */
+  keys: string[];
+  /** 先生が 閉じていない 区画の 数 */
+  available: number;
+  /** 読めている か（名乗っていて 範囲・スタミナの status が まだ 読めていない ＝ false → 章は 閉じる） */
+  known: boolean;
+  /** 範囲が 読めない（名乗っていて 読めなくて 覚えも 無い） */
+  down: boolean;
+}
+
+/** いま ひらいている 区画（同期。通信しない。ストアから）。章の 出題・章の 開放の 入口 */
+export function currentOpenRegions(): OpenRegions {
+  const p = usePortalStore.getState();
+  const mode = training.mode();
+  const { view } = scopeViewOf(mode, isDemo(), p.scope, p.scopeUnavailable);
+  const r = chapterRegionView(view, currentRegionGate(), useTerritoryStore.getState(), p.opened);
+  const known = !(mode === 'class' && (view.down || p.status === null));
+  return { keys: r.open, available: r.available, known, down: view.down };
 }

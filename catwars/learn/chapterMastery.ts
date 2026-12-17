@@ -18,6 +18,11 @@
  *   - 名乗っているのに サーバの記録・範囲が まだ 読めていない：**閉じる**（`unknown`。「読めないときは 閉じる」と そろえる）。
  *   - sticky：一度 条件を 満たした章は 満たしたまま（store/useCampaignStore.ts の `masteryMet`。まちがえても・単元が ふえても 閉じなおさない）。
  *   - デモモードは 条件なし（store の isUnlocked が 先に 見る）。
+ *   - **月の ちずで「ひらいた 区画の 数」**（2026-12-17 先生の ねがい「章は 区画と 連動」。docs/REBUILD_SPEC.md §9b）：章 N には 熟達に くわえて
+ *     区画が `REGIONS_FOR_CHAPTER[N]` こ ひらいていること（第2章 3〜第8章 12。はじめから ひらいている 3区画で 第2章まで）。
+ *     **先生が 閉じた 単元が あって ひらける 区画が 足りない ときは「ひらける 区画の 数」で 上限を かける**（足りなくて 行きどまりに しない）。
+ *     区画の 数え方（territory/chapterRegions.ts）は `setRegionProvider` で 差しこむ（learn → territory の 依存を つくらない）。
+ *     名乗っているのに 区画が まだ 読めていない：閉じる。一度 満たした章は 閉じなおさない（sticky）。
  */
 import { create } from 'zustand';
 import { getStudent } from 'learning-app-kit/sync';
@@ -30,6 +35,16 @@ export const MASTERY_RATIO_STEP = 0.1;
 export const MASTERY_RATIO_MAX = 0.7;
 export const masteryRatioFor = (chapterNo: number): number =>
   chapterNo <= 1 ? 0 : Math.min(MASTERY_RATIO_MAX, Math.round((chapterNo - 1) * MASTERY_RATIO_STEP * 100) / 100);
+
+/**
+ * 第N章（1〜）に 要る「ひらいた 区画の 数」（月の ちず・15区画。**数は 提案＝先生の 確認が 要る**）。第1章は 条件なし・第2章 3（はじめから ひらいている 大きい数・折れ線・角で 足りる）〜第8章 12。
+ * 先生が 閉じた 単元が あるときは `regionsNeededFor` が「ひらける 区画の 数」で 上限を かける。
+ */
+export const REGIONS_FOR_CHAPTER: readonly number[] = [0, 0, 3, 4, 6, 7, 9, 10, 12];   // 添字＝章の番号（0・1 は 条件なし）
+export const regionsForChapter = (chapterNo: number): number =>
+  chapterNo <= 1 ? 0 : REGIONS_FOR_CHAPTER[Math.min(chapterNo, REGIONS_FOR_CHAPTER.length - 1)];
+/** 要る 区画の 数（ひらける 区画の 数 `available` で 上限を かける） */
+export const regionsNeededFor = (chapterNo: number, available: number): number => Math.min(regionsForChapter(chapterNo), Math.max(0, available));
 
 /** 数える項目の上限（これを こえたら 90 こぶんで 数える。およそ 3単元ぶん） */
 export const MASTERY_ITEMS_CAP = 90;
@@ -51,16 +66,30 @@ export interface MasteryInput {
   scopeDown: boolean;
   /** 端末の記録（鍵「単元の key/skill_id」→ まちがえずに 解けた回数。useStudyStore.perfect） */
   perfect: Readonly<Record<string, number>>;
+  /**
+   * 月の ちずで ひらいている 区画の 数と ひらける 区画の 数（territory/chapterRegions.ts が 数える）。
+   * 無し（undefined）＝区画の 条件を 見ない（試験・差しこみ前）／null＝まだ 読めていない（閉じる）。
+   */
+  regions?: RegionCount | null;
 }
+export interface RegionCount { open: number; available: number }
 
-interface Source { named: boolean; server: Record<string, string[]> | null; scope: string[] | null; scopeDown: boolean }
+let regionProvider: (() => RegionCount | null) | null = null;
+/** 区画の 数え方を 差しこむ（territory/chapterRegions.ts が アプリの 起動で 1回）。null で もとに もどす（試験） */
+export function setRegionProvider(fn: (() => RegionCount | null) | null): void { regionProvider = fn; }
+
+interface Source { named: boolean; server: Record<string, string[]> | null; scope: string[] | null; scopeDown: boolean; regionTick: number }
 const initialNamed = (): boolean => {
   try { return typeof window !== 'undefined' && isPortalConfigured && !!getStudent(); } catch { return false; }
 };
 /** いまの サーバの熟達・範囲・名乗り。usePortal が 入れる（かけらの `setServerShards` と おなじ 置き方） */
-export const useMasterySource = create<Source>()(() => ({ named: initialNamed(), server: null, scope: null, scopeDown: false }));
-export function setMasterySource(patch: Partial<Source>): void {
+export const useMasterySource = create<Source>()(() => ({ named: initialNamed(), server: null, scope: null, scopeDown: false, regionTick: 0 }));
+export function setMasterySource(patch: Partial<Omit<Source, 'regionTick'>>): void {
   useMasterySource.setState(patch);
+}
+/** 区画の ひらきぐあいが かわった（画面・自動のこしを 更新する しるし） */
+export function bumpRegionTick(): void {
+  useMasterySource.setState((s) => ({ regionTick: s.regionTick + 1 }));
 }
 /** サーバの記録（SanmonStatus.apps）から 熟達の表を つくる */
 export function masteredByApp(apps: Readonly<Record<string, { mastered?: readonly string[] }>> | null | undefined): Record<string, string[]> | null {
@@ -108,6 +137,20 @@ export function masteryProgress(inp: MasteryInput): MasteryProgress {
   return { status: 'ok', basis, done: Math.min(done, total), total, rawTotal, units: open.map((u) => u.key) };
 }
 
+export interface RegionProgress {
+  /** ok＝数えられた／none＝ひらける 区画が 0・または 区画の 条件を 見ない／unknown＝まだ 読めていない（閉じる） */
+  status: 'ok' | 'none' | 'unknown';
+  open: number;
+  available: number;
+}
+/** いまの 区画の ひらきぐあい（入力から） */
+export function regionProgress(inp: MasteryInput): RegionProgress {
+  if (inp.regions === undefined) return { status: 'none', open: 0, available: 0 };
+  if (inp.regions === null) return { status: 'unknown', open: 0, available: 0 };
+  if (inp.regions.available <= 0) return { status: 'none', open: inp.regions.open, available: 0 };
+  return { status: 'ok', open: inp.regions.open, available: inp.regions.available };
+}
+
 export interface ChapterMastery {
   chapterNo: number;
   /** 要る 割合（第1章は 0） */
@@ -124,26 +167,46 @@ export interface ChapterMastery {
   sticky: boolean;
   status: MasteryProgress['status'];
   basis: MasteryBasis;
+  /** 区画の 条件：要る数（ひらける 数で 上限を かけたあと）・いま ひらいている 数・あと 何こ・満たしているか・読めているか */
+  regionNeed: number;
+  regionHave: number;
+  regionRemaining: number;
+  regionMet: boolean;
+  regionStatus: RegionProgress['status'];
+  /** 熟達の 条件だけを 見た met（画面で どちらが たりないか 出し分ける） */
+  masteryMet: boolean;
 }
 
 /** その章の 条件の いまのようす（純粋） */
-export function chapterMastery(chapterNo: number, p: MasteryProgress): ChapterMastery {
+export function chapterMastery(chapterNo: number, p: MasteryProgress, r: RegionProgress = { status: 'none', open: 0, available: 0 }): ChapterMastery {
   const ratio = masteryRatioFor(chapterNo);
-  const base = { chapterNo, ratio, done: p.done, total: p.total, status: p.status, basis: p.basis };
-  if (ratio <= 0) return { ...base, need: 0, remaining: 0, met: true, sticky: false };
-  if (p.status === 'unknown') return { ...base, need: 0, remaining: 0, met: false, sticky: false };
-  if (p.status === 'none') return { ...base, need: 0, remaining: 0, met: true, sticky: false };
-  const need = Math.max(1, Math.ceil(p.total * ratio - 1e-9));
-  const met = p.done >= need;
-  return { ...base, need, remaining: Math.max(0, need - p.done), met, sticky: met };
+  const regionNeed = ratio <= 0 || r.status !== 'ok' ? 0 : regionsNeededFor(chapterNo, r.available);
+  const regionMet = ratio <= 0 || r.status === 'none' || (r.status === 'ok' && r.open >= regionNeed);
+  const base = {
+    chapterNo, ratio, done: p.done, total: p.total, status: p.status, basis: p.basis,
+    regionNeed, regionHave: r.open, regionRemaining: Math.max(0, regionNeed - r.open), regionMet, regionStatus: r.status,
+  };
+  if (ratio <= 0) return { ...base, need: 0, remaining: 0, met: true, sticky: false, masteryMet: true };
+  // 熟達の部分（読めない＝閉じる／項目が 0＝条件なし）
+  const need = p.status === 'ok' ? Math.max(1, Math.ceil(p.total * ratio - 1e-9)) : 0;
+  const mMet = p.status === 'none' ? true : p.status === 'ok' && p.done >= need;
+  const remaining = p.status === 'ok' ? Math.max(0, need - p.done) : 0;
+  if (p.status === 'unknown' || r.status === 'unknown') return { ...base, need, remaining, met: false, sticky: false, masteryMet: mMet };
+  const met = mMet && regionMet;
+  // 「ひらいた」しるしを 残してよいのは 熟達が 数えられて（項目が ある）区画も 読めているとき
+  return { ...base, need, remaining, met, sticky: met && p.status === 'ok', masteryMet: mMet };
 }
 
 // ── 画面の文 ─────────────────────────────────────────────────
 
 /** ボタンの下・段の下に 出す 短い理由 */
 export function masteryLockNote(m: ChapterMastery): string {
-  if (m.status === 'unknown') return 'つうしんが うまく いかないよ。すこし まってね';
-  return `ひらいている 単元の 項目を あと ${m.remaining}こ 熟達すると ひらく`;
+  if (m.status === 'unknown' || m.regionStatus === 'unknown') return 'つうしんが うまく いかないよ。すこし まってね';
+  const mas = `ひらいている 単元の 項目を あと ${m.remaining}こ 熟達`;
+  const reg = `月の ちずで 区画を あと ${m.regionRemaining}こ ひらく`;
+  if (!m.masteryMet && !m.regionMet) return `${mas}して、${reg}と ひらく`;
+  if (!m.regionMet) return `${reg}と ひらく`;
+  return `${mas}すると ひらく`;
 }
 /** 熟達の いみ（名乗っている子は 5もん れんぞく／おためしは 3回） */
 export function masteryMeaning(basis: MasteryBasis): string {
@@ -157,5 +220,5 @@ export function masteryMeaning(basis: MasteryBasis): string {
 /** いまの入力（ストアから）。perfect は useStudyStore から わたしてもらう（learn → store の かたよった 依存を つくらない） */
 export function readMasteryInput(perfect: Readonly<Record<string, number>>): MasteryInput {
   const s = useMasterySource.getState();
-  return { named: s.named, server: s.server, scope: s.scope, scopeDown: s.scopeDown, perfect };
+  return { named: s.named, server: s.server, scope: s.scope, scopeDown: s.scopeDown, perfect, regions: regionProvider ? regionProvider() : undefined };
 }

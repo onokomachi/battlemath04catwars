@@ -68,7 +68,7 @@ export const PatrolScreen: React.FC<Props> = ({ locked, onBack, onStart, onDojo 
         subtitle={<span data-testid="patrol-summary">{rewarded ? 'きょうの ごほうびは もらったよ' : 'きょうの ごほうびは まだ'}</span>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3">
-          <Notice tone="action" icon="bulb" data-testid="patrol-note">
+          <Notice tone="action" icon="bulb" fold data-testid="patrol-note">
             わすれかけの 項目を {PATROL_CARDS}問だけ とく ミニ戦だよ。問題カードは {PATROL_CARDS}まい。
             まちがえずに 1問 とけて 勝つと、きょう 1回だけ 💠{PATROL_CREDITS} と 研究 +1（その 単元の 研究が ひらいていれば）。
             速さや 勝った 数は かんけい ないよ。

@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * スマホ縦の バトル画面の 通しの確かめ（2026-12-13）。Playwright。体験版（#trial）で 第1章の バトルまで 行く。
  *
@@ -22,7 +23,7 @@ const TAG = process.env.TAG ?? 'after';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const ONLY = process.env.ONLY ?? '';
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
 let failed = 0;
@@ -53,6 +54,7 @@ async function handle(route) {
 
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
+  await seedTrialStamina(ctx);
   await ctx.addInitScript((seen) => {
     try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ }
   }, process.env.GUIDE ? [] : ALL_GUIDES);
@@ -73,9 +75,6 @@ async function toBattle(page) {
   // kit の 体験の帯が 下の ボタンに かさなる画面（範囲えらびなど）が あるので、座標ではなく ボタンに じかに click を送る
   const go = async (id) => (await hubTid(page, id)).dispatchEvent('click');
   await go('hub-sortie');
-  await tid(page, 'range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await go('range-next');
   await tid(page, 'stage-screen').waitFor({ timeout: 8000 });
   await go('stage-launch');
   await tid(page, 'formation-screen').waitFor({ timeout: 8000 });

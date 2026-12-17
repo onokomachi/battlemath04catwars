@@ -4,6 +4,9 @@ import { loadPack, rewardWeight, PACK_UNITS, type PackRound, type RoundRegistry 
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
 import { swapEnemyCount } from '../../learn/swap';
+import { pickWeighted, itemMastered, weightOfItem } from '../../learn/weakFirst';
+import { readMasteryInput } from '../../learn/chapterMastery';
+import { useStudyStore } from '../../store/useStudyStore';
 import { useDue, dueKey, FORGETTING_LABEL, WEAK_LABEL } from '../../portal/due';
 import { Button, Chip, Icon, Panel, PhraseText } from '../ui';
 import type { Tone } from '../ui';
@@ -59,6 +62,8 @@ interface Props {
    * 無ければ いつもどおり。しぼった 結果が 空なら 単元の 問題ぜんぶ。
    */
   focus?: readonly string[];
+  /** 章の 戦い（2026-12-17）：まだ 熟達していない 項目を 多めに 引く（learn/weakFirst.ts の 重み。単元は 月の ちずで ひらいた 区画から 自動） */
+  weakFirst?: boolean;
 }
 
 /** 手札の中で シールドのカードを指す番号 */
@@ -79,7 +84,7 @@ export const DUE_PICK_RATE = 0.4;
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
 export const ProblemCards: React.FC<Props> = ({
-  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false, focus,
+  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false, focus, weakFirst = false,
 }) => {
   /** 答えを出した カードの数（シールドの カードは数えない） */
   const [usedCards, setUsedCards] = useState(0);
@@ -116,8 +121,13 @@ export const ProblemCards: React.FC<Props> = ({
     const dueW = cand.filter((r) => kinds[dueKey(r.appId, r.skillId)] === 'weak');
     const dueAll = dueC.length ? dueC : dueW;
     if (dueAll.length && Math.random() < DUE_PICK_RATE) return pick(dueAll);
+    if (weakFirst) {
+      // 章：まだ 熟達していない 項目を 多めに（得意な 項目だけで 進めない。見分けられないときは かたよらせない）
+      const inp = readMasteryInput(useStudyStore.getState().perfect);
+      return pickWeighted(cand, (r) => weightOfItem(itemMastered(inp, r.unitKey, r.appId, r.skillId)), Math.random);
+    }
     return pick(cand);
-  }, [pool]);
+  }, [pool, weakFirst]);
 
   const [hand, setHand] = useState<(PackRound | null)[]>([null, null, null]);
   useEffect(() => {
@@ -251,7 +261,7 @@ export const ProblemCards: React.FC<Props> = ({
           <div className="grid grid-cols-3 gap-1.5">
             {hand.map((c, i) => c && (
               <button key={`${i}-${c.unitKey}-${c.skillId}`} type="button" onClick={() => open(i)}
-                data-band={BANDS[i].band}
+                data-band={BANDS[i].band} data-unit={c.unitKey}
                 className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} flex flex-col overflow-hidden min-w-0 min-h-[104px]`}>
                 {/* 上の 色つきの 横長ラベル（むずかしさ。横書き 1行） */}
                 <span className="block w-full px-1 py-1 text-cw-12 font-extrabold text-center whitespace-nowrap"
@@ -305,7 +315,7 @@ export const ProblemCards: React.FC<Props> = ({
         <div className="flex gap-1.5 pointer-events-auto">
           {!outOfCards && hand.map((c, i) => c && (
             <button key={`${i}-${c.unitKey}-${c.skillId}`} type="button" onClick={() => open(i)}
-              data-band={BANDS[i].band}
+              data-band={BANDS[i].band} data-unit={c.unitKey}
               className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} text-left px-3 py-1.5 min-h-[60px] flex-1 min-w-0 max-w-[260px]`}>
               <span className="flex items-center justify-between gap-2">
                 <span className="text-cw-12 font-extrabold" style={{ color: 'var(--tone)' }}>{BANDS[i].label}</span>

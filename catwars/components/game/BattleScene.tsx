@@ -28,7 +28,7 @@ import { useCollectionStore } from '../../store/useCollectionStore';
 import { useCampaignStore } from '../../store/useCampaignStore';
 import { refreshCollection } from '../../collection/record';
 import { unitDexKey, bossDexKey } from '../../collection/dex';
-import { bossSprite, enemyUnitSprite } from '../../data/enemySprites';
+import { bossSprite, enemyUnitSprite, enemySubtypeArt, ENEMY_FALLBACK_SPRITE } from '../../data/enemySprites';
 import { GainsSummary, type Gains } from '../collection/CollectionParts';
 import { sfx } from '../../utils/audioEngine';
 import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore';
@@ -69,157 +69,6 @@ const troopSpriteUrl = (subType: string, stage: 1 | 2 | 3 = 1): string | null =>
   return fam ? getCharacterSprite(fam, stage) : null;
 };
 
-// Humanoid high-contrast stick figure SVG renderer with micro limb-swinging animations
-const renderStickFigure = (subType: string, isMoving: boolean, lastAttack: number) => {
-  const now = Date.now();
-  const isAttacking = now - lastAttack < 400;
-  
-  let headColor = "#fcd34d"; // barb blonde
-  let skinColor = "#fbcfe8"; // skin node
-  let strokeColor = "#ffffff"; 
-  let clothesColor = "#dc2626"; // Crimson
-  let strokeWidth = "2.2";
-  let bodyWidth = "2.8";
-
-  // Customize based on role cards
-  if (subType === 'archer') {
-    headColor = "#ec4899"; // pink archer hair
-    clothesColor = "#059669"; // green outfit
-    strokeWidth = "2.0";
-  } else if (subType === 'giant') {
-    headColor = "#f97316"; // orange hair/beard
-    clothesColor = "#7c2d12"; // brown leather vest
-    strokeWidth = "3.5"; // extra thick outline for giant
-    bodyWidth = "4.5";
-  } else if (subType === 'skeleton') {
-    headColor = "#cbd5e1"; // skull slate
-    clothesColor = "#1e3a8a"; // deep blue military vest
-    strokeWidth = "1.8";
-    strokeColor = "#94a3b8"; // bone color
-    bodyWidth = "2.0";
-  }
-
-  const legLClass = isMoving ? "anim-leg-L" : "";
-  const legRClass = isMoving ? "anim-leg-R" : "";
-  const headClass = isMoving ? "anim-head" : "";
-  
-  let armRClass = "";
-  if (isAttacking) {
-    if (subType === 'barbarian') armRClass = "anim-attack-sword";
-    else if (subType === 'archer') armRClass = "anim-attack-bow";
-    else if (subType === 'skeleton') armRClass = "anim-attack-sword";
-    else armRClass = "anim-attack-fist";
-  } else if (isMoving) {
-    armRClass = "anim-leg-R";
-  }
-
-  const armLClass = isMoving ? "anim-leg-L" : "";
-
-  return (
-    <svg viewBox="0 0 40 46" className="w-full h-full overflow-visible" style={{ pointerEvents: 'none' }}>
-      {/* Torso/Clothes (back bone) */}
-      <line 
-        x1="20" y1="18" 
-        x2="20" y2="30" 
-        stroke={clothesColor} 
-        strokeWidth={bodyWidth} 
-        strokeLinecap="round" 
-      />
-
-      {/* Head */}
-      <g className={headClass} style={{ transformOrigin: "20px 14px" }}>
-        {/* Face circle */}
-        <circle 
-          cx="20" cy="12" r="5" 
-          fill={subType === 'skeleton' ? '#475569' : '#fee2e2'} 
-          stroke={strokeColor} 
-          strokeWidth="1.2" 
-        />
-        {/* Hair shape */}
-        {subType === 'barbarian' && (
-          <path d="M 15 12 A 4 4 0 0 1 25 12" fill={headColor} />
-        )}
-        {subType === 'archer' && (
-          <path d="M 14 14 A 5 5 0 0 1 26 14" fill={headColor} fillOpacity="0.85" />
-        )}
-        {subType === 'giant' && (
-          <path d="M 13 10 A 6 6 0 0 1 27 10" fill={headColor} />
-        )}
-      </g>
-
-      {/* Left Arm */}
-      <line 
-         x1="20" y1="18" 
-         x2="12" y2="24" 
-         stroke={strokeColor} 
-         strokeWidth={strokeWidth} 
-         strokeLinecap="round"
-         className={armLClass}
-         style={{ transformOrigin: "20px 18px" }}
-      />
-
-      {/* Left Leg */}
-      <line 
-         x1="20" y1="30" 
-         x2="14" y2="42" 
-         stroke={strokeColor} 
-         strokeWidth={strokeWidth} 
-         strokeLinecap="round"
-         className={legLClass}
-         style={{ transformOrigin: "20px 30px" }}
-      />
-
-      {/* Right Leg */}
-      <line 
-         x1="20" y1="30" 
-         x2="26" y2="42" 
-         stroke={strokeColor} 
-         strokeWidth={strokeWidth} 
-         strokeLinecap="round"
-         className={legRClass}
-         style={{ transformOrigin: "20px 30px" }}
-      />
-
-      {/* Right Arm & Weapon Group */}
-      <g 
-        className={armRClass} 
-        style={{ transformOrigin: "20px 18px" }}
-      >
-        {/* Right Arm */}
-        <line 
-           x1="20" y1="18" 
-           x2="28" y2="24" 
-           stroke={strokeColor} 
-           strokeWidth={strokeWidth} 
-           strokeLinecap="round"
-        />
-
-        {/* Custom Weapons representing roles */}
-        {(subType === 'barbarian' || subType === 'skeleton') && (
-          <g transform="translate(28, 24) rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="-12" stroke={subType === 'skeleton' ? '#94a3b8' : '#cbd5e1'} strokeWidth="2.5" strokeLinecap="round" />
-            <line x1="-3" y1="-3" x2="3" y2="-3" stroke={subType === 'skeleton' ? '#475569' : '#eab308'} strokeWidth="1.5" />
-          </g>
-        )}
-
-        {subType === 'archer' && (
-          <g transform="translate(28, 24)">
-            {/* Bow */}
-            <path d="M -2 -6 Q 4 0 -2 6" fill="none" stroke="#d97706" strokeWidth="1.5" strokeLinecap="round" />
-            {/* Bow String */}
-            <line x1="-2" y1="-6" x2="-2" y2="6" stroke="#94a3b8" strokeWidth="0.8" />
-            {/* Arrow */}
-            <line x1="-4" y1="0" x2="3" y2="0" stroke="#f472b6" strokeWidth="1" />
-          </g>
-        )}
-
-        {subType === 'giant' && (
-          <circle cx="28" cy="24" r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1" />
-        )}
-      </g>
-    </svg>
-  );
-};
 
 interface Props {
   attackerState: GameState;
@@ -249,6 +98,8 @@ interface Props {
   facilityMults?: Partial<Record<BuildingType, number>>;
   /** 出撃前に選んだ出題範囲（戦闘中クイズで使う。空なら「といて⚡」は無効） */
   quizSubtopics?: string[];
+  /** 章の 戦い：まだ 熟達していない 項目を 多めに 出す（にがて優先。learn/weakFirst.ts）。ほかの 戦いは 今までどおり */
+  weakFirst?: boolean;
   /**
    * PvP対戦の接続。省略すると単体プレイ（PvE）になる。
    * 渡された場合、コマンドは LockstepSession 経由で相手にも送られ、
@@ -320,6 +171,7 @@ export const BattleScene: React.FC<Props> = ({
   creditBonus = 0,
   crystalBonus = 0,
   quizSubtopics = [],
+  weakFirst = false,
   pvp,
   onSettle,
   onEndBattle,
@@ -999,7 +851,7 @@ export const BattleScene: React.FC<Props> = ({
          <TitleBar
            title={expedition ? <span className="inline-flex items-center gap-2"><Icon name={expedition.ruleIcon} size={24} />{expedition.label ?? '遠征'}</span> : `第${chapter.no}章`}
            subtitle={chapter.title}
-           className="!z-50 !px-3 !gap-2 !py-1.5 !min-h-[56px]"
+           className="!z-50 !px-3 !gap-2 !py-0.5 !min-h-[50px]"
            noTrial
            data-testid="battle-topbar"
            help={isPvp ? undefined : 'sortie'}
@@ -1054,6 +906,7 @@ export const BattleScene: React.FC<Props> = ({
        {quizSubtopics.length > 0 && !battleResult && !briefingOpen && (
          <ProblemCards
            unitKeys={quizSubtopics}
+           weakFirst={weakFirst}
            baseReward={Math.round(QUIZ_BASE_REWARD * (1 + (isPvp ? 0 : buffVal('GOLD_BOOST')) / 100))}
            poor={Math.floor(gold) < runner.cfg.minTroopCost[localPlayer]}
            onOpenChange={(open) => { setQuizOpen(open); setBattlePaused(open); }}
@@ -1580,18 +1433,20 @@ export const BattleScene: React.FC<Props> = ({
                               }
                               // 章の敵の兵は 種類ごとの絵（`data/enemySprites.ts`。もとから左むき）
                               const ownBoss = e.team === 'DEFENDER' && e.kind === 'boss' ? ownBossUnit : null;
-                              const enemyImg = ownBoss ?? (e.team === 'DEFENDER' ? enemyUnitSprite(e.kind) : undefined);
+                              // kind の 無い 敵（墓から 出る スケルトンガードなど）も 今ある 敵の 絵（色ちがい）で 描く。棒人間は 出さない
+                              const subArt = e.team === 'DEFENDER' && !e.kind ? enemySubtypeArt(e.subType) : undefined;
+                              const enemyImg = ownBoss ?? (e.team === 'DEFENDER' ? enemyUnitSprite(e.kind) ?? subArt?.src : undefined);
                               if (enemyImg) {
                                 return (
                                   <img
                                     src={enemyImg}
-                                    alt={e.kind}
-                                    data-enemy-kind={e.kind}
+                                    alt={e.kind ?? e.subType}
+                                    data-enemy-kind={e.kind ?? e.subType}
                                     data-own-boss={ownBoss ? '1' : undefined}
                                     style={{
                                       width: '100%', height: '100%',
                                       objectFit: 'contain',
-                                      filter: 'drop-shadow(0 0 3px rgba(239,68,68,0.8))',
+                                      filter: `${subArt && !e.kind ? `${subArt.filter} ` : ''}drop-shadow(0 0 3px rgba(239,68,68,0.8))`,
                                     }}
                                     draggable={false}
                                   />
@@ -1617,7 +1472,16 @@ export const BattleScene: React.FC<Props> = ({
                                   }}
                                   draggable={false}
                                 />
-                              ) : renderStickFigure(e.subType, !!(e.path && e.path.length > 0), e.lastAttack);
+                              ) : (
+                                // どの 絵にも 当てはまらない 兵：棒人間は 出さず、敵は ざこの 絵・味方は 近接系の 絵
+                                <img
+                                  src={e.team === 'ATTACKER' ? troopSpriteUrl('barbarian', 1) ?? ENEMY_FALLBACK_SPRITE : ENEMY_FALLBACK_SPRITE}
+                                  alt={e.subType}
+                                  data-fallback-art="1"
+                                  style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'drop-shadow(0 0 3px rgba(239,68,68,0.8))' }}
+                                  draggable={false}
+                                />
+                              );
                             })()}
 
                           </div>

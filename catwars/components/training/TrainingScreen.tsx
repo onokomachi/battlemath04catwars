@@ -473,7 +473,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
         style={{ fontFamily: 'var(--cw-font)', color: 'var(--cw-fg)', background: 'linear-gradient(180deg, var(--cw-bg-0), var(--cw-bg-1))' }}>
         <TitleBar title={testRun.def.title} subtitle="ほんばんテスト" onBack={() => { sfx.tap(); exitTest(); }} backLabel="やめる" backTestId="training-test-exit" />
         <div className="shrink-0 px-3 py-2">
-          <Notice tone="reward" icon="bulb" className="max-w-3xl mx-auto">
+          <Notice tone="reward" icon="bulb" fold className="max-w-3xl mx-auto">
             {classMode
               ? 'テストが おわると、てんすうに おうじて スタミナが たまるよ（すこし まって 入るよ）。8わり いじょうの 日が 3日で 区画が ひらく じょうけんの ひとつに なるよ'
               : 'おためしでは テストで スタミナは たまらないよ。8わり いじょうの 日が 3日で 区画が ひらく じょうけんの ひとつに なるよ（きろくは この たんまつにだけ のこるよ）'}
@@ -594,14 +594,14 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
                     {pendingTown > 0 && <span style={{ color: 'var(--cw-growth)' }}>　さっき +{fmt(pendingTown)}（サーバが かぞえると 入るよ）</span>}
                   </div>
                 )}
-                <p className="text-cw-12 mt-1.5 leading-relaxed" style={{ color: 'var(--cw-fg-3)' }}>
+                <p className="text-cw-12 mt-1.5 leading-relaxed phone:hidden" style={{ color: 'var(--cw-fg-3)' }}>
                   まちがえずに とけると スタミナが たまるよ（1つの もんだいで ためられる 数は 1日の 上限が あるよ）。町の スタミナは その町の 出撃に、共通スタミナは どの町でも つかえるよ。
                   ここで といた きろくは、単元アプリで といたのと おなじように 先生に とどくよ。
                 </p>
               </>
             ) : (
               <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }} data-testid="training-local-note">
-                いまは <b style={{ color: 'var(--cw-fg)' }}>おためし</b>。まちがえずに とくと この たんまつに スタミナが たまるよ（出撃で つかう）。れんしゅうの きろくは この たんまつにだけ のこって、先生には とどかないよ。
+                いまは <b style={{ color: 'var(--cw-fg)' }}>おためし</b>。まちがえずに とくと この たんまつに スタミナが たまるよ（出撃で つかう）。<span className="phone:hidden">れんしゅうの きろくは この たんまつにだけ のこって、先生には とどかないよ。</span>
                 {unit && <span className="block mt-1 font-bold" style={{ color: 'var(--cw-reward)' }} data-testid="training-local-town">『{unit.name}』の 町の スタミナ {fmt(townNow)} / {TOWN_CAP}</span>}
               </p>
             )}

@@ -1,3 +1,4 @@
+import { seedTrialStamina } from './_seedStamina.mjs';
 /**
  * パトロール（わすれかけ 3問の ミニ戦）の 通しの確かめ（2026-12-15 段階5）。Playwright。
  *
@@ -20,7 +21,7 @@ const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_module
 const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4191';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const STUDENT = { studentId: 'stu-e2e', joinCode: '4-2', number: 12 };
 const DUE_ROWS = [
   { app_id: 'bunsuu4', skill_id: 'hyo-kind', attempts: 8, corrects: 8, perfect_streak: 6, next_due_ts: 1 },
@@ -72,6 +73,7 @@ async function newPage(contextOptions, { named }) {
       if (s) { localStorage.setItem('lak_student_v1', JSON.stringify(s)); localStorage.setItem('lak_join_choice_v1', 'named'); }
     } catch { /* */ }
   }, { seen: ALL_GUIDES, s: named ? STUDENT : null });
+  if (!named) await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

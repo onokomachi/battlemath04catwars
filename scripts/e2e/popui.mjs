@@ -9,6 +9,7 @@
  */
 import { createRequire } from 'node:module';
 import { hubTid } from './lib/hub.mjs';
+import { seedTrialStamina } from './_seedStamina.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -16,7 +17,7 @@ const BASE = process.env.CW_URL ?? 'http://127.0.0.1:4189';
 const TAG = process.env.TAG ?? 'after';
 const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url).pathname).replace(/\/?$/, '/');
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
-const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training'];
+const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
@@ -61,6 +62,7 @@ async function rules(page, label) {
 let bad = 0;
 for (const [tag, opts] of [['ipad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
   const ctx = await browser.newContext(opts);
+  await seedTrialStamina(ctx);
   await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ } }, ALL_GUIDES);
   const page = await ctx.newPage();
   await page.route('**/fake.supabase.co/**', handle);
@@ -83,10 +85,7 @@ for (const [tag, opts] of [['ipad', { viewport: { width: 1180, height: 820 }, de
   }
   // 戦闘（第1章）
   await go('hub-sortie');
-  await page.getByTestId('range-screen').waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-guide="range-units"] button').length > 0, null, { timeout: 8000 });
-  await sleep(300); await shot('5-range'); bad += await rules(page, `[${tag}] 範囲えらび`);
-  await go('range-next'); await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
+  await page.getByTestId('stage-screen').waitFor({ timeout: 8000 });
   await sleep(300); await shot('6-stage'); bad += await rules(page, `[${tag}] ステージ`);
   await go('stage-launch'); await page.getByTestId('formation-screen').waitFor({ timeout: 8000 });
   await sleep(300); await shot('7-formation'); bad += await rules(page, `[${tag}] 出撃メンバー`);

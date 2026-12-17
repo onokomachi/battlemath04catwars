@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { training } from '../../portal/training';
-import { usePortal, beginScope, refreshStatusSoft, markOpenedRegions } from '../../portal/usePortal';
+import { usePortal, beginScope, refreshStatusSoft } from '../../portal/usePortal';
 import { isDemo } from '../../portal/demoMode';
 import { useTerritoryStore } from '../../store/useTerritoryStore';
 import { REGIONS, regionUnitName, type RegionDef } from '../../territory/regions';
@@ -16,7 +16,8 @@ import {
   WINS_FOR_BOSS, hasFlag, regionLockOf, lockParts, lockShort, winsOf, bossReady, flagCount, LOCK_UNAVAILABLE,
   type RegionLock, type ScopeView,
 } from '../../territory/core';
-import { currentRegionGate } from '../../territory/status';
+import { currentRegionGate, scopeViewOf } from '../../territory/status';
+import { persistOpenRegions } from '../../territory/chapterRegions';
 import { BossArt } from '../../territory/BossArt';
 import { RescueChanceNote } from '../individuals/IndividualParts';
 import { LegendSection } from '../legends/LegendParts';
@@ -39,14 +40,7 @@ interface Props {
 function useScopeView(): { view: ScopeView; pending: boolean } {
   const scope = usePortal((s) => s.scope);
   const down = usePortal((s) => s.scopeUnavailable);
-  const mode = training.mode();
-  if (mode === 'demo' || isDemo()) return { view: { open: null, down: false }, pending: false };
-  if (mode === 'class') {
-    if (down) return { view: { open: [], down: true }, pending: false };
-    if (scope === null) return { view: { open: [], down: true }, pending: true };
-    return { view: { open: scope, down: false }, pending: false };
-  }
-  return { view: { open: scope, down: false }, pending: false };
+  return scopeViewOf(training.mode(), isDemo(), scope, down);
 }
 
 /** 4つの 条件の メーター（子どもの 言葉） */
@@ -135,16 +129,7 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
     [scope, gate, save.open, opened],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   // いちど ひらいた 区画は 閉じなおさない（セーブに のこす。デモ・読めないときは 足さない）
-  useEffect(() => {
-    if (gate.kind === 'all' || scope.down) return;
-    const now = REGIONS.filter((r) => regionLockOf(r.key, scope, gate, { open: [] }, opened) === null).map((r) => r.key);
-    if (now.length > 0) useTerritoryStore.getState().noteOpen(now);
-    // サーバの「ひらいた 一覧」にも 足す（名乗っている子だけ。サーバが まだ 知らない 区画だけ 1回で あずける。失敗しても つづける）
-    const saved = useTerritoryStore.getState().open.filter((k) => !scope.open || scope.open.includes(k));
-    // はじめから ひらいている 区画（always。アプリの 無い 町）は あずけない（kit の fetchSanmonStatus と同じ）
-    const keep = [...new Set([...now, ...saved])].filter((k) => !(gate.kind === 'class' && gate.towns[k]?.always));
-    if (keep.length > 0) void markOpenedRegions(keep);
-  }, [gate, scope, opened]);
+  useEffect(() => { persistOpenRegions(gate, scope, opened); }, [gate, scope, opened]);   // 章の 画面・出撃も 同じ 入口（territory/chapterRegions.ts）
 
   const flags = flagCount(save);
   const openCount = REGIONS.filter((r) => !locks[r.key]).length;
@@ -155,9 +140,9 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
         subtitle={<span data-testid="territory-summary">ひらいた {openCount}/{REGIONS.length}・制圧の 旗 {flags}/{REGIONS.length}</span>} />
       <div className="flex-1 overflow-y-auto cw-scroll px-4 py-3 cw-enter">
         <div className="max-w-3xl w-full mx-auto space-y-3">
-          <Notice tone="action" icon="bulb" data-testid="territory-note">
+          <Notice tone="action" icon="bulb" fold data-testid="territory-note">
             月を 15の 区画に わけたよ。区画の 条件は SANMON の 町と おなじ。「くんれんじょう」で れんしゅう・ほんばんテスト・じつりょくの かいだんを すすめると ひらく。
-            ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。
+            ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。ひらいた 区画の 単元は 章（ストーリー）の もんだいにも なって、ひらいた 数が ふえると 章も ひらいていくよ。
           </Notice>
           <RescueChanceNote />
           <LegendSection locked={locked} onFight={onFightLegend} />
