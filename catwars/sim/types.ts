@@ -11,6 +11,7 @@
 import { BattleEntity, BuildingType, BattleMap } from '../types';
 import type { ChapterDifficulty, EnemyUnitKind } from '../data/campaign';
 import type { SkillEffects } from '../data/skills';
+import type { FxDef } from '../data/gimmicks';
 
 /** シミュレーションの刻み幅。20Hz。描画は60fpsのまま補間する。 */
 export const TICK_MS = 50;
@@ -62,7 +63,11 @@ export type SimEvent =
   | { type: 'DAMAGED'; entityId: string }
   | { type: 'MESSAGE'; text: string; durationMs: number }
   | { type: 'SFX'; name: 'hit' | 'explosion' | 'laserShot' | 'deploy' | 'tap' | 'battleWin' | 'battleLose' }
-  | { type: 'RESULT'; winner: PlayerId | 'DRAW' };
+  | { type: 'RESULT'; winner: PlayerId | 'DRAW' }
+  /** ステージの しかけ・ボスの スキルの 予告（細い帯に 出す。見た目だけ） */
+  | { type: 'FX_WARN'; defId: string; text: string; x: number; y: number }
+  /** しかけが おきた（音・えんしゅつ。見た目だけ） */
+  | { type: 'FX_HIT'; defId: string; x: number; y: number };
 
 // ── 状態 ──────────────────────────────────────────────────────────────
 
@@ -91,6 +96,39 @@ export interface ActiveSpell {
   endTick: number;
 }
 
+/** ステージの しかけ・ボスの スキル（data/gimmicks.ts。sim/stageFx.ts）：予告中のもの */
+export interface FxPending {
+  defId: string;
+  /** 何回めの 予告か（1から） */
+  n: number;
+  x: number;
+  y: number;
+  warnTick: number;
+  impactTick: number;
+}
+/** 続いているもの（zone・block・haste・storm） */
+export interface FxActive {
+  defId: string;
+  x: number;
+  y: number;
+  startTick: number;
+  endTick: number;
+  /** block：ふさいだ ますの 一覧（"x,y"） */
+  cells?: string[];
+}
+export interface FxState {
+  /** しかけの 時計の ゼロ（最初に 動いた tick。-1＝まだ） */
+  t0: number;
+  /** 区画の 主：ボスが 出た tick（-1＝まだ） */
+  bossT0: number;
+  /** しかけごとの 予告した 回数 */
+  count: Record<string, number>;
+  /** 専用の 乱数（ほかの 乱数を うごかさない） */
+  rngState: number;
+  pending: FxPending[];
+  active: FxActive[];
+}
+
 export interface MeteorSimState {
   id: string;
   zoneIndex: number;
@@ -109,6 +147,8 @@ export interface SimState {
   players: Record<PlayerId, PlayerSimState>;
   activeSpells: ActiveSpell[];
   meteors: MeteorSimState[];
+  /** ステージの しかけ・ボスの スキル（cfg.stageFx が ある ときだけ 動く） */
+  fx: FxState;
   /** 決定論RNGの内部状態（シミュレーション用。演出用とは別インスタンス） */
   rngState: number;
   /** エンティティIDの連番。Date.now()ベースをやめ、両者で同じIDにする */
@@ -178,6 +218,11 @@ export interface SimConfig {
   minTroopCost: Record<PlayerId, number>;
   /** 有効なデイリーバフのうち、シミュレーションに効くものだけ */
   buffs: Record<PlayerId, SimBuffs>;
+  /**
+   * ステージの しかけ・ボスの スキル（data/gimmicks.ts を 試合の はじめに 決めて わたす）。無ければ 何も 起きない。
+   * **PVE だけ**（PVP では 何があっても 無視する）。同時対戦・遠征・なかま・伝説・パトロールは わたさない。
+   */
+  stageFx?: FxDef[];
 }
 
 export interface UnitStatLine {

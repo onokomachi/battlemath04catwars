@@ -14,6 +14,7 @@ import { CHARACTERS, CHARACTER_BY_ID, levelMult } from '../data/characters';
 import { mergeSkillEffects } from '../data/skills';
 import type { CampaignChapter, ChapterDifficulty } from '../data/campaign';
 import type { BattleMap } from '../types';
+import type { FxDef } from '../data/gimmicks';
 import { SimConfig, UnitStatLine, SimBuffs, PlayerId } from './types';
 
 /** バフの解決結果（呼び出し側で useProgressStore から作る） */
@@ -138,6 +139,8 @@ export function buildSimConfig(args: {
   battleMap: BattleMap | null;
   p1: PlayerSetup;
   p2?: PlayerSetup;
+  /** ステージの しかけ・ボスの スキル（PVE だけ。無ければ 何も 起きない。data/gimmicks.ts） */
+  stageFx?: FxDef[];
 }): SimConfig {
   const p2 = args.p2 ?? NEUTRAL_SETUP;
 
@@ -177,6 +180,7 @@ export function buildSimConfig(args: {
     costMult: per(a.costMult, b.costMult),
     minTroopCost: per(a.minTroopCost, b.minTroopCost),
     buffs: per(a.buffs, b.buffs),
+    ...(args.mode === 'PVE' && args.stageFx && args.stageFx.length > 0 ? { stageFx: args.stageFx } : {}),
   };
 }
 

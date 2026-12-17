@@ -26,6 +26,7 @@ import { ALIEN_STATS, LAVA_DPS, collectLavaCells, makeAlienEntity, makeTitanEnti
 import { buildTerrainCostMap, TerrainCostMap } from '../utils/aiEngine';
 import { findPathDet } from './pathfind';
 import { DetRNG } from './rng';
+import { emptyFxState, fxBlockedCells, fxTroopMods, stepStageFx } from './stageFx';
 import { dist, dist2, len, stepToward } from './math';
 import {
   SimState, SimConfig, SimCommand, SimEvent, PlayerId, PlayerSimState,
@@ -280,6 +281,7 @@ export function createSimState(cfg: SimConfig, init: SimInit): SimState {
     },
     activeSpells: [],
     meteors: [],
+    fx: emptyFxState(cfg.seed),
     rngState: new DetRNG(cfg.seed).getState(),
     entityCounter: counter,
     started: false,
@@ -834,6 +836,8 @@ export function simulateTick(
     }
   }
   for (const k of statics.impassable) { obstacles.add(k); obstaclesNoWall.add(k); }
+  // ステージの しかけ：通行止め（とぶ ネコには かけない＝obstaclesNoWall には 入れない）
+  if (cfg.stageFx && state.fx.active.length > 0) for (const k of fxBlockedCells(state)) obstacles.add(k);
   const wallCells = collectWallCells(state.entities);
 
   // ── 4. コマンド適用 ──
@@ -895,6 +899,7 @@ export function simulateTick(
   // ── 7. ステージギミック ──
   if (state.started) {
     stepHazards(state, cfg, statics, out);
+    stepStageFx(state, cfg, statics, out);
   }
 
   // ── 8. 呪文の期限切れ ──
@@ -1061,6 +1066,12 @@ function updateTroop(
   let moveSpeed = entity.moveSpeed;
   let damage = entity.damage;
   const owner = playerOf(entity);
+  // ステージの しかけ（ぬま・かそくタイル・あらし・敵の かそく）。しかけが 無ければ 1ばい
+  if (cfg.stageFx && state.fx.active.length > 0) {
+    const m = fxTroopMods(state, cfg, entity);
+    moveSpeed *= m.move;
+    damage *= m.ranged;
+  }
   for (const s of state.activeSpells) {
     if (dist2(s.x, s.y, entity.x, entity.y) > SPELL_RADIUS * SPELL_RADIUS) continue;
     if (s.type === 'RAGE') {
