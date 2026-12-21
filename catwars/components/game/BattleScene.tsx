@@ -444,6 +444,7 @@ export const BattleScene: React.FC<Props> = ({
           break;
         case 'FX_WARN': fxMessage = { text: e.text, ms: 2800 }; break;   // 予告：細い帯に 出す（印は 戦場の FxLayer）
         case 'FX_HIT': break;   // 音は SFX イベント
+        case 'FX_PHASE': fxMessage = { text: e.text, ms: 3200 }; break;   // 章ボスの 変身：細い帯に「ボスが ほんきに なった！」
         case 'RESULT': break;   // 勝敗は simState.result を直接見る
       }
     }
@@ -607,11 +608,17 @@ export const BattleScene: React.FC<Props> = ({
   // 開発のときだけ：画面の確かめ（Playwright）で 結果画面を出す。__cwEndBattle(true)＝勝ち・false＝負け（本番のビルドには入らない）
   useEffect(() => {
     if (!import.meta.env.DEV || isPvp) return;
-    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void; __cwGrantEnergy?: (n: number) => void };
+    const w = window as unknown as { __cwEndBattle?: (win: boolean) => void; __cwGrantEnergy?: (n: number) => void; __cwHalveEnemyBase?: () => void };
     w.__cwEndBattle = (win: boolean) => issue({ type: 'SURRENDER', player: win ? 'P2' : localPlayer });
     // 確かめ用：ネコを たくさん 出して しかけの 予告を 見る（問題を とかずに エナジーを 足す道は 本番には 入らない）
     w.__cwGrantEnergy = (n: number) => issue({ type: 'GRANT_ENERGY', player: localPlayer, amount: n });
-    return () => { delete w.__cwEndBattle; delete w.__cwGrantEnergy; };
+    // 確かめ用：敵の 基地の HP を 4割に して、章ボスの 変身（2だんめ）を すぐ 見る（本番には 入らない）
+    w.__cwHalveEnemyBase = () => {
+      const st = runnerRef.current?.state;
+      if (!st) return;
+      for (const e of st.entities) if (e.team === 'DEFENDER' && e.type === 'BUILDING' && e.subType !== 'WALL') e.hp = Math.max(1, e.maxHp * 0.4);
+    };
+    return () => { delete w.__cwEndBattle; delete w.__cwGrantEnergy; delete w.__cwHalveEnemyBase; };
   }, [issue, isPvp, localPlayer]);
 
   const handleGridClick = (x: number, y: number) => {

@@ -11,6 +11,9 @@
  *   ・戦いの 中で 予告（フィールドの 点線の しるし fx-warn-mark と 知らせの 帯）が 出る
  *   ・スマホ縦：知らせは 戦場の 上の 細い帯（かさならない）・12px 未満の文字 0・押せるもの 44px いじょう
  *   ・iPad 横：これまでの 見た目の まま
+ *   ・第5章いじょう（CH=ch5〜ch8。CH=ch8 など）：作戦説明に「ボスが ほんきに なる」の 1行（briefing-fx-phase2）・
+ *     敵の 基地の HP を 4わりに（開発の __cwHalveEnemyBase）すると 帯に「ボスが ほんきに なった！」・2だんめの 予告が 出る
+ *     （写真 docs/shots/gimmick-phase2-{iphone,ipad}.png）
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -24,6 +27,7 @@ const SHOTS = (process.env.SHOTS ?? new URL('../../docs/shots/', import.meta.url
 const APPS = ['bunsuu4', 'hissan', 'syousu', 'kakudo', 'ookiikazu', 'oresen', 'gaisu', 'bai', 'kawari', 'menseki4', 'rippoutai', 'suihei', 'karakuri'];
 const ALL_GUIDES = ['sortie', 'base', 'formation', 'army', 'collect', 'expedition', 'friend', 'versus', 'training', 'welcome'];
 const CH = process.env.CH ?? 'ch4';
+const CH_NO = Number(CH.replace('ch', '')) || 4;
 
 const browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server', '--proxy-bypass-list=<-loopback>'] });
 let failed = 0;
@@ -57,19 +61,22 @@ async function handle(route) {
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
   await seedTrialStamina(ctx);
-  await ctx.addInitScript((seen) => {
+  await ctx.addInitScript(([seen, chNo]) => {
     try {
       localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen));
       // 第1〜3章を クリアずみ・第4章まで ひらいた ことにする（学習の条件も 満たした あつかい）
       if (!localStorage.getItem('catwars-campaign')) {
         localStorage.setItem('catwars-campaign', JSON.stringify({
-          state: { clearedChapters: ['ch1', 'ch2', 'ch3'], tierCleared: [], lossStreak: {}, attempts: {}, stars: {}, masteryMet: ['ch2', 'ch3', 'ch4'], lastChapterId: 'ch4', settledBattleId: null },
+          state: {
+            clearedChapters: Array.from({ length: chNo - 1 }, (_, i) => `ch${i + 1}`), tierCleared: [], lossStreak: {}, attempts: {}, stars: {},
+            masteryMet: Array.from({ length: chNo - 1 }, (_, i) => `ch${i + 2}`), lastChapterId: `ch${chNo}`, settledBattleId: null,
+          },
           version: 0,
         }));
       }
       window.__cwSkipIntro = true;
     } catch { /* */ }
-  }, ALL_GUIDES);
+  }, [ALL_GUIDES, CH_NO]);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);
@@ -141,6 +148,11 @@ for (const [name, opts] of CASES.filter(([n]) => !process.env.ONLY || n === proc
     // 画面の 中に 入っている（切れていない）
     const inside = await tid(page, 'briefing-fx').evaluate((el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= window.innerWidth + 1; });
     assert.ok(inside, 'しかけの 欄が 画面の 横に はみ出している');
+    if (CH_NO >= 5) assert.ok(await tid(page, 'briefing-fx-phase2').count(), '「ほんきに なる」の 1行が 作戦説明に ない');
+    else assert.equal(await tid(page, 'briefing-fx-phase2').count(), 0, '第4章いかに「ほんき」の 1行が 出ている');
+    // 2だんめの スキルは 変身するまで 見せない（一覧に 出ない）
+    const names = await tid(page, 'briefing-fx-row').allInnerTexts();
+    assert.ok(names.every((t) => !/こうていの いかり|ダブル サテライト|じゅうりょく ばくだん|どくの あめ/.test(t)), '2だんめの スキルが 変身の前から 見えている');
     await shot(page, `briefing-${name}`);
     await uiRules(page, `${name} 作戦説明`);
   });
@@ -175,6 +187,19 @@ for (const [name, opts] of CASES.filter(([n]) => !process.env.ONLY || n === proc
     await uiRules(page, `${name} 戦闘`);
     assert.equal(page.errors.length, 0, `エラー: ${page.errors.join(' | ')}`);
   });
+  if (CH_NO >= 5) {
+    await step(`${name}: 章ボスの 変身（基地の HP が 半分 →「ボスが ほんきに なった！」→ 2だんめの 予告）`, async () => {
+      assert.equal(await page.evaluate(() => typeof window.__cwHalveEnemyBase), 'function', '開発サーバで 動かしてね（__cwHalveEnemyBase）');
+      await page.evaluate(() => window.__cwHalveEnemyBase?.());
+      // 変身の 帯（iPhone は 2びょうで きえるので 速く 読む）
+      await page.waitForFunction(() => (document.querySelector('[data-testid="battle-notice"]')?.textContent ?? '').includes('ほんきに なった'), null, { timeout: 8000, polling: 30 });
+      await shot(page, `phase2-${name}`);
+      // 2だんめの 予告（予告の しるし。id は <章>-p2-）が 出る
+      await page.waitForFunction((pre) => [...document.querySelectorAll('[data-testid="fx-warn-mark"]')].some((el) => (el.getAttribute('data-fx') ?? '').startsWith(pre)), `${CH}-p2-`, { timeout: 40000, polling: 100 });
+      await uiRules(page, `${name} 変身のあと`);
+      assert.equal(page.errors.length, 0, `エラー: ${page.errors.join(' | ')}`);
+    });
+  }
   await ctx.close();
 }
 

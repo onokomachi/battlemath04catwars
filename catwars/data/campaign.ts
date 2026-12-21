@@ -41,7 +41,7 @@
 
 import { BuildingType } from '../types';
 import { levelMult } from './characters';
-import { STAGE_PRESSURE } from './gimmicks';
+import { stagePressureFor } from './gimmicks';
 
 export type EnemyUnitKind = 'grunt' | 'shooter' | 'runner' | 'brute' | 'flyer' | 'guard' | 'medic' | 'kamikaze' | 'boss';
 
@@ -347,7 +347,7 @@ export const CAMPAIGN: CampaignChapter[] = [
       enemyHpMult: 1.05, enemyDamageMult: 1.0,
       defenseDamageMult: 1.0, defenseHpMult: 1.05,
       firstSpawnDelayMs: 6000, enemySpawnRatePerSec: 6.68,
-      unitPool: ['grunt', 'shooter', 'runner'],
+      unitPool: ['grunt', 'shooter', 'runner', 'flyer'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
     rewardCredits: 650,
@@ -367,7 +367,7 @@ export const CAMPAIGN: CampaignChapter[] = [
       enemyHpMult: 1.1, enemyDamageMult: 1.05,
       defenseDamageMult: 1.1, defenseHpMult: 1.1,
       firstSpawnDelayMs: 5500, enemySpawnRatePerSec: 6.8,
-      unitPool: ['grunt', 'shooter', 'brute'],
+      unitPool: ['grunt', 'shooter', 'brute', 'flyer', 'guard'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
     rewardCredits: 780,
@@ -387,7 +387,7 @@ export const CAMPAIGN: CampaignChapter[] = [
       enemyHpMult: 1.2, enemyDamageMult: 1.15,
       defenseDamageMult: 1.2, defenseHpMult: 1.15,
       firstSpawnDelayMs: 5000, enemySpawnRatePerSec: 9.6,
-      unitPool: ['grunt', 'shooter', 'runner', 'flyer'],
+      unitPool: ['grunt', 'shooter', 'runner', 'flyer', 'guard'],
       startEnergy: PLAYER_START_ENERGY, energyPerSec: 0,
     },
     rewardCredits: 920,
@@ -408,7 +408,7 @@ export const CAMPAIGN: CampaignChapter[] = [
       // 防衛施設が最多の章なので、HP倍率は上げない（威力だけで難しさを出す）
       defenseDamageMult: 1.3, defenseHpMult: 1.0,
       firstSpawnDelayMs: 4500, enemySpawnRatePerSec: 7.66,
-      unitPool: ['grunt', 'shooter', 'brute', 'flyer'],
+      unitPool: ['grunt', 'shooter', 'brute', 'flyer', 'guard'],
       // 増援ペースを上げるたびに、体数で指定したボス出現がどんどん早まる
       // （旧: 10秒間隔×9体=約90秒 → 2秒間隔×9体=約20秒 → 1.4秒間隔×45体=約68秒）。
       // 「終盤に1回だけ割りこむ」という元の意図に合わせて引き直した。
@@ -514,6 +514,8 @@ export const TIER_INFO: Record<ChapterTier, {
  * サポートモードでは +3／+6（ASSIST_CARD_BONUS）。決め方は scripts/balanceTest.ts（ACCURACY=1 と げきむず の帯）。
  */
 export const TIER_CARD_LIMIT: Partial<Record<ChapterTier, Record<number, number>>> = {
+  // ふつう：第5〜8章だけ（2026-12-21 CW-H。後半の 手ごたえ）。ふだんは 上限なし。後半ほど すこしずつ へらす＝まちがえずに といた カードが ⚡ に なる
+  normal: { 5: 24, 6: 22, 7: 21, 8: 20 },
   extreme: { 1: 6, 2: 7, 3: 7, 4: 8, 5: 5, 6: 7, 7: 8, 8: 6 },
 };
 /** サポートモードで まいすうに足す（Lv1／Lv2） */
@@ -626,8 +628,8 @@ export const tierKey = (chapterId: string, tier: ChapterTier): string =>
   tier === 'normal' ? chapterId : `${chapterId}:${tier}`;
 
 /** 第4章からの 手ごわさ（敵の 兵の HP・こうげき。data/gimmicks.ts の STAGE_PRESSURE。キャンペーンの 章だけ） */
-export function withStagePressure(d: ChapterDifficulty, chapterId: string): ChapterDifficulty {
-  const m = STAGE_PRESSURE[chapterId] ?? 1;
+export function withStagePressure(d: ChapterDifficulty, chapterId: string, tier: ChapterTier = 'normal'): ChapterDifficulty {
+  const m = stagePressureFor(chapterId, tier);
   return m === 1 ? d : { ...d, enemyHpMult: d.enemyHpMult * m, enemyDamageMult: d.enemyDamageMult * m };
 }
 
@@ -636,7 +638,7 @@ export function effectiveDifficulty(
   ch: CampaignChapter, assist: 0 | 1 | 2, tier: ChapterTier = 'normal', threatMult = 1,
 ): ChapterDifficulty {
   const a = ASSIST_LEVELS[assist];
-  const d = withStagePressure(withThreat(tierDifficulty(ch, tier), threatMult), ch.id);
+  const d = withStagePressure(withThreat(tierDifficulty(ch, tier), threatMult), ch.id, tier);
   return {
     ...d,
     enemyDamageMult: d.enemyDamageMult * a.damageMult,

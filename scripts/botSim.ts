@@ -202,7 +202,8 @@ export const BARE_LOADOUT: Loadout = {
 /** 相性プレイヤーの 系統の 重み（敵の 種類と しかけの counter から）。5枠は 重みの 大きい 順 */
 export function smartWeights(fx: FxDef[], pool: string[]): Record<string, number> {
   const w: Record<string, number> = { barbarian: 2.5, archer: 3.5, giant: 1.5, bomber: 1, magic: 2, flying: 0, healer: 0 };
-  for (const d of fx) for (const c of d.counter ?? []) if (c in w) w[c] += 1.5;
+  // 2だんめ（ボスの 変身）の スキルは はじまるまで 知らない＝出撃の えらびには つかわない
+  for (const d of fx.filter(x => !x.phase2)) for (const c of d.counter ?? []) if (c in w) w[c] += 1.5;
   if (pool.includes('guard')) w.magic += 2;
   if (pool.includes('flyer')) { w.archer += 1.5; w.magic += 1; w.flying += 1; }
   if (pool.includes('medic')) w.archer += 1;
@@ -553,7 +554,7 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
   const difficulty0 = withThreat(opts.difficulty ?? tierDifficulty(ch, tier), threat);
   // 第4章からの 手ごわさは キャンペーンの 章だけ（画面は effectiveDifficulty）。差しかえた 難易度（レート探索）には かけない
   const noFx = opts.noFx || process.env.CW_NOFX === '1';
-  const difficulty = noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id);
+  const difficulty = noFx || opts.difficulty ? difficulty0 : withStagePressure(difficulty0, ch.id, tier);
   const stageFx = noFx ? [] : stageFxForChapter(ch.id);
   // 相性：敵と しかけに 合わせて 出撃の 5枠を えらぶ（レベル・スキルは 全系統ぶん 持っている）
   const kit = skill.style === 'smart' ? { ...kit0, formation: smartFormation(stageFx, difficulty.unitPool) } : kit0;

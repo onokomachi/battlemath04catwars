@@ -67,7 +67,9 @@ export type SimEvent =
   /** ステージの しかけ・ボスの スキルの 予告（細い帯に 出す。見た目だけ） */
   | { type: 'FX_WARN'; defId: string; text: string; x: number; y: number }
   /** しかけが おきた（音・えんしゅつ。見た目だけ） */
-  | { type: 'FX_HIT'; defId: string; x: number; y: number };
+  | { type: 'FX_HIT'; defId: string; x: number; y: number }
+  /** 章ボスが 2だんめ（ほんき）に なった（2026-12-21。細い帯に「ボスが ほんきに なった！」。見た目だけ） */
+  | { type: 'FX_PHASE'; text: string };
 
 // ── 状態 ──────────────────────────────────────────────────────────────
 
@@ -121,6 +123,8 @@ export interface FxState {
   t0: number;
   /** 区画の 主：ボスが 出た tick（-1＝まだ） */
   bossT0: number;
+  /** 章ボスの 2だんめ（変身）に なった tick（-1＝まだ。2026-12-21 CW-H）。しかけの phase2 は ここから 時間を 数える */
+  p2T0: number;
   /** しかけごとの 予告した 回数 */
   count: Record<string, number>;
   /** 専用の 乱数（ほかの 乱数を うごかさない） */

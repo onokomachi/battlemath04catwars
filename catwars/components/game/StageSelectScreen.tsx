@@ -200,7 +200,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
             {!chapterOpen && (
               <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} onTerritory={onTerritory} />
             )}
-            {/* げきむず：カードの まいすう（正確に解くほど 多く出撃できる） */}
+            {/* カードの まいすう（げきむず・ふつうの 第5〜8章）（正確に解くほど 多く出撃できる） */}
             {cardLimitFor(selected, tier, assist) != null && (
               <Notice tone="danger" icon="warn" title={`カードは ${cardLimitFor(selected, tier, assist)} まいまで。まちがえずに とくほど 有利`} data-testid="card-limit">
                 まちがえずに とけた カードは ⚡ に なる。ていねいに とくほど たくさん 出撃できるよ。

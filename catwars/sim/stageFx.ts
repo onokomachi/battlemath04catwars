@@ -16,7 +16,7 @@ import { msToTicks, TICKS_PER_SEC, type FxActive, type FxPending, type FxState, 
 import type { SimStatics } from './simulate';
 
 export function emptyFxState(seed: number): FxState {
-  return { t0: -1, bossT0: -1, count: {}, rngState: new DetRNG((seed ^ 0x1f3a5c7e) >>> 0).getState(), pending: [], active: [] };
+  return { t0: -1, bossT0: -1, p2T0: -1, count: {}, rngState: new DetRNG((seed ^ 0x1f3a5c7e) >>> 0).getState(), pending: [], active: [] };
 }
 
 const defOf = (cfg: SimConfig, id: string): FxDef | undefined => cfg.stageFx?.find(d => d.id === id);
@@ -48,6 +48,27 @@ export function fxAreaContains(d: FxDef, cx: number, cy: number, px: number, py:
   if (d.area.kind === 'all') return true;
   if (d.area.kind === 'circle') return dist(px, py, cx, cy) <= d.area.r + margin;
   return Math.abs(px - cx) <= d.area.w / 2 + margin && Math.abs(py - cy) <= d.area.h / 2 + margin;
+}
+
+/**
+ * 章ボスの「HP が 半分」（2026-12-21 CW-H）。章の ボス＝敵の 大将：
+ *  ・敵の 基地（かべ・かくれテスラ いがい の 施設の HP の 合計）が 半分いか
+ *  ・または 親衛隊の ボス（kind=boss。第8章などで 出る）の HP が 半分いか
+ * どちらかで 2だんめに かわる。sim は 章を 見ない（cfg.stageFx に phase2 の しかけが あるときだけ）。
+ */
+export const PHASE2_RATIO = 0.5;
+export function bossHalfHp(state: SimState): boolean {
+  let hp = 0, max = 0;
+  for (const e of state.entities) {
+    if (e.team !== 'DEFENDER') continue;
+    if (e.type === 'TROOP') {
+      if (e.kind === 'boss' && e.maxHp > 0 && e.hp > 0 && e.hp / e.maxHp <= PHASE2_RATIO) return true;
+      continue;
+    }
+    if (e.type !== 'BUILDING' || e.subType === BuildingType.WALL || e.subType === BuildingType.HIDDEN_TESLA) continue;
+    hp += Math.max(0, e.hp); max += e.maxHp;
+  }
+  return max > 0 && hp / max <= PHASE2_RATIO;
 }
 
 /** 区画の 主（敵の kind=boss）が 生きているか */
@@ -168,6 +189,13 @@ export function stepStageFx(state: SimState, cfg: SimConfig, statics: SimStatics
   if (alive && fx.bossT0 < 0) fx.bossT0 = state.tick;
   const rng = new DetRNG(1); rng.setState(fx.rngState);
 
+  // 章ボスの 変身（2だんめ）：HP が 半分に なったら 1回だけ。予告は 2びょう いじょう（phase2 の しかけは p2T0 から firstMs あと）
+  if (fx.p2T0 < 0 && state.tick % 5 === 0 && cfg.stageFx.some(d => d.phase2) && bossHalfHp(state)) {
+    fx.p2T0 = state.tick;
+    out.push({ type: 'FX_PHASE', text: 'ボスが ほんきに なった！' });
+    out.push({ type: 'SFX', name: 'laserShot' });
+  }
+
   // 区画の 主が たおれたら 主の スキルは きえる
   if (fx.bossT0 >= 0 && !alive) {
     const keep = (id: string): boolean => !defOf(cfg, id)?.needBoss;
@@ -179,7 +207,7 @@ export function stepStageFx(state: SimState, cfg: SimConfig, statics: SimStatics
 
   // 1) 予告を 出す
   for (const d of cfg.stageFx) {
-    const base = d.needBoss ? fx.bossT0 : fx.t0;
+    const base = d.needBoss ? fx.bossT0 : d.phase2 ? fx.p2T0 : fx.t0;
     if (base < 0 || (d.needBoss && !alive)) continue;
     const n0 = fx.count[d.id] ?? 0;
     if (n0 >= 1 && d.everyMs <= 0) continue;

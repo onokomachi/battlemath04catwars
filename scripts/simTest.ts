@@ -1147,6 +1147,61 @@ console.log('\n[12] ステージの しかけ・ボスの スキル：決定論�
     for (let i = 0; i < 200; i++) warns += r.advance(TICK_MS, new TickScript(new Map())).events.filter(e => e.type === 'FX_WARN').length;
     check('区画の 主の スキル：主が 出るまで 動かない', warns === 0 && !r.state.entities.some(e => e.kind === 'boss'));
   }
+  {
+    // 章ボスの 2だんめ（変身。CW-H 2026-12-21）：基地の HP が 半分に なるまで 動かない・なったら 1回だけ ほんきに なる・予告は 2びょう いじょう
+    const { CHAPTER_BOSS_PHASE2_FX, CHAPTER_BOSS_FX } = await import('../catwars/data/gimmicks');
+    const ids = ['ch5', 'ch6', 'ch7', 'ch8'];
+    check('章ボスの 2だんめ：第5〜8章の ぜんぶに ある（1〜2つ）・第1〜4章には ない',
+      ids.every(id => (CHAPTER_BOSS_PHASE2_FX[id]?.length ?? 0) >= 1 && CHAPTER_BOSS_PHASE2_FX[id].length <= 2 && CHAPTER_BOSS_PHASE2_FX[id].every(d => d.phase2 === true && d.source === 'boss'))
+      && ['ch1', 'ch2', 'ch3', 'ch4'].every(id => !CHAPTER_BOSS_PHASE2_FX[id] && stageFxForChapter(id).every(d => !d.phase2)));
+    const minWarn = (id: string) => Math.min(...CHAPTER_BOSS_PHASE2_FX[id].map(d => d.warnMs));
+    check('2だんめの 予告は 後半ほど みじかい（第5章 ≥ 第6章 ≥ 第7章 ≥ 第8章）・2びょう（FX_MIN_WARN_MS）は 下回らない・変身から 2びょう いじょう あと に 始まる',
+      minWarn('ch5') >= minWarn('ch6') && minWarn('ch6') >= minWarn('ch7') && minWarn('ch7') >= minWarn('ch8') && minWarn('ch8') >= FX_MIN_WARN_MS
+      && ids.every(id => CHAPTER_BOSS_PHASE2_FX[id].every(d => d.firstMs >= FX_MIN_WARN_MS)),
+      ids.map(id => `${id}:${minWarn(id)}`).join(' '));
+    check('章ごとの しかけ（stageFxForChapter）に 2だんめが 入る・phase2 の しかけは ボスの スキル（1だんめ）と ちがう id',
+      ids.every(id => stageFxForChapter(id).filter(d => d.phase2).length === CHAPTER_BOSS_PHASE2_FX[id].length
+        && CHAPTER_BOSS_PHASE2_FX[id].every(d => !CHAPTER_BOSS_FX[id].some(b => b.id === d.id))));
+
+    const p2 = mini({ kind: 'strike', dmg: 5, phase2: true, firstMs: 2500, warnMs: 2000, spots: [{ x: 14, y: 8 }], area: { kind: 'circle', r: 1.5 } });
+    const run = () => {
+      const r = build([p2], 4242, true, true);
+      r.state.started = true;
+      const e0 = r.state.players.P1.energy;
+      const phase: number[] = [], warns: number[] = [], hits: number[] = [];
+      const step = (n: number) => {
+        for (let i = 0; i < n; i++) {
+          const res = r.advance(TICK_MS, new TickScript(new Map()));
+          for (const ev of res.events) {
+            if (ev.type === 'FX_PHASE') phase.push(r.tick);
+            else if (ev.type === 'FX_WARN') warns.push(r.tick);
+            else if (ev.type === 'FX_HIT') hits.push(r.tick);
+          }
+          if (r.state.result) break;
+        }
+      };
+      step(160);
+      const before = { phase: phase.length, warns: warns.length, p2T0: r.state.fx.p2T0 };
+      for (const b of r.state.entities) if (b.team === 'DEFENDER' && b.type === 'BUILDING' && b.subType !== BuildingType.WALL) b.hp = b.maxHp * 0.4;
+      step(900);
+      return { r, before, phase, warns, hits, energyUp: r.state.players.P1.energy > e0 + 1e-6 };
+    };
+    const a = run(), b = run();
+    check('2だんめ：基地の HP が 半分に なるまで ほんきに ならない・スキルも 動かない', a.before.phase === 0 && a.before.warns === 0 && a.before.p2T0 === -1);
+    check('2だんめ：HP が 半分に なったら 1回だけ「ボスが ほんきに なった」（FX_PHASE）', a.phase.length === 1, `${a.phase.length}回`);
+    const gap = a.warns.length > 0 && a.phase.length > 0 ? (a.warns[0] - a.phase[0]) * TICK_MS : -1;
+    check('2だんめ：変身から 最初の 予告まで 2びょう いじょう・予告から 効くまで 2びょう いじょう', gap >= FX_MIN_WARN_MS - TICK_MS && a.hits.length > 0 && (a.hits[0] - a.warns[0]) * TICK_MS >= FX_MIN_WARN_MS - TICK_MS,
+      `変身→予告 ${gap}ms・予告→効く ${((a.hits[0] ?? 0) - (a.warns[0] ?? 0)) * TICK_MS}ms`);
+    check('2だんめ：同じ seed なら 変身の tick も 中身も 同じ（決定的）', a.r.state.fx.p2T0 === b.r.state.fx.p2T0 && fxKey(a.r) === fxKey(b.r) && stateChecksum(a.r.state) === stateChecksum(b.r.state));
+    check('2だんめが はたらいても ⚡ は ふえない', !a.energyUp);
+    // 区画の 主・phase2 の ない しかけには 変身が ない
+    const none = build([mini({ kind: 'strike', dmg: 5, firstMs: 500 })], 4242, true, true);
+    none.state.started = true;
+    for (const bd of none.state.entities) if (bd.team === 'DEFENDER' && bd.type === 'BUILDING') bd.hp = bd.maxHp * 0.1;
+    let ph = 0;
+    for (let i = 0; i < 200; i++) ph += none.advance(TICK_MS, new TickScript(new Map())).events.filter(e => e.type === 'FX_PHASE').length;
+    check('phase2 の しかけが 無い 戦いには 変身が 無い（区画の 主・第1〜4章）', ph === 0 && none.state.fx.p2T0 === -1);
+  }
 }
 
 console.log(failures === 0
