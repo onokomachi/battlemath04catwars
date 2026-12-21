@@ -88,6 +88,8 @@ export interface FxDef {
   warpDy?: number;
   /** 区画の 主：ボス（敵の kind=boss）が いるあいだだけ。時間は ボスが 出た ときから 数える */
   needBoss?: boolean;
+  /** 章ボスの 2だんめ（ほんき）：ボスの HP が 半分に なって から はじまる。時間は 変身した ときから 数える（CW-H 2026-12-21） */
+  phase2?: boolean;
   /** よく きく ネコの 系統（作戦説明・想定プレイヤーが 使う）。CHARACTERS の id */
   counter?: string[];
 }
@@ -314,6 +316,84 @@ export const CHAPTER_BOSS_FX: Record<string, FxDef[]> = {
   ],
 };
 
+// ── 章ボスの 2だんめ（変身。第5〜8章。2026-12-21 先生の ねがい：後半の 手ごたえ）──────────────────────
+//
+// 章の ボス（敵の 大将）の HP（敵の 基地の HP の 合計・または 親衛隊の ボス）が 半分に なると「ボスが ほんきに なった！」。
+// 予告の 2びょう いじょう あとから 新しい スキルが 1〜2つ ふえる（phase2＝変身から 時間を 数える）。
+// 後半の 章ほど 予告から 発動までが 短い（第5章 2.8びょう → 第8章 2.0びょう。FX_MIN_WARN_MS は 下回らない）。
+// 第1〜4章・区画の 主・遠征・伝説・パトロール・なかま・対戦には ない。
+
+export const CHAPTER_BOSS_PHASE2_FX: Record<string, FxDef[]> = {
+  ch5: [
+    boss({
+      id: 'ch5-p2-toll', kind: 'block', icon: 'spray', name: 'つうこうりょう ゲート',
+      brief: 'ブリッジャが ほんきに なると、橋の 入口に ゲートを おろす（12びょう）。ネコが おおい 段の 前が ふさがるよ',
+      tip: 'とぶ ネコは こえられる。ふさがれたら 遠距離で ゲートの むこうを うとう',
+      warn: '{where}の 橋に ゲートが おりる！',
+      firstMs: 4000, everyMs: 20000, warnMs: 2800, holdMs: 12000, side: 'both', aim: 'lane', area: { kind: 'rect', w: 2, h: 6 },
+      xBand: { xMin: 12, xMax: 16 }, phase2: true, counter: ['flying', 'archer'],
+    }),
+    boss({
+      id: 'ch5-p2-rain', kind: 'strike', icon: 'missile', name: 'どくの あめ',
+      brief: 'ブリッジャが ほんきに なると、ネコが あつまっている ところへ どくの あめを ふらせる',
+      tip: 'わくが 出たら ネコを ばらけよう',
+      warn: '{where}に どくの あめ！',
+      firstMs: 8000, everyMs: 15000, warnMs: 2800, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.6 }, dmg: 40, minTargets: 2, phase2: true,
+    }),
+  ],
+  ch6: [
+    boss({
+      id: 'ch6-p2-gravity', kind: 'strike', icon: 'satellite', name: 'じゅうりょく ばくだん',
+      brief: 'グラビニャが ほんきに なると、ネコが あつまっている ところへ じゅうりょく ばくだんを おとす',
+      tip: 'わくが 出たら その 外へ ネコを うごかそう',
+      warn: '{where}に じゅうりょく ばくだん！',
+      firstMs: 4000, everyMs: 13000, warnMs: 2500, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.7 }, dmg: 60, minTargets: 2, phase2: true,
+    }),
+    boss({
+      id: 'ch6-p2-rush', kind: 'haste', icon: 'boost', name: 'ぜんぐん とつげき',
+      brief: 'グラビニャが ほんきに なると、敵の ぜんぶを 1.5ばいの はやさに する（6びょう）',
+      tip: 'とっげきの あいだは かたい ネコ（タンク）で うけて、おわったら はんげき',
+      warn: 'グラビニャが ぜんぐんを とつげきさせる！',
+      firstMs: 9000, everyMs: 18000, warnMs: 2500, holdMs: 6000, side: 'enemy', aim: 'spots', area: { kind: 'all' },
+      spots: [{ x: 24, y: 7 }], speedUp: 1.5, phase2: true, counter: ['giant'],
+    }),
+  ],
+  ch7: [
+    boss({
+      id: 'ch7-p2-double', kind: 'strike', icon: 'satellite', name: 'ダブル サテライト',
+      brief: 'アステロが ほんきに なると、サテライトキャノンを もう1つ うつ。こんどは こちらの 本部の ちかく',
+      tip: '本部の まわりに ネコを あつめすぎない',
+      warn: 'ダブル サテライト！ 本部の ちかくを ねらっている！',
+      firstMs: 4000, everyMs: 11000, warnMs: 2300, side: 'player', aim: 'core', area: { kind: 'circle', r: 1.9 }, dmg: 95, bldMult: 0.5, phase2: true,
+    }),
+    boss({
+      id: 'ch7-p2-rage', kind: 'haste', icon: 'boost', name: 'いかりの かそく',
+      brief: 'アステロが ほんきに なると、敵の ぜんぶを 1.6ばいの はやさに する（8びょう）',
+      tip: '加速中は 壁と タンクで うけとめて、おわったら はんげき',
+      warn: 'アステロが いかりの かそく！',
+      firstMs: 9000, everyMs: 16000, warnMs: 2300, holdMs: 8000, side: 'enemy', aim: 'spots', area: { kind: 'all' },
+      spots: [{ x: 24, y: 7 }], speedUp: 1.6, phase2: true, counter: ['giant'],
+    }),
+  ],
+  ch8: [
+    boss({
+      id: 'ch8-p2-wrath', kind: 'strike', icon: 'satellite', name: 'こうていの いかり',
+      brief: 'クロマントが ほんきに なると、ネコの あつまっている ところへ 大きな ひかりを おとす。とても いたい！',
+      tip: '赤い わくが 出たら そこに いる ネコを すぐに うごかそう',
+      warn: 'こうていの いかり！ {where}を ねらっている！',
+      firstMs: 4000, everyMs: 10000, warnMs: 2000, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.6 }, dmg: 120, minTargets: 1, phase2: true,
+    }),
+    boss({
+      id: 'ch8-p2-wall', kind: 'block', icon: 'maze', name: 'ぎんがの かべ',
+      brief: 'クロマントが ほんきに なると、まん中の 道に かべを たてる（12びょう）',
+      tip: 'とぶ ネコは こえられる。ふさがれたら 後ろから 遠距離で うとう',
+      warn: '{where}に ぎんがの かべ！',
+      firstMs: 8000, everyMs: 18000, warnMs: 2000, holdMs: 12000, side: 'both', aim: 'lane', area: { kind: 'rect', w: 2, h: 6 },
+      xBand: { xMin: 10, xMax: 15 }, phase2: true, counter: ['flying', 'archer'],
+    }),
+  ],
+};
+
 // ── 区画の 主（15人）の スキル（boss・1人 1つ。needBoss＝主が 出てから）────────────────
 
 export const REGION_BOSS_FX: Record<string, FxDef> = {
@@ -416,14 +496,24 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.25, ch6: 1.72, ch7: 1.3, ch8: 1.4,
+};
+/**
+ * むずかしい・げきむず の 倍率（2026-12-21 CW-H）。この 2段は もともと HP・こうげき・出る はやさが 上がっていて、
+ * ふつうの 後半（上の 数）を そのまま かけると 正確さの 差（げきむず）が 出なく なる＝第5〜8章は 前の 数の まま。
+ */
+export const STAGE_PRESSURE_UPPER_TIERS: Record<string, number> = {
   ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
 };
+/** その章・その段の 倍率（ふつう＝STAGE_PRESSURE・むずかしい／げきむず＝STAGE_PRESSURE_UPPER_TIERS） */
+export const stagePressureFor = (chapterId: string, tier: 'normal' | 'hard' | 'extreme' = 'normal'): number =>
+  (tier === 'normal' ? STAGE_PRESSURE : STAGE_PRESSURE_UPPER_TIERS)[chapterId] ?? 1;
 
 // ── 呼びだし（画面・想定プレイヤー・試験が 使う）──────────────────────────────
 
 /** 章の しかけ＋ボスの スキル（章の ふつう・むずかしい・げきむず）。無ければ 空 */
 export function stageFxForChapter(chapterId: string): FxDef[] {
-  return [...(CHAPTER_STAGE_FX[chapterId] ?? []), ...(CHAPTER_BOSS_FX[chapterId] ?? [])];
+  return [...(CHAPTER_STAGE_FX[chapterId] ?? []), ...(CHAPTER_BOSS_FX[chapterId] ?? []), ...(CHAPTER_BOSS_PHASE2_FX[chapterId] ?? [])];
 }
 
 /** 区画の 主の スキル（主の 戦いだけ。区画の 戦い・伝説・遠征・なかま・パトロール・対戦 には かけない） */
@@ -435,7 +525,8 @@ export function stageFxForRegionBoss(regionKey: string): FxDef[] {
 /** 全部の 定義（試験用） */
 export function allFxDefs(): FxDef[] {
   return [
-    ...Object.values(CHAPTER_STAGE_FX).flat(), ...Object.values(CHAPTER_BOSS_FX).flat(), ...Object.values(REGION_BOSS_FX),
+    ...Object.values(CHAPTER_STAGE_FX).flat(), ...Object.values(CHAPTER_BOSS_FX).flat(), ...Object.values(CHAPTER_BOSS_PHASE2_FX).flat(),
+    ...Object.values(REGION_BOSS_FX),
   ];
 }
 

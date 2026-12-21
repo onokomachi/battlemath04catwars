@@ -96,7 +96,10 @@ export const FxLayer: React.FC<{ defs: FxDef[]; fx: FxState; tick: number }> = (
 const FAMILY_NAME = (id: string): string => CHARACTER_BY_ID[id]?.displayName ?? id;
 
 /** はじめの 説明（ブリーフィング）に 出す「この たたかいの しかけ」。無ければ 何も 出さない */
-export const FxBriefing: React.FC<{ defs: FxDef[]; unitPool: EnemyUnitKind[] }> = ({ defs, unitPool }) => {
+export const FxBriefing: React.FC<{ defs: FxDef[]; unitPool: EnemyUnitKind[] }> = ({ defs: all, unitPool }) => {
+  // 章ボスの 2だんめ（phase2）の スキルは 変身するまで 見せない（変身の ことだけ 1行で つたえる）
+  const defs = all.filter(d => !d.phase2);
+  const hasPhase2 = all.some(d => d.phase2);
   if (defs.length === 0) return null;
   const traits = (['flyer', 'guard', 'medic', 'kamikaze'] as EnemyUnitKind[]).filter(k => unitPool.includes(k));
   const counters = Array.from(new Set(defs.flatMap(d => d.counter ?? [])));
@@ -124,6 +127,11 @@ export const FxBriefing: React.FC<{ defs: FxDef[]; unitPool: EnemyUnitKind[] }> 
           );
         })}
       </ul>
+      {hasPhase2 && (
+        <p className="px-3 pb-3 text-cw-14 leading-relaxed" style={{ color: 'var(--cw-rare)' }} data-testid="briefing-fx-phase2">
+          <Icon name="rage" size={20} className="inline-block align-[-4px] mr-1" />ボスの HP が はんぶんに なると「ほんき」に なって、あたらしい スキルが ふえるよ。
+        </p>
+      )}
       {(traits.length > 0 || counters.length > 0) && (
         <div className="px-3 pb-3 text-cw-14 leading-relaxed" style={{ color: 'var(--cw-growth)' }} data-testid="briefing-fx-hint">
           {counters.length > 0 && <p><Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />よく きく ネコ：{counters.map(FAMILY_NAME).join('・')}</p>}
