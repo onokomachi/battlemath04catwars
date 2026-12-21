@@ -1,10 +1,10 @@
 import { useFirstVisitGuide } from '../../guide/useGuide';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { CHARACTERS, getCharacterSprite, stageForLevel, xpToNext, levelMult, MAX_LEVEL, CharacterFamily } from '../../data/characters';
 import { useArmyStore } from '../../store/useArmyStore';
 import { useStudyStore } from '../../store/useStudyStore';
 import { familyShards, familyLevelCap, weakestUnitForFamily, nextShardHint, shardsFromServer, useShardSource, MAX_SHARDS } from '../../learn/shards';
-import { loadPack, packLoaded, UNIT_NAME_BY_KEY, unitsForFamily } from '../../learn/gradePack';
+import { UNIT_NAME_BY_KEY, unitsForFamily } from '../../learn/gradePack';
 import { skillsForFamily, unlockedSkillIds } from '../../data/skills';
 import { SkillList, NewSkillNotice } from './SkillParts';
 import { Button, Chip, Disclosure, Icon, Panel, ProgressBar, ScreenBackdrop, Segmented, SectionTitle, TitleBar } from '../ui';
@@ -41,8 +41,6 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
   const [tab, setTab] = useState<'family' | 'individual'>('family');
   const indCount = useIndividualStore((s) => s.list.length + (s.pending ? 1 : 0));
   // かけらは「その単元の出せる問題」で数える。問題の一覧を読みこんだら、もう一度かぞえる
-  const [, setReady] = useState(packLoaded());
-  useEffect(() => { let alive = true; loadPack().then(() => { if (alive) setReady(true); }).catch(() => {}); return () => { alive = false; }; }, []);
 
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="army-screen">
@@ -56,7 +54,7 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
           ]} />
           {tab === 'individual' && <IndividualTab />}
           {/* 新しく開いたスキル（1回だけ） */}
-          {tab === 'family' && packLoaded() && <NewSkillNotice />}
+          {tab === 'family' && <NewSkillNotice />}
 
           {tab === 'family' && <>
           <div className="grid grid-cols-2 gap-3">

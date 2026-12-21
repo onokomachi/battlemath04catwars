@@ -119,4 +119,13 @@ export const NET = {
   /** 対戦のへや：ロビーの 読みなおし 10秒（±20%）・失敗は 20秒まで のばす。合図（Realtime の pg 3秒ごと・25秒で いなくなった）は 通信の数に 入らない */
   versusLobbyPoll: 10_000,
   versusLobbyPollCap: 20_000,
+  /** 出撃の関門（portal/gate.ts）：sanmon_spend を 待つのは 10秒まで（打ち切っても 同じ eventId で もういちど＝二重に 引かれない） */
+  spendTimeout: 10_000,
+  /** 出撃の関門：使う前の 読み取り（モード・出題の範囲。あわせて）は 8秒まで・ことわられた あとの モードの 読みなおしは 3秒まで */
+  gateReadTimeout: 8_000,
+  gateRecheckTimeout: 3_000,
+  /** 出撃の関門で 3秒 いじょう 待つときは ボタンの字を「サーバと はなしちゅう…」に */
+  spendSlowNote: 3_000,
+  /** 戦闘の問題：単元ごとの 部品を 待つ 上限（すぎて 1つでも 読めていれば その単元だけで はじめる） */
+  packWait: 10_000,
 } as const;
