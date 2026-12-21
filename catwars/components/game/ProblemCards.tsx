@@ -228,12 +228,13 @@ export const ProblemCards: React.FC<Props> = ({
       /* 手札（スマホ縦）：戦場の 下に 流れの中で よこ1列。かさならない。ひとことの 札（といて⚡／れんぞく／のこり）は 戦場の すみに うかべる（高さを とらない） */
       <div className="relative flex-shrink-0 px-2 pt-1.5 pb-1.5 z-[60]" data-testid="hand" data-guide="cards"
         style={{ order: 2, background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
-        <div className="absolute left-2 bottom-full mb-1 flex items-center gap-1.5 pointer-events-none z-[70]">
+        {/* 右の すみの「ぜんたいを 見る」（PinchZoomLayer）と かさならないよう 右を あけ、はみ出す ときは 上へ 折りかえす */}
+        <div className="absolute left-2 right-[136px] bottom-full mb-1 flex flex-wrap-reverse items-center gap-1.5 pointer-events-none z-[70]">
           <span className="cw-chip" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
             といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
           </span>
           {cardsLeft !== null && (
-            <span data-testid="cards-left" className="cw-chip cw-tone-danger" style={{ background: 'var(--cw-surface-strong)', minHeight: 28 }}>
+            <span data-testid="cards-left" className="cw-chip cw-tone-danger" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-danger)', minHeight: 28 }}>
               <span>のこり {cardsLeft} まい</span>
               <span style={{ color: 'var(--cw-fg-2)' }}>/ {cardLimit}</span>
             </span>
@@ -287,7 +288,7 @@ export const ProblemCards: React.FC<Props> = ({
             といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
           </span>
           {cardsLeft !== null && (
-            <span data-testid="cards-left" className="cw-chip cw-tone-danger self-center" style={{ background: 'var(--cw-surface-strong)', minHeight: 28 }}>
+            <span data-testid="cards-left" className="cw-chip cw-tone-danger self-center" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-danger)', minHeight: 28 }}>
               <span>のこり {cardsLeft} まい</span>
               <span style={{ color: 'var(--cw-fg-2)' }}>/ {cardLimit}</span>
             </span>
