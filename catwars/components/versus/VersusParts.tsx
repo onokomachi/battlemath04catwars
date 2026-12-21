@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GRID_H, GRID_W, type BattleEntity, type BattleMap } from '../../types';
 import { BuildingType } from '../../types';
 import { CHARACTER_BY_ID, getCharacterSprite, spriteFamilyForSubType, stageForLevel } from '../../data/characters';
-import { loadPack, UNIT_NAME_BY_KEY, type PackRound, type RoundRegistry } from '../../learn/gradePack';
+import { loadUnits, UNIT_NAME_BY_KEY, type PackRound, type RoundRegistry } from '../../learn/gradePack';
 import { AppRoundHost } from '../../learn/AppRoundHost';
 import { grantStudyReward } from '../../bridge';
 import { CREDIT_PER_CORRECT } from '../../data/rewards';
@@ -38,6 +38,7 @@ import { rewardWeight } from '../../learn/gradePack';
 import { startSortie, usePortal, ensureScope } from '../../portal/usePortal';
 import { narrowToScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../../portal/scope';
 import { NET, jitter, backoffDelay } from '../../portal/netPolicy';
+import { useSlow } from '../../utils/useSlow';
 import { SortieStamina } from '../../portal/PortalCard';
 import {
   Button, Card, Chip, Disclosure, FacilityImg, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, SectionTitle, Segmented, StatPill, TitleBar,
@@ -58,6 +59,8 @@ const ERROR_TEXT: Record<VersusErrorKind, string> = {
   unavailable: 'いまは たいせんが つかえないよ（先生に つたえてね）',
   other: 'うまく いかなかったよ。もういちど ためしてね',
 };
+
+const PACK_FAILED_MESSAGE = 'もんだいを よみこめなかったよ。ネットを たしかめて、もういちど おしてね';
 
 const cardLabel = (d: number) => (d <= 2 ? 'やさしい' : d === 3 ? 'ふつう' : 'むずかしい');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -205,12 +208,16 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
   }, []);
   useEffect(() => () => teardown(), [teardown]);
 
+  /** 3秒 いじょう 待っているとき（止まっていないと 分かるように ボタンの字を かえる） */
+  const slow = useSlow(busy, NET.spendSlowNote);
   const back = () => { teardown(); setSession(null); spentRef.current = false; onBack(); };
   const toMenu = () => { teardown(); setSession(null); spentRef.current = false; setMsg(null); setStep('menu'); };
 
-  /** 出題範囲（単元の key）から カードを 配る。pool が空なら null */
-  const prepare = useCallback(async (units: string[], seed: number): Promise<{ cards: CardKey[][]; pack: { registry: RoundRegistry; rounds: PackRound[] } } | null> => {
-    const pack = await loadPack();
+  /** 出題範囲（単元の key）から カードを 配る。pool が空なら null。
+   * 2人の 手札を 同じに するため、範囲の 単元が **ぜんぶ 読めた ときだけ** 配る（1つでも 読めなければ 'load'） */
+  const prepare = useCallback(async (units: string[], seed: number): Promise<{ cards: CardKey[][]; pack: { registry: RoundRegistry; rounds: PackRound[] } } | 'load' | null> => {
+    const pack = await loadUnits(units);
+    if (pack.failed.length > 0) return 'load';
     const pool: CardKey[] = pack.rounds.filter((r) => units.includes(r.unitKey)).map((r) => ({ unitKey: r.unitKey, skillId: r.skillId, difficulty: r.difficulty }));
     if (pool.length < CARDS_PER_ROUND) return null;
     return { cards: dealCards(pool, seed), pack };
@@ -244,7 +251,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
   };
   const openRoom = async (room: VersusRoom) => {
     const p = await prepare(room.units, room.seed);
-    if (!p) { setMsg('その はんいの もんだいが たりないよ'); void leaveRoom(room.code); setStep('menu'); return; }
+    if (!p || p === 'load') { setMsg(p ? PACK_FAILED_MESSAGE : 'その はんいの もんだいが たりないよ'); void leaveRoom(room.code); setStep('menu'); return; }
     const handleRef: { current: LinkHandle | null } = { current: null };
     const match = new VersusMatch({
       side: room.role, seed: room.seed, cards: p.cards, formation: form,
@@ -268,7 +275,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       if (scope.unavailable) { setMsg(SCOPE_UNAVAILABLE_MESSAGE); setStep('menu'); return; }
       if (scope.open && scope.open.length === 0) { setMsg(NO_UNITS_MESSAGE); setStep('menu'); return; }
       const p = await prepare(narrowToScope(units, scope.open), seed);
-      if (!p) { setMsg('その はんいの もんだいが たりないよ'); setStep('menu'); return; }
+      if (!p || p === 'load') { setMsg(p ? PACK_FAILED_MESSAGE : 'その はんいの もんだいが たりないよ'); setStep('menu'); return; }
       // 出撃と同じ（スタミナ 1回ぶん。名乗っている子は サーバが 数を きめる。おためし・体験版は くんれんじょうで ためた スタミナを つかう）
       // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
       const r = await startSortie(form);
@@ -345,6 +352,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     return (
       <RangeSelect onBack={() => setStep('menu')}
         nextLabel={intent === 'host' ? 'この はんいで へやを つくる →' : 'この はんいで れんしゅう →'}
+        busyLabel={busy ? (slow ? 'サーバと はなしちゅう…' : 'じゅんびちゅう…') : null}
         onConfirm={(units) => { if (intent === 'host') void makeRoom(units); else void startPractice(units); }} />
     );
   }
@@ -380,7 +388,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
         <FormationPicker usable={usable} form={form} onChange={setForm} disabled={m.localReady()} />
         <SortieStamina message={msg} />
         <Button variant="primary" size="xl" fullWidth onClick={() => void fight()} disabled={busy || !m.opponentPresent || m.localReady()} data-testid="versus-fight">
-          {m.localReady() ? 'あいてを まっているよ…' : busy ? '…' : <><Icon name="sortie" size={32} />たたかう！</>}
+          {m.localReady() ? 'あいてを まっているよ…' : busy ? (slow ? 'サーバと はなしちゅう…' : '…') : <><Icon name="sortie" size={32} />たたかう！</>}
         </Button>
         <p className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>「たたかう」を おすと スタミナを 1回ぶん つかうよ（出撃と おなじ）。ふたりとも おしたら はじまる。</p>
       </VsShell>
@@ -531,8 +539,9 @@ const PhaseSteps: React.FC<{ phase: Phase }> = ({ phase }) => {
 
 const PlayView: React.FC<{ session: Session; formation: string[]; onExit: () => void; onAgain: () => void }> = ({ session, formation, onExit, onAgain }) => {
   const m = session.match;
+  // この対戦の カードの 単元（へやを 用意するときに 読みずみ）
   const [pack, setPack] = useState<{ registry: RoundRegistry; rounds: PackRound[] } | null>(null);
-  useEffect(() => { let on = true; void loadPack().then((p) => { if (on) setPack(p); }); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; void loadUnits([...new Set(m.cards.flat().map((c) => c.unitKey))]).then((p) => { if (on) setPack(p); }); return () => { on = false; }; }, [m]);
   /** どこまでの ラウンドの けっかを 見たか */
   const [acked, setAcked] = useState(-1);
   const completed = m.round - 1;

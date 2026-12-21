@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CHARACTERS, CHARACTER_BY_ID, getCharacterSprite, stageForLevel } from '../../data/characters';
 import {
   CampaignChapter, ChapterTier, ChapterDifficulty, ENEMY_TRAIT_NOTE, ENEMY_UNIT_STATS, TIER_INFO, tierDifficulty, type EnemyUnitKind,
@@ -15,7 +15,6 @@ import { sfx } from '../../utils/audioEngine';
 import { useStudyStore } from '../../store/useStudyStore';
 import { familySkillIds } from '../../learn/shards';
 import { skillsForFamily } from '../../data/skills';
-import { loadPack, packLoaded } from '../../learn/gradePack';
 import { BuildingType } from '../../types';
 import { useFirstVisitGuide } from '../../guide/useGuide';
 import { Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar } from '../ui';
@@ -63,8 +62,6 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
   const indPicks = useIndividualStore(s => s.picks);
   const [pickFor, setPickFor] = useState<string | null>(null);
   // かけら（＝スキル）は「出せる問題」で数える。ここで読みこんでおくと、戦闘の始まりで sim に渡すスキルとも そろう
-  const [, setReady] = useState(packLoaded());
-  useEffect(() => { let alive = true; loadPack().then(() => { if (alive) setReady(true); }).catch(() => {}); return () => { alive = false; }; }, []);
   /** 開いているスキルの数を ★ で（スキルの無い系統は 空） */
   const skillStars = (id: string): string => (skillsForFamily(id).length ? '★'.repeat(familySkillIds(id, perfect).length) : '');
 

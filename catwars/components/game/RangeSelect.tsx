@@ -10,6 +10,8 @@ interface Props {
   onConfirm: (unitKeys: string[]) => void;
   /** つぎへ の ボタンの文（週がわりの遠征では 出撃メンバーへ） */
   nextLabel?: string;
+  /** つぎへ を おしたあと 待っているあいだの 字（同時対戦：へやを 用意する・スタミナを 使う）。あれば ボタンを 止める */
+  busyLabel?: string | null;
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * 範囲は 出撃の はじめに 1回だけ 読む。まだ読めていないときは 全部の単元。
  * **名乗っていて 読めなくて きょうの覚えも 無いときは 何も 出さず「つうしんが うまく いかないよ」**（2026-12-10）。
  */
-export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) => {
+export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel, busyLabel }) => {
   const scope = usePortal((s) => s.scope);
   /** 名乗っていて 単元の 開け閉めが 読めない（きょうの覚えも 無い）：何も 出さない・出撃も 関門で 止まる（2026-12-10） */
   const down = usePortal((s) => s.scopeUnavailable);
@@ -92,9 +94,9 @@ export const RangeSelect: React.FC<Props> = ({ onBack, onConfirm, nextLabel }) =
       <div className="flex-shrink-0 px-4 pt-3 relative z-10"
         style={{ background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)', paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
         <div className="mx-auto max-w-[980px]">
-          <Button variant="primary" size="xl" fullWidth disabled={chosenSubtopics.length === 0} data-testid="range-next"
+          <Button variant="primary" size="xl" fullWidth disabled={chosenSubtopics.length === 0 || !!busyLabel} data-testid="range-next"
             onClick={() => onConfirm(chosenSubtopics)}>
-            {nextLabel ?? 'この範囲で ステージえらびへ →'}
+            {busyLabel ?? nextLabel ?? 'この範囲で ステージえらびへ →'}
           </Button>
         </div>
       </div>

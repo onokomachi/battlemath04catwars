@@ -27,7 +27,7 @@ import { forceSolo, type MySkillRow, type DueKind } from 'learning-app-kit/sync'
 import type { AppTestDef } from '../../../apps/types';
 import type { TrialModuleProps } from '../../../apps/trialLoaders';
 import { loadAppTests, loadAppTrial, testsOfUnit } from '../../learn/appModules';
-import { loadPack, PACK_UNITS, type PackRound, type RoundRegistry } from '../../learn/gradePack';
+import { loadUnits, PACK_UNITS, type PackLoad, type PackRound, type RoundRegistry } from '../../learn/gradePack';
 import { AppRoundHost } from '../../learn/AppRoundHost';
 import { setDojoSink, clearDojoSink, type DojoSink } from '../../../apps/_shims/progressStore';
 import { training } from '../../portal/training';
@@ -133,18 +133,47 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
   }, [dueKinds]);
 
   /* ---------- 問題の一覧（アプリの解答画面） ---------- */
-  const [registry, setRegistry] = useState<RoundRegistry | null>(null);
+  /** 読めた 単元の 問題の部品（単元ごとに 読む。2026-12-21） */
+  const [pack, setPack] = useState<{ registry: RoundRegistry; ready: ReadonlySet<string> }>({ registry: {}, ready: new Set() });
   const [packError, setPackError] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    loadPack().then((p) => { if (alive) setRegistry(p.registry); }).catch(() => { if (alive) setPackError(true); });
-    return () => { alive = false; };
+  const registry = pack.registry;
+  const addPack = useCallback((keys: readonly string[], p: PackLoad) => {
+    const ok = keys.filter((k) => !p.failed.includes(k));
+    if (ok.length === 0) return;
+    setPack((cur) => (ok.every((k) => cur.ready.has(k)) ? cur : { registry: { ...cur.registry, ...p.registry }, ready: new Set([...cur.ready, ...ok]) }));
   }, []);
 
   const [unitKey, setUnitKey] = useState<string | null>(initialUnit ?? null);
   const unit = unitKey ? PACK_UNITS.find((u) => u.key === unitKey) ?? null : null;
   const [tab, setTab] = useState<Tab>('practice');
   const [main, setMain] = useState<Main>(initialMain ?? 'practice');
+  // えらんだ単元の ぶんは すぐ 読む
+  useEffect(() => {
+    setPackError(false);
+    if (!unitKey) return;
+    let alive = true;
+    void loadUnits([unitKey]).then((p) => { if (!alive) return; if (p.failed.length) setPackError(true); else addPack([unitKey], p); });
+    return () => { alive = false; };
+  }, [unitKey, addPack]);
+  // 一覧の「きょう あと いくつ」の ために、開いている ほかの単元は 後ろで 3つずつ 読む（一覧は 待たずに 出す）
+  const listSig = scopeReady ? openUnits.map((u) => u.key).join(',') : '';
+  useEffect(() => {
+    if (!listSig) return;
+    let alive = true;
+    void (async () => {
+      const keys = listSig.split(',');
+      let ok = 0;
+      for (let i = 0; i < keys.length && alive; i += 3) {
+        const part = keys.slice(i, i + 3);
+        const p = await loadUnits(part);
+        if (!alive) return;
+        ok += part.length - p.failed.length;
+        addPack(part, p);
+      }
+      if (alive && ok === 0) setPackError(true);
+    })();
+    return () => { alive = false; };
+  }, [listSig, addPack]);
   // 先生が閉じた単元の 道場には 入れない（範囲が 読めたあとで 見る。月の ちずから 来たときも おなじ）
   useEffect(() => {
     if (scopeReady && unitKey && !openUnits.some((u) => u.key === unitKey)) setUnitKey(null);
@@ -174,7 +203,9 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
     void loadAppTrial(unitApp).then((m) => { if (live) setTrialMod(() => m ?? 'none'); });
     return () => { live = false; };
   }, [unitApp]);
-  const items = useMemo(() => (registry && unitKey ? trainingItems(registry, unitKey, training.learned()) : null), [registry, unitKey]);
+  const unitReady = !!unitKey && pack.ready.has(unitKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const items = useMemo(() => (unitReady ? trainingItems(registry, unitKey!, training.learned()) : null), [unitReady, unitKey]);
 
   /* ---------- きょうの分・じぶんの記録（サーバ。おためしは 読まない） ---------- */
   const [today, setToday] = useState<TrainingToday | null>(null);
@@ -366,21 +397,20 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
   /** 単元ごとの 項目（きょう あと いくつ の 合計を 出すため） */
   const unitItems = useMemo(() => {
     const m: Record<string, TrainingItem[]> = {};
-    if (!registry) return m;
     const learned = training.learned();
-    for (const u of openUnits) m[u.key] = trainingItems(registry, u.key, learned);
+    for (const u of openUnits) if (pack.ready.has(u.key)) m[u.key] = trainingItems(registry, u.key, learned);
     return m;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registry, openUnits, playing]);
+  }, [pack, openUnits, playing]);
   const unitInfo = useMemo(() => {
     const m: Record<string, { town: number; line: ReturnType<typeof unitStaminaLine> }> = {};
     for (const u of openUnits) {
       const town = Math.min(TOWN_CAP, classMode ? staminaForTown(status, u.key).town + (pendingTownBy[u.key] ?? 0) : localL?.towns[u.key] ?? 0);
       const ul = unitLeft(unitItems[u.key] ?? [], todayView, pendingItems, town, TOWN_CAP);
-      m[u.key] = { town, line: unitStaminaLine({ loading: (classMode && todayState !== 'ok') || !registry, left: ul.left, full: ul.full }) };
+      m[u.key] = { town, line: unitStaminaLine({ loading: (classMode && todayState !== 'ok') || !unitItems[u.key], left: ul.left, full: ul.full }) };
     }
     return m;
-  }, [openUnits, classMode, status, pendingTownBy, localL, unitItems, todayView, pendingItems, todayState, registry]);
+  }, [openUnits, classMode, status, pendingTownBy, localL, unitItems, todayView, pendingItems, todayState]);
 
   /** おまかせ：まだ たまる項目のうち、熟達していない・つづけて ノーミスが 少ないものから */
   const pickOmakase = useCallback((exclude?: string): TrainingItem | null => {
@@ -497,7 +527,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
   }
 
   /* ---------- といているところ ---------- */
-  if (playing && registry && unit) {
+  if (playing && unit && unitReady) {
     const left = remaining(playing.item);
     const isMastered = mastered(playing.item);
     const round = packRoundOf(playing.item, unit.key);
@@ -560,7 +590,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
   /* ---------- 単元を えらぶ／項目を えらぶ ---------- */
   const scopeDown = scopeReady && scopeUnavailable;
   const noUnits = scopeReady && !scopeUnavailable && units.length === 0;
-  const loadingUnits = !scopeReady || (!scopeDown && !registry && !packError);
+  const loadingUnits = !scopeReady;
   return (
     <div className="cw-screen min-h-[100dvh] h-[100dvh] flex flex-col" data-testid="training-screen">
       <ScreenBackdrop name="home" />
@@ -608,7 +638,7 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
           </Panel>
 
           {packError && <Notice tone="danger" icon="warn">もんだいを よみこめなかったよ。ネットを たしかめて、もういちど ひらいてね</Notice>}
-          {loadingUnits && !packError && <p className="text-center text-cw-14 py-6" style={{ color: 'var(--cw-fg-2)' }}>よみこみちゅう…</p>}
+          {loadingUnits && <p className="text-center text-cw-14 py-6" style={{ color: 'var(--cw-fg-2)' }}>よみこみちゅう…</p>}
           {noUnits && <Notice tone="reward" icon="lock" data-testid="training-no-units">{NO_UNITS_MESSAGE}</Notice>}
           {scopeDown && <Notice tone="reward" icon="lock" data-testid="training-unavailable">{SCOPE_UNAVAILABLE_MESSAGE}</Notice>}
 

@@ -14,15 +14,30 @@
  *     たりない            → やさしい案内（「単元アプリで れんしゅうすると たまるよ」）
  *     モードが閉じている   → kit の modeLockMessage（先生が閉じた・じゅぎょうの じかん）／番号ごとの停止は「せんせいと おはなししてね」
  *     通信できない         → 出撃しない（SANMON と同じ：sanmon_spend に とどかないと バトルは始まらない）
+ *     返事が おそい       → 10秒（NET.spendTimeout）で 打ち切って「サーバが こんでいるよ。もういちど おしてね」。**eventId は そのまま**。
+ *                            打ち切ったあとに とどいた返事は すてる（pending を 消さない・戦闘も はじめない）。もういちど おすと 同じ eventId で
+ *                            サーバが「もう 引いた」と 返すので 二重に 引かれず 出撃できる。
+ *   読み取り（モード・範囲）の 待ちも 上限つき（NET.gateReadTimeout）。2026-12-21（学級で サーバが こんで、返事に 36秒 かかり 待ちつづけた）。
  * サーバの関数は deps で差しかえられる（scripts/portalTest.ts）。
  */
 import { isModeOpen, isSchoolHoursLocked, modeLockMessage, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { CATWARS_MODE_KEY, CATWARS_SPEND_REASON } from './config';
 import { sortieStamina, shortageMessage, candidateTowns } from './stamina';
-import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE, type UnitScope } from './scope';
+import { NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE, SCOPE_ALL, type UnitScope } from './scope';
+import { NET } from './netPolicy';
 
 export const STUDENT_LOCK_MESSAGE = 'せんせいと おはなししてね';
 export const OFFLINE_MESSAGE = 'がっきゅうポータルに つながらないので、いまは 出撃できないよ。ネットに つながったら もういちど おしてね';
+export const BUSY_MESSAGE = 'サーバが こんでいるよ。もういちど おしてね';
+
+const TIMED_OUT = Symbol('timeout');
+/** p を ms まで 待つ。すぎたら TIMED_OUT（p は そのまま すすむが、返事は 使わない） */
+function within<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => resolve(TIMED_OUT), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
 
 type SpendResult = { ok: true; stamina: number } | { ok: false; stamina: number | null; message?: string };
 type ModesResult = { ok: true; modes: SanmonModes; offline?: boolean } | { ok: false; message?: string };
@@ -44,12 +59,14 @@ export interface GateDeps {
     status: () => Pick<SanmonStatus, 'stamina' | 'towns' | 'apps'>;
     spend: (townKey: string | null, cost: number) => boolean;
   };
+  /** 待ちの 上限（試験の 差しかえ。無ければ NET の 数） */
+  timeouts?: { spend?: number; read?: number; recheck?: number };
 }
 
 export type GateResult =
   | { ok: true; spent: false; units: string[] | null; local?: { townKey: string | null; cost: number } }
   | { ok: true; spent: true; eventId: string; townKey: string | null; stamina: number; units: string[] | null }
-  | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'scope' | 'unavailable'; message: string; modes?: SanmonModes };
+  | { ok: false; kind: 'stamina' | 'mode' | 'offline' | 'busy' | 'scope' | 'unavailable'; message: string; modes?: SanmonModes };
 
 /** 番号ごとの停止（PRISM で先生が番号を押す。サーバの sanmon_modes が _student_lock を付ける）。理由は出さない */
 export const studentLocked = (modes: SanmonModes | null | undefined): boolean =>
@@ -96,13 +113,19 @@ export function createSortieGate(deps: GateDeps) {
   async function run(input: SortieInput): Promise<GateResult> {
     const sid = deps.configured() ? deps.studentId() : null;
     // 名乗っている子で モードが まだ 読めていない（アプリを 開いた直後）：読む（kit の覚えで 通信は 30秒に 1回まで）。
-    // 読めないときは kit が 閉じた モード（_unavailable）を 返す
-    if (sid && !input.modes) {
-      const m = await deps.fetchModes(sid);
-      if (m.ok) input = { ...input, modes: m.modes };
-    }
-    // 出題の範囲（スタミナを使う前に。開いている単元が 1つも無ければ 出撃させない）
-    const scope = deps.unitScope ? await deps.unitScope() : null;
+    // 読めないときは kit が 閉じた モード（_unavailable）を 返す。
+    // 出題の範囲（スタミナを使う前に。開いている単元が 1つも無ければ 出撃させない）。
+    // 2つは いっしょに 読み、あわせて NET.gateReadTimeout まで 待つ
+    const readMs = deps.timeouts?.read ?? NET.gateReadTimeout;
+    const needModes = !!sid && !input.modes;
+    const [m, sc] = await Promise.all([
+      needModes ? within(deps.fetchModes(sid!), readMs) : null,
+      deps.unitScope ? within(deps.unitScope(), readMs) : null,
+    ]);
+    // 待ちきれなかった：名乗っている子は 閉じる（使わずに もういちど）。おためし・体験は 読めないときと 同じ（制限しない）
+    if (sid && (m === TIMED_OUT || sc === TIMED_OUT)) return { ok: false, kind: 'busy', message: BUSY_MESSAGE };
+    if (m && m !== TIMED_OUT && m.ok) input = { ...input, modes: m.modes };
+    const scope = sc === TIMED_OUT ? SCOPE_ALL : sc;
     const units = scope ? scope.open : null;
     if (sid && scope?.unavailable) {
       // 読めなくて 単元の 開け閉めが 分からない：スタミナを 使う前に 止める（閉じているモードの文が あれば それを先に）
@@ -132,15 +155,17 @@ export function createSortieGate(deps: GateDeps) {
     const st = sortieStamina(towns, input.status);
     const eventId = (pending ??= deps.newEventId());
     const reason = st.townKey ? `${CATWARS_SPEND_REASON}@${st.townKey}` : CATWARS_SPEND_REASON;
-    const r = await deps.spend(sid, eventId, st.cost, reason);
+    const r = await within(deps.spend(sid, eventId, st.cost, reason), deps.timeouts?.spend ?? NET.spendTimeout);
+    // 打ち切り：pending は のこす（同じ eventId で やりなおす）。あとで とどく 返事は 使わない
+    if (r === TIMED_OUT) return { ok: false, kind: 'busy', message: BUSY_MESSAGE };
     if (r.ok) {
       pending = null;
       return { ok: true, spent: true, eventId, townKey: st.townKey, stamina: r.stamina, units };
     }
     if (r.stamina == null) {
       // サーバに ことわられた（モードが閉じた）か、とどかなかった。モードを読みなおして見分ける
-      const m = await deps.fetchModes(sid);
-      if (m.ok) {
+      const m = await within(deps.fetchModes(sid), deps.timeouts?.recheck ?? NET.gateRecheckTimeout);
+      if (m !== TIMED_OUT && m.ok) {
         const lock = lockMessage(m.modes);
         if (lock) return { ok: false, kind: 'mode', message: lock, modes: m.modes };
       }
