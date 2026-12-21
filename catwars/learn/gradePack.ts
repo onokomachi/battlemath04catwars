@@ -5,12 +5,14 @@
  * 問題の作り方と解答画面は apps/<app>/（単元アプリの写し。SANMON と同じもの）。
  * ここは「単元（町）→ 出せる問題（ラウンド）」の対応だけを持つ。
  *
+ * 問題の部品は 単元（アプリ）ごとに 読む（apps/registryLoaders.ts。loadUnits）。apps/registry.ts（全部いり）は 画面から 読まない。
  * ゲーム本体はこのパックだけを見る。5年・6年は、パック（単元の一覧・apps の写し・カタログ）を足す。
  * 単元の一覧と分け方は kit の SANMON_UNITS と同じ（共通スタミナ・町のスタミナの鍵をそろえるため）。
  */
 import { CATALOGS, lookupSkill } from 'learning-app-kit/catalog';
 import { SANMON_UNITS } from 'learning-app-kit/sanmon';
 import type { AppRoundDef } from '../../apps/types';
+import { APP_ROUND_LOADERS } from '../../apps/registryLoaders';
 
 export type RoundRegistry = Record<string, Record<string, AppRoundDef>>;
 
@@ -119,35 +121,89 @@ export function buildPackRounds(registry: RoundRegistry): PackRound[] {
   return out;
 }
 
-let cache: { registry: RoundRegistry; rounds: PackRound[] } | null = null;
+/**
+ * 単元アプリの 解答画面が 無い項目（カタログには あるが 出せない）。小数の たし算・ひき算の 写し（apps/syousu の DECIMAL_ROUNDS）の
+ * レベル名が カタログの 項目名と ちがうため。buildPackRounds と 同じ一覧に なることを scripts/loadTest.ts が 見くらべる。
+ */
+const NO_ROUND_SKILLS = new Set(['addsub-add-basic', 'addsub-add-diff', 'addsub-sub-basic', 'addsub-sub-diff', 'addsub-sub-whole']);
+const skillIdCache = new Map<string, string[]>();
 
 /**
- * その単元の項目（skill_id）の一覧。パックを読みこんだあとは 出せる問題から、まだなら カタログから（ほぼ同じ）。
- * かけらの数え方（learn/shards.ts）で使う。
+ * その単元の項目（skill_id）の一覧＝出せる問題の 項目と 同じ（並びは カタログの順）。**カタログだけで 数える**（問題の部品を 読まない。
+ * ネコ部隊・出撃メンバーの 画面が 全単元を 読みこまないように。2026-12-21）。かけら（learn/shards.ts）・章の条件・わすれかけ が 使う。
  */
 export function unitSkillIds(unitKey: string): string[] {
-  if (cache) return cache.rounds.filter((r) => r.unitKey === unitKey).map((r) => r.skillId);
-  const u = PACK_UNITS.find((x) => x.key === unitKey);
-  if (!u) return [];
-  return (CATALOGS[u.appId]?.modules ?? [])
-    .filter((m) => !u.modules || u.modules.includes(m.module_id))
-    .flatMap((m) => m.skills.map((x) => x.skill_id))
-    .filter((id) => unitAccepts(unitKey, id));
+  let ids = skillIdCache.get(unitKey);
+  if (!ids) {
+    const u = PACK_UNITS.find((x) => x.key === unitKey);
+    ids = !u ? [] : [...new Set((CATALOGS[u.appId]?.modules ?? [])
+      .filter((m) => !u.modules || u.modules.includes(m.module_id))
+      .flatMap((m) => m.skills.map((x) => x.skill_id))
+      .filter((id) => unitAccepts(unitKey, id) && !NO_ROUND_SKILLS.has(id)))];
+    skillIdCache.set(unitKey, ids);
+  }
+  return [...ids];
 }
-/** 読みこみずみなら true（画面で「読みこんだら もう一度かぞえる」に使う） */
-export function packLoaded(): boolean { return cache !== null; }
-let loading: Promise<{ registry: RoundRegistry; rounds: PackRound[] }> | null = null;
 
-/** 解答画面は重いので、要るときにだけ読みこむ */
-export function loadPack(): Promise<{ registry: RoundRegistry; rounds: PackRound[] }> {
-  if (cache) return Promise.resolve(cache);
-  loading ??= import('../../apps/registry').then((m) => {
-    const registry = m.APP_ROUNDS as RoundRegistry;
-    cache = { registry, rounds: buildPackRounds(registry) };
-    return cache;
-  });
-  return loading;
+/* ---------- 問題は 単元（アプリ）ごとに 読む（2026-12-21） ---------- */
+
+export type Pack = { registry: RoundRegistry; rounds: PackRound[] };
+/** failed＝読めなかった（待ちきれなかった）単元の key。rounds には 入らない */
+export type PackLoad = Pack & { failed: string[] };
+export type RoundLoaders = Record<string, () => Promise<Record<string, AppRoundDef>>>;
+
+let loaders: RoundLoaders = APP_ROUND_LOADERS;
+let loaded: RoundRegistry = {};
+const jobs = new Map<string, Promise<void>>();
+
+/** 1つの置き場（apps の鍵）を 読む。読めたら 覚える。**失敗は 覚えない**（つぎに もういちど 読みに いく） */
+function loadRegKey(key: string): Promise<void> {
+  if (loaded[key]) return Promise.resolve();
+  let p = jobs.get(key);
+  if (!p) {
+    p = Promise.resolve()
+      .then(() => loaders[key]!())
+      .then((rounds) => { loaded[key] = rounds; });
+    jobs.set(key, p);
+    const done = () => { if (jobs.get(key) === p) jobs.delete(key); };
+    p.then(done, done);
+  }
+  return p;
 }
+const regKeysOfUnit = (u: PackUnit): string[] => REG_KEYS[u.appId] ?? [u.appId];
+
+/**
+ * その単元のぶんだけ 読む。ぜんぶ 読めるか 失敗が 決まるまで 待つ（はやい単元に 出題が かたよらないように、途中では 返さない）。
+ * softMs を 渡すと：その時間が すぎて 1つでも 読めていれば、読めた単元だけで 返す（回線が 止まった ときに ずっと 待たせない。のこりは failed）。
+ */
+export function loadUnits(unitKeys: readonly string[], softMs?: number): Promise<PackLoad> {
+  const units = PACK_UNITS.filter((u) => unitKeys.includes(u.key));
+  const ready = (u: PackUnit) => regKeysOfUnit(u).every((k) => !!loaded[k]);
+  const snapshot = (): PackLoad => {
+    const ok = new Set(units.filter(ready).map((u) => u.key));
+    const registry = { ...loaded };
+    return { registry, rounds: buildPackRounds(registry).filter((r) => ok.has(r.unitKey)), failed: units.filter((u) => !ok.has(u.key)).map((u) => u.key) };
+  };
+  return new Promise((resolve) => {
+    let done = false;
+    let late = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(snapshot()); };
+    const each = units.map((u) => Promise.all(regKeysOfUnit(u).map(loadRegKey)).then(() => { if (late) finish(); }, () => {}));
+    void Promise.all(each).then(finish);
+    if (softMs) timer = setTimeout(() => { late = true; if (units.some(ready)) finish(); }, softMs);
+  });
+}
+
+/** 全単元を 読む（試験・くんれんじょう の 全部の一覧用）。1つでも 読めなければ 失敗にする */
+export async function loadPack(): Promise<Pack> {
+  const p = await loadUnits(PACK_UNITS.map((u) => u.key));
+  if (p.failed.length) throw new Error(`pack load failed: ${p.failed.join(',')}`);
+  return { registry: p.registry, rounds: p.rounds };
+}
+
+/** 試験の差しかえ（null で もとにもどす。読んだ覚えも すてる） */
+export function __setRoundLoadersForTest(l: RoundLoaders | null): void { loaders = l ?? APP_ROUND_LOADERS; loaded = {}; jobs.clear(); }
 
 /** 報酬の重み（0.75〜1.45）。むずかしい項目ほど多い。かんたんな項目だけの周回を得にしない */
 export function rewardWeight(difficulty: number): number {

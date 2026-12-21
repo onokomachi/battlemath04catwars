@@ -26,6 +26,7 @@ import { useCollectionStore } from '../store/useCollectionStore';
 import { refreshCollection } from '../collection/record';
 import { CAPSULE_RULES } from '../collection/stickers';
 import { sfx } from '../utils/audioEngine';
+import { loadUnits } from '../learn/gradePack';
 import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope, ensureScope } from '../portal/usePortal';
 import { narrowToScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
@@ -76,6 +77,18 @@ import {
 
 const font = { fontFamily: 'var(--cw-font)' };
 // 戦闘・基地・出撃のじゅんび・収集・くんれんじょうなどの 画面は、ひらくときに はじめて 読みこむ（lazyScreen。ホームだけ 先に出す）
+/** 端末の「データ節約」 */
+const savingData = (): boolean => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+/** delayMs の あと、ひまな ときに 1回 やる。もどり値で とりやめ */
+function whenIdle(fn: () => void, delayMs: number): () => void {
+  let idle: number | null = null;
+  const t = setTimeout(() => {
+    if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(fn, { timeout: 2_000 });
+    else fn();
+  }, delayMs);
+  return () => { clearTimeout(t); if (idle !== null) window.cancelIdleCallback(idle); };
+}
+
 const FormationScreen = lazyScreen(() => import('./army/FormationScreen').then((m) => m.FormationScreen));
 const BattleScene = lazyScreen(() => import('./game/BattleScene').then((m) => m.BattleScene));
 const StageSelectScreen = lazyScreen(() => import('./game/StageSelectScreen').then((m) => m.StageSelectScreen));
@@ -233,6 +246,11 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
   /** なかまの 基地の 戦闘の 結果画面に出す（その戦いで まちがえずに といた数） */
   const [friendPerfect, setFriendPerfect] = useState(0);
   const [sortieBusy, setSortieBusy] = useState(false);
+  /** 出撃の はじめの 画面（章えらび・出撃メンバー）の ファイルを、ホームが 落ちついたら 読んでおく（「データ節約」では しない） */
+  useEffect(() => {
+    if (view !== 'home' || savingData()) return;
+    return whenIdle(() => { void StageSelectScreen.preload().then(FormationScreen.preload); }, 1_200);
+  }, [view]);
   const [sortieMsg, setSortieMsg] = useState<string | null>(null);
   /** 出撃を ことわられた わけが スタミナの たりなさか（陣地づくりに「くんれんじょうへ」を 出す） */
   const [sortieShort, setSortieShort] = useState(false);
@@ -267,6 +285,19 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
     ? patrolPick.units
     : territoryPick ? (territoryPick.legend ? LEGEND_BY_ID[territoryPick.legend.id].regions : [territoryPick.key])
     : isChapterRun && chapterRegions.keys.length > 0 ? chapterRegions.keys : undefined;
+
+  // 先読み（2026-12-21）：出撃メンバー → 陣地づくりと 戦闘の ファイル／陣地づくり → 戦闘の ファイル、つぎに その戦いの 問題。
+  // 読むのは つぎに かならず 要る ぶんだけ（問題は 出る 単元だけ）。順は「次の画面 → 問題」
+  const prepUnitSig = view === 'prep' ? (sortieUnits ?? quizSubtopics).filter((k) => !dueScope || dueScope.includes(k)).join(',') : '';
+  useEffect(() => {
+    if (view === 'formation') return whenIdle(() => { void BaseBuilder.preload().then(BattleScene.preload); }, 0);
+    if (view !== 'prep') return;
+    let on = true;
+    const cancel = whenIdle(() => { void BattleScene.preload().then(() => { if (on && prepUnitSig) void loadUnits(prepUnitSig.split(',')); }); }, 0);
+    return () => { on = false; cancel(); };
+  }, [view, prepUnitSig]);
+  // 戦闘に はいったら（作戦せつめいを 読んでいる あいだに）その戦いの 問題を 読む
+  useEffect(() => { if (view === 'battle' && quizSubtopics.length) void loadUnits(quizSubtopics); }, [view, quizSubtopics]);
 
   /** 出撃の関門。ここだけが battleTicket を作る */
   const beginBattle = async (chapterId: string) => {

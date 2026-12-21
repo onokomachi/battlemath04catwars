@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppRoundHost } from '../../learn/AppRoundHost';
-import { loadPack, rewardWeight, PACK_UNITS, type PackRound, type RoundRegistry } from '../../learn/gradePack';
+import { loadUnits, rewardWeight, PACK_UNITS, type PackRound, type Pack } from '../../learn/gradePack';
+import { NET } from '../../portal/netPolicy';
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
 import { swapEnemyCount } from '../../learn/swap';
@@ -92,8 +93,25 @@ export const ProblemCards: React.FC<Props> = ({
   const outOfCards = cardsLeft === 0;
   const addMiss = useReviewStore((s) => s.addMiss);
   const clearOne = useReviewStore((s) => s.clearOne);
-  const [pack, setPack] = useState<{ registry: RoundRegistry; rounds: PackRound[] } | null>(null);
-  useEffect(() => { let on = true; void loadPack().then((p) => { if (on) setPack(p); }); return () => { on = false; }; }, []);
+  // この戦いで 出る 単元の ぶんだけ 読む。ぜんぶ 決まってから 手札を 配る（はやい 単元に かたよらせない）。
+  // 読めなかった単元は のぞく。全部 だめなら 知らせて「もういちど」
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [packFailed, setPackFailed] = useState(false);
+  const [packTry, setPackTry] = useState(0);
+  const unitSig = unitKeys.join(',');
+  useEffect(() => {
+    let on = true;
+    setPackFailed(false);
+    void loadUnits(unitKeys, NET.packWait).then((p) => {
+      if (!on) return;
+      if (p.rounds.length === 0 && p.failed.length > 0) setPackFailed(true);
+      else setPack(p);
+    });
+    return () => { on = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unitSig, packTry]);
+  const packWaiting = !pack && !packFailed;
+  const retryPack = () => { sfx.tap?.(); setPackTry((n) => n + 1); };
 
   const pool = useMemo(() => {
     if (!pack) return [];
@@ -256,7 +274,8 @@ export const ProblemCards: React.FC<Props> = ({
             </span>
           </button>
         )}
-        {!pack && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>よみこみ中…</div>}
+        {packWaiting && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>よみこみ中…</div>}
+        {packFailed && <PackFailed onRetry={retryPack} />}
         {pack && pool.length === 0 && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>出せる問題がありません</div>}
         {!outOfCards && (
           <div className="grid grid-cols-3 gap-1.5">
@@ -311,7 +330,8 @@ export const ProblemCards: React.FC<Props> = ({
             </button>
           )}
         </div>
-        {!pack && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14 pointer-events-auto self-start" style={{ color: 'var(--cw-fg-2)' }}>よみこみ中…</div>}
+        {packWaiting && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14 pointer-events-auto self-start" style={{ color: 'var(--cw-fg-2)' }}>よみこみ中…</div>}
+        {packFailed && <div className="pointer-events-auto self-start"><PackFailed onRetry={retryPack} /></div>}
         {pack && pool.length === 0 && <div className="cw-panel rounded-cw-md px-3 py-2 text-cw-14 pointer-events-auto self-start" style={{ color: 'var(--cw-fg-2)' }}>出せる問題がありません</div>}
         <div className="flex gap-1.5 pointer-events-auto">
           {!outOfCards && hand.map((c, i) => c && (
@@ -388,6 +408,14 @@ export const ProblemCards: React.FC<Props> = ({
     </>
   );
 };
+
+/** 問題の部品が 1つも 読めなかった（回線）：もういちど。何度 やっても だめなら「たいきゃく」で もどれる */
+const PackFailed: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
+  <div className="cw-panel rounded-cw-md px-3 py-2 flex items-center gap-2 flex-wrap" data-testid="pack-failed" role="status">
+    <span className="text-cw-14 font-bold leading-snug" style={{ color: 'var(--cw-fg)' }}>もんだいを よみこめなかったよ</span>
+    <Button variant="primary" size="sm" className="min-h-[44px]" data-testid="pack-retry" onClick={onRetry}>もういちど</Button>
+  </div>
+);
 
 /** 期限が来た項目の しるし（戦闘の問題カード）。12px・色は ネコの側（オレンジ） */
 const DueChip: React.FC<{ kind: 'forgetting' | 'weak'; className?: string }> = ({ kind, className = '' }) => (

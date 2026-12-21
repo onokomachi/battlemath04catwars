@@ -19,6 +19,8 @@ import { CampaignChapter } from '../data/campaign';
 import { sfx } from '../utils/audioEngine';
 import { Button, Chip, FacilityImg, Icon, Panel, ScrollFade, StatPill, TitleBar } from './ui';
 import { usePortraitPhone } from '../utils/usePortraitPhone';
+import { useSlow } from '../utils/useSlow';
+import { NET } from '../portal/netPolicy';
 
 // 陣地に置ける施設（コアは必須・いつも1つ）／戦場には出ないが、持っていると はたらく施設
 const PLACEABLE: BuildingType[] = PLACEABLE_FACILITIES;
@@ -67,6 +69,8 @@ interface Props {
  */
 export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proceedSlot, proceedBusy, enemyBase, onLayoutEdited }) => {
   useFirstVisitGuide('base');
+  /** 出撃の関門に 3秒 いじょう 聞いているとき（ボタンの字を かえて 止まっていないと 分かるように） */
+  const slow = useSlow(!!proceedBusy, NET.spendSlowNote);
   /** スマホ縦：注釈は 1行の 小さな 札に まとめ・盤面は 自陣のまわりだけ 大きく・施設カードは 小さく・出撃ボタンは 下に 固定（2026-12-15。docs/UI_STYLE.md §11） */
   const phone = usePortraitPhone();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -450,7 +454,9 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
             {proceedSlot}
             <Button variant="primary" size={phone ? 'lg' : 'xl'} fullWidth className="mb-1 min-[900px]:max-[1199px]:!text-cw-16 min-[900px]:max-[1199px]:!px-3" disabled={proceedBusy} data-testid="sortie-go"
               onClick={() => { if (proceedBusy) return; sfx.select(); onProceed(); }}>
-              <Icon name="sortie" size={30} />{proceedBusy ? 'じゅんびちゅう…' : 'この陣地で 出撃！'}
+              {slow
+                ? <span className="text-cw-16 leading-tight text-center"><span className="inline-block">サーバと&nbsp;</span><span className="inline-block">はなしちゅう…</span></span>
+                : <><Icon name="sortie" size={30} />{proceedBusy ? 'じゅんびちゅう…' : 'この陣地で 出撃！'}</>}
             </Button>
           </div>
         )}
