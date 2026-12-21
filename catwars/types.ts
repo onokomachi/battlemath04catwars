@@ -82,6 +82,11 @@ export interface BattleEntity {
    */
   focusId?: string | null;
   isHidden?: boolean; // For traps
+  /**
+   * くりかえし 発動する 電撃トラップだけ（data/trapCycle.ts。それ以外は 無い）。
+   * とびだし中（isHidden=false）＝もぐる tick／もぐり中（isHidden=true）＝じゅうでんが おわる tick。
+   */
+  trapUntil?: number;
   /** 敵の種類（EnemyUnitKind）。特別なきまり（盾・回復・自爆・空中）の判定に使う。絵は subType */
   kind?: string;
   /** ボスのシールドの残り枚数。1枚でもあると、うけるダメージは1割。復習の問題を解くと1枚われる */

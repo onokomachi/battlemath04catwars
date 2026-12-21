@@ -119,7 +119,7 @@ export const STICKERS: StickerDef[] = [
   r('st-alien', 'なぞの うちゅうせいぶつ', '👾', '#c084fc', 'ときどき 戦場に まよいこむ。', charSpriteByName('alien-1')),
   r('st-core', 'ネコ軍団の コア', '🏰', '#22d3ee', 'これが こわれると まけ。', `${SP}/town-hall.png`),
   r('st-cannon', 'ほうだい', '🎯', '#f87171', 'とおくまで とどく まもりの かなめ。', `${SP}/cannon.png`),
-  r('st-tesla', 'でんげき トラップ', '⚡', '#67e8f9', 'かくれていて、ちかづくと ビリッ。', `${SP}/hidden-tesla.png`),
+  r('st-tesla', 'でんげき トラップ', '⚡', '#67e8f9', 'ちかづくと ビリッ。じゅうでんして なんども とびだす。', `${SP}/hidden-tesla.png`),
   r('st-plant', 'はつでんしょ', '🔌', '#a3e635', 'エネルギーを つくる 施設。', `${SP}/gold-mine.png`),
   r('st-barracks', 'へいしゃ', '🏠', '#fbbf24', 'あたらしい なかまが やってくる。', `${SP}/barracks.png`),
   r('st-camp', 'キャンプ', '⛺', '#4ade80', 'じゅもんの じゅんびを する ばしょ。', `${SP}/army-camp.png`),

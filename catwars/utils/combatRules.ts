@@ -82,6 +82,13 @@ export function hasLineOfSight(
   return true;
 }
 
+/** 防衛施設の こうげきが とどくか（射程の 中・壁で さえぎられて いない） */
+export function canShoot(building: BattleEntity, h: BattleEntity, wallCells: Set<string>): boolean {
+  if (Math.hypot(h.x - building.x, h.y - building.y) > building.attackRange) return false;
+  // 飛行している相手は壁のむこうでも見える（＝壁でかくれられない）
+  return isFlying(h.subType) || hasLineOfSight(building.x + 0.5, building.y + 0.5, h.x + 0.5, h.y + 0.5, wallCells);
+}
+
 /**
  * 防衛施設が撃つべき相手を選ぶ。
  *   1. 射程内、かつ壁で遮られていない相手だけを候補にする
@@ -93,19 +100,13 @@ export function pickDefenseTarget(
   hostiles: BattleEntity[],
   wallCells: Set<string>,
 ): BattleEntity | null {
-  const bx = building.x + 0.5;
-  const by = building.y + 0.5;
-
   let best: BattleEntity | null = null;
   let bestAggro = -Infinity;
   let bestDist = Infinity;
 
   for (const h of hostiles) {
-    if (h.hp <= 0) continue;
+    if (h.hp <= 0 || !canShoot(building, h, wallCells)) continue;
     const d = Math.hypot(h.x - building.x, h.y - building.y);
-    if (d > building.attackRange) continue;
-    // 飛行している相手は壁のむこうでも見える（＝壁でかくれられない）
-    if (!isFlying(h.subType) && !hasLineOfSight(bx, by, h.x + 0.5, h.y + 0.5, wallCells)) continue;
 
     const a = aggroWeight(h.subType);
     if (a > bestAggro || (a === bestAggro && d < bestDist)) {

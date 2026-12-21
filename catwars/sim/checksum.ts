@@ -51,6 +51,8 @@ export function stateChecksum(state: SimState): number {
     h = foldInt(h, e.lastAttack);
     // ボスのシールド（ふくしゅうで われる）。0 のときは足さない（前のチェックサムと同じになるように）
     if (e.shield) h = foldInt(h, e.shield);
+    // くりかえす 電撃トラップの 時計と もぐり中か（無い entity は 足さない＝前の チェックサムと 同じ）
+    if (e.trapUntil !== undefined) { h = foldInt(h, e.trapUntil); h = foldInt(h, e.isHidden ? 1 : 0); }
   }
 
   for (const pid of ['P1', 'P2'] as const) {
