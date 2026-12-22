@@ -503,7 +503,7 @@ export const STAGE_PRESSURE: Record<string, number> = {
  * ふつうの 後半（上の 数）を そのまま かけると 正確さの 差（げきむず）が 出なく なる＝第5〜8章は 前の 数の まま。
  */
 export const STAGE_PRESSURE_UPPER_TIERS: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.23, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
 };
 /** その章・その段の 倍率（ふつう＝STAGE_PRESSURE・むずかしい／げきむず＝STAGE_PRESSURE_UPPER_TIERS） */
 export const stagePressureFor = (chapterId: string, tier: 'normal' | 'hard' | 'extreme' = 'normal'): number =>
