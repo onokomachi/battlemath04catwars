@@ -15,6 +15,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { CHARACTER_BY_ID, getCharacterSprite, stageForLevel } from '../../data/characters';
+import { RarityChip } from '../army/RarityChip';
 import { useArmyStore } from '../../store/useArmyStore';
 import { useLegendStore } from '../../store/useLegendStore';
 import { useTerritoryStore } from '../../store/useTerritoryStore';
@@ -79,7 +80,8 @@ const LegendCard: React.FC<{ def: LegendDef; locked: boolean; lockReason?: strin
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-cw-16 font-cw-pop leading-tight" style={{ color: 'var(--cw-fg)' }} data-testid="legend-name">{def.name}</span>
-            {st === 3 ? <Chip tone="reward" data-testid="legend-joined"><Icon name="star" size={16} />なかま</Chip> : <Chip tone="rare">伝説</Chip>}
+            <RarityChip rarity="legend" />
+            {st === 3 && <Chip tone="reward" data-testid="legend-joined"><Icon name="star" size={16} />なかま</Chip>}
           </div>
           <div className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>{def.tagline}</div>
           <div className="text-cw-12 mt-0.5" style={{ color: 'var(--cw-fg-2)' }}>{famName(def.fam)}・{quirkNames(def)}</div>
@@ -304,6 +306,7 @@ export const LegendDex: React.FC = () => {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-cw-14 font-extrabold" style={{ color: 'var(--cw-fg)' }}>{legendNameOf(legends, d.id)}</span>
+                  {met && <RarityChip rarity="legend" />}
                   {phase === 'joined' ? <Chip tone="reward">なかま</Chip> : met ? <Chip tone="rare">出会った</Chip> : null}
                 </div>
                 {met ? (
