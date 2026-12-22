@@ -4,6 +4,7 @@ import { loadUnits, rewardWeight, PACK_UNITS, type PackRound, type Pack } from '
 import { NET } from '../../portal/netPolicy';
 import { sfx } from '../../utils/audioEngine';
 import { useReviewStore } from '../../store/useReviewStore';
+import { guideArt } from '../../guide/guides';
 import { swapEnemyCount } from '../../learn/swap';
 import { pickWeighted, itemMastered, weightOfItem } from '../../learn/weakFirst';
 import { readMasteryInput } from '../../learn/chapterMastery';
@@ -58,6 +59,8 @@ interface Props {
    * むずかしさは カードの 上の 色つきの 横長ラベル・⚡は 大きく・単元名／項目名は 2行まで（ことばの きれめで）。押したあとの 動きは 今までどおり
    */
   strip?: boolean;
+  /** 1問も ひらいていない まま 15びょう：やさしい カードを 光らせて 案内役が「まず 1もん とこう」（札の 中身を かえるだけ） */
+  firstNudge?: boolean;
   /**
    * パトロール（2026-12-15）：この項目（dueKey 形式「appId|skillId」）の 問題だけを 出す。解いた カードは 引きなおさない（1項目 1まい）。
    * 無ければ いつもどおり。しぼった 結果が 空なら 単元の 問題ぜんぶ。
@@ -85,7 +88,7 @@ export const DUE_PICK_RATE = 0.4;
 export const comboMultiplier = (n: number): number => Math.min(2.0, 1 + (Math.max(1, n) - 1) * 0.2);
 
 export const ProblemCards: React.FC<Props> = ({
-  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false, focus, weakFirst = false,
+  unitKeys, baseReward, poor, onOpenChange, onReward, onAnswered, shieldLayers = 0, onShieldBreak, cardLimit = null, onSwap, strip = false, focus, weakFirst = false, firstNudge = false,
 }) => {
   /** 答えを出した カードの数（シールドの カードは数えない） */
   const [usedCards, setUsedCards] = useState(0);
@@ -248,9 +251,11 @@ export const ProblemCards: React.FC<Props> = ({
         style={{ order: 2, background: 'var(--cw-surface-strong)', borderTop: '3px solid var(--cw-ink)', boxShadow: '0 -4px 0 var(--cw-ink)' }}>
         {/* 右の すみの「ぜんたいを 見る」（PinchZoomLayer）と かさならないよう 右を あけ、はみ出す ときは 上へ 折りかえす */}
         <div className="absolute left-2 right-[136px] bottom-full mb-1 flex flex-wrap-reverse items-center gap-1.5 pointer-events-none z-[70]">
+          {firstNudge ? <FirstNudge /> : (
           <span className="cw-chip" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
             といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
           </span>
+          )}
           {cardsLeft !== null && (
             <span data-testid="cards-left" className="cw-chip cw-tone-danger" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-danger)', minHeight: 28 }}>
               <span>のこり {cardsLeft} まい</span>
@@ -282,7 +287,8 @@ export const ProblemCards: React.FC<Props> = ({
             {hand.map((c, i) => c && (
               <button key={`${i}-${c.unitKey}-${c.skillId}`} type="button" onClick={() => open(i)}
                 data-band={BANDS[i].band} data-unit={c.unitKey}
-                className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} flex flex-col overflow-hidden min-w-0 min-h-[104px]`}>
+                data-nudge={firstNudge && i === 0 ? '1' : undefined}
+                className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} ${firstNudge && i === 0 ? 'cw-first-nudge' : ''} flex flex-col overflow-hidden min-w-0 min-h-[104px]`}>
                 {/* 上の 色つきの 横長ラベル（むずかしさ。横書き 1行） */}
                 <span className="block w-full px-1 py-1 text-cw-12 font-extrabold text-center whitespace-nowrap"
                   style={{ background: 'var(--tone-bg)', color: 'var(--tone)', boxShadow: 'inset 0 -1px 0 var(--cw-line)' }}>{BANDS[i].label}</span>
@@ -303,9 +309,11 @@ export const ProblemCards: React.FC<Props> = ({
       <div className="absolute z-[60] flex flex-col gap-1.5 pointer-events-none" data-testid="hand" data-guide="cards"
         style={{ left: 10, right: 72, bottom: 'calc(var(--cw-hotbar-h, 150px) + 10px)' }}>
         <div className="flex items-stretch gap-1.5 flex-wrap pointer-events-auto">
+          {firstNudge ? <FirstNudge className="self-center" /> : (
           <span className="cw-chip self-center" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 28 }}>
             といて <Icon name="energy" size={16} /> を ためよう{combo >= 1 && <><Icon name="streak" size={16} /><b className="font-cw-num">{combo}</b></>}
           </span>
+          )}
           {cardsLeft !== null && (
             <span data-testid="cards-left" className="cw-chip cw-tone-danger self-center" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-danger)', minHeight: 28 }}>
               <span>のこり {cardsLeft} まい</span>
@@ -337,7 +345,8 @@ export const ProblemCards: React.FC<Props> = ({
           {!outOfCards && hand.map((c, i) => c && (
             <button key={`${i}-${c.unitKey}-${c.skillId}`} type="button" onClick={() => open(i)}
               data-band={BANDS[i].band} data-unit={c.unitKey}
-              className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} text-left px-3 py-1.5 min-h-[60px] flex-1 min-w-0 max-w-[260px]`}>
+              data-nudge={firstNudge && i === 0 ? '1' : undefined}
+              className={`cw-card cw-press cw-tone-${BANDS[i].tone} ${poor ? 'cw-card-on cw-nudge' : ''} ${firstNudge && i === 0 ? 'cw-first-nudge' : ''} text-left px-3 py-1.5 min-h-[60px] flex-1 min-w-0 max-w-[260px]`}>
               <span className="flex items-center justify-between gap-2">
                 <span className="text-cw-12 font-extrabold" style={{ color: 'var(--tone)' }}>{BANDS[i].label}</span>
                 {dueOf(c) && <DueChip kind={dueOf(c)!} />}
@@ -426,3 +435,16 @@ const DueChip: React.FC<{ kind: 'forgetting' | 'weak'; className?: string }> = (
 
 /** 星（★1〜3）は data/rewards.ts（進み方の計算と同じもの） */
 export { starsFor } from '../../data/rewards';
+
+/** 案内役の ひとこと「まず 1もん とこう」。「といて ⚡ を ためよう」の 札の 場所に 出す（新しい 帯を 足さない） */
+const FirstNudge: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const [src, fallback] = guideArt('smile');
+  return (
+    <span data-testid="first-nudge" role="status" className={`cw-chip cw-enter pointer-events-none ${className}`}
+      style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', minHeight: 36, boxShadow: '0 0 0 3px var(--cw-growth)' }}>
+      <img src={src} alt="スケにゃん" draggable={false} width={32} height={32} style={{ width: 32, height: 32, objectFit: 'contain' }}
+        onError={(ev) => { const el = ev.currentTarget; if (!el.dataset.fallback) { el.dataset.fallback = '1'; el.src = fallback; } }} />
+      まず 1もん とこう
+    </span>
+  );
+};

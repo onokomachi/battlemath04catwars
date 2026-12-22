@@ -8,14 +8,13 @@ import { SAVE_KEYS } from '../../portal/saveKeys';
 import { TerrainLayer } from './TerrainLayer';
 import { TrapBurrowed } from './TrapBurrowed';
 import { FxLayer, FxBriefing } from './FxParts';
-import type { FxDef } from '../../data/gimmicks';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
 import { SimRunner, LocalCommandProvider } from '../../sim/runner';
 import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, playerOf, SimInit } from '../../sim/simulate';
 import { buildSimConfig } from '../../sim/setup';
 import { stateChecksum } from '../../sim/checksum';
-import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS, TEAM_OF } from '../../sim/types';
+import { SimCommand, SimEvent, SimConfig, SimState, PlayerId, TICK_MS, TEAM_OF } from '../../sim/types';
 import { quickDeployCell, laneOf } from '../../utils/quickDeploy';
 import type { LockstepSession, LockstepStatus } from '../../net/lockstep';
 import { ProblemCards, starsFor } from './ProblemCards';
@@ -31,6 +30,8 @@ import { refreshCollection } from '../../collection/record';
 import { unitDexKey, bossDexKey } from '../../collection/dex';
 import { bossSprite, enemyUnitSprite, enemySubtypeArt, ENEMY_FALLBACK_SPRITE } from '../../data/enemySprites';
 import { unitDrawSize, commanderDrawSize, UNIT_FOOT } from '../../utils/drawSize';
+import { lossHint, fxThatTook, type LossFacts } from '../../utils/lossHint';
+import type { FxDef } from '../../data/gimmicks';
 import { GainsSummary, type Gains } from '../collection/CollectionParts';
 import { sfx } from '../../utils/audioEngine';
 import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore';
@@ -64,6 +65,8 @@ const IN_BATTLE_BUILD_COSTS: Partial<Record<BuildingType, number>> = {
   [BuildingType.ARMY_CAMP]: 80,
 };
 const IN_BATTLE_BUILD_OPTIONS: BuildingType[] = [BuildingType.WALL, BuildingType.CANNON, BuildingType.ARMY_CAMP];
+/** 1問も ひらかないまま これだけ 戦いが すすんだら 「まず 1もん とこう」 */
+const FIRST_NUDGE_MS = 15000;
 
 // 兵士subType + 進化段階 → スプライトURL（図鑑系統にマップ）
 const troopSpriteUrl = (subType: string, stage: 1 | 2 | 3 = 1): string | null => {
@@ -221,6 +224,17 @@ export const BattleScene: React.FC<Props> = ({
   // ── 図鑑（CW-4c）：見た敵・たおした敵を 盤上の出入りから拾う（sim の外。sim には手を入れない）──
   const dexSeenRef = useRef<Set<string>>(new Set(isPvp || expedition ? [] : [bossDexKey(chapter.id)]));
   const dexAliveRef = useRef<Map<string, { key: string; x: number; y: number; kamikaze: boolean }>>(new Map());
+  /** 負けたあとの ひとことヒントの 材料（画面の 側だけで 数える。sim は 読むだけ） */
+  const lossRef = useRef({
+    own: new Map<string, { x: number; y: number; sub: string }>(),
+    hits: [] as { d: FxDef; x: number; y: number; tick: number }[],
+    fxLost: new Map<string, { name: string; kind: string; lost: number }>(),
+    flyerSeen: false,
+    guardSeen: false,
+  });
+  /** 1問も ひらかずに たたかいが 15びょう すすんだら「まず 1もん とこう」（1戦に 1回） */
+  const nudgeRef = useRef({ runMs: 0, opened: false, shown: false });
+  const [firstNudge, setFirstNudge] = useState(false);
   const dexDefeatedRef = useRef<Record<string, number>>({});
   const shieldsBrokenRef = useRef(0);
   const coinsAtStartRef = useRef(useCollectionStore.getState().coinsTotal);
@@ -313,6 +327,20 @@ export const BattleScene: React.FC<Props> = ({
   const battleResult: 'WIN' | 'LOSE' | null =
     simState.result === null ? null : simState.result === localPlayer ? 'WIN' : 'LOSE';
   const battleStarted = simState.started;
+  const lossFacts = (): LossFacts => {
+    const deployed = me.deployedFamilies;
+    return {
+      answered: quizStatsRef.current.answered,
+      fx: [...lossRef.current.fxLost.values()],
+      flyerSeen: lossRef.current.flyerSeen,
+      airReached: deployed.some(f => isFlying(f) || (runner.cfg.unitStats.P1[f]?.attackRange ?? 0) >= 2),
+      guardSeen: lossRef.current.guardSeen,
+      magicDeployed: deployed.includes('magic'),
+      magicOwned: formation.includes('magic') || useProgressStore.getState().permanentUnlocks.includes('magic'),
+      deployed: deployed.length,
+      energyLeft: me.energy,
+    };
+  };
   // 案内役（スケにゃん）：はじめての戦闘で ブリーフィングが 閉じたあと 戦い方を 説明する。出ているあいだは 戦闘を とめる
   const guideOpen = useGuideStore((g) => g.active !== null);
   useFirstVisitGuide('sortie', !isPvp && !briefingOpen && !battleResult);
@@ -483,6 +511,40 @@ export const BattleScene: React.FC<Props> = ({
     }
   };
 
+  /** いなくなった じぶんの ネコが しかけの 範囲に いたかを 数える（負けたあとの ヒント用） */
+  const trackOwn = (state: SimState, events: SimEvent[]) => {
+    const t = lossRef.current;
+    const defs = runnerRef.current!.cfg.stageFx ?? [];
+    for (const ev of events) {
+      if (ev.type !== 'FX_HIT') continue;
+      const d = defs.find(x => x.id === ev.defId);
+      if (d && d.kind === 'strike') t.hits.push({ d, x: ev.x, y: ev.y, tick: state.tick });
+    }
+    t.hits = t.hits.filter(h => state.tick - h.tick <= 10);
+    const now = new Set<string>();
+    for (const e of state.entities) {
+      if (e.type !== 'TROOP') continue;
+      if (e.team === 'DEFENDER') {
+        if (e.kind === 'flyer') t.flyerSeen = true;
+        if (e.kind === 'guard') t.guardSeen = true;
+      }
+      if (e.team !== 'ATTACKER') continue;
+      now.add(e.id);
+      t.own.set(e.id, { x: e.x, y: e.y, sub: e.subType });
+    }
+    let aliens: { x: number; y: number }[] | null = null;
+    for (const [id, v] of t.own) {
+      if (now.has(id)) continue;
+      t.own.delete(id);
+      aliens ??= state.entities.filter(n => n.team === 'NEUTRAL' && n.subType === ALIEN_STATS.subType);
+      const def = fxThatTook(v, { defs, strikes: t.hits, active: state.fx.active, aliens });
+      if (!def) continue;
+      const tally = t.fxLost.get(def.name) ?? { name: def.name, kind: def.kind, lost: 0 };
+      tally.lost += 1;
+      t.fxLost.set(def.name, tally);
+    }
+  };
+
   // ── メインループ（固定タイムステップ）──
   const pvpRef = useRef(pvp);
   pvpRef.current = pvp;
@@ -513,7 +575,13 @@ export const BattleScene: React.FC<Props> = ({
         }
         const res = r.advance(dt, session ?? providerRef.current);
         if (res.events.length > 0) applyEvents(res.events);
-        if (res.ticks > 0 && !session) trackEnemies(r.state.entities);
+        if (res.ticks > 0 && !session) { trackEnemies(r.state.entities); trackOwn(r.state, res.events); }
+        if (!session) {
+          // 戦いが 動いている 時間だけ 数える（タブを はなれた ぶんは 数えすぎない）
+          const n = nudgeRef.current;
+          n.runMs += Math.min(dt, 250);
+          if (n.runMs >= FIRST_NUDGE_MS && !n.opened && !n.shown) { n.shown = true; setFirstNudge(true); }
+        }
         if (session) {
           session.recordChecksum(r.tick, stateChecksum(r.state));
           session.prune(r.tick);
@@ -920,7 +988,8 @@ export const BattleScene: React.FC<Props> = ({
            weakFirst={weakFirst}
            baseReward={Math.round(QUIZ_BASE_REWARD * (1 + (isPvp ? 0 : buffVal('GOLD_BOOST')) / 100))}
            poor={Math.floor(gold) < runner.cfg.minTroopCost[localPlayer]}
-           onOpenChange={(open) => { setQuizOpen(open); setBattlePaused(open); }}
+           onOpenChange={(open) => { setQuizOpen(open); setBattlePaused(open); if (open) { nudgeRef.current.opened = true; setFirstNudge(false); } }}
+           firstNudge={firstNudge}
            onReward={(en) => issue({ type: 'GRANT_ENERGY', player: localPlayer, amount: en })}
            onAnswered={(item, perfect) => {
              quizStatsRef.current.answered += 1;
@@ -1672,6 +1741,8 @@ export const BattleScene: React.FC<Props> = ({
          const winStars = settled?.stars ?? starsFor(quizStatsRef.current.answered, quizStatsRef.current.perfect);
          // fixed + z-[160] にして、下部のキャラ出撃バー(z-50)より確実に手前へ出す。
          // 以前は両方 z-50 の兄弟要素で、DOM順が後のバーがリザルトを覆っていた。
+         // 負けたあとの ひとことヒント（1つだけ。無ければ 章の ヒント）
+         const hint = win || isPvp ? null : lossHint(lossFacts());
          return (
          <div className="fixed inset-0 z-[160] flex flex-col items-center justify-center p-4 cw-enter" data-testid="battle-result" style={{ background: 'rgba(10,5,32,0.88)' }}>
             {win && (
@@ -1724,8 +1795,8 @@ export const BattleScene: React.FC<Props> = ({
                    <div className="flex justify-center mb-1"><Icon name="cats" size={56} /></div>
                    <h2 className="text-cw-28 font-extrabold mb-2" style={{ color: 'var(--cw-fg)' }}>たいきゃく...</h2>
                    <p className="text-cw-14 mb-2 leading-relaxed" style={{ color: 'var(--cw-fg-2)' }}>{chapter.defeatLine}</p>
-                   <p className="text-cw-14 mb-3 leading-relaxed" style={{ color: 'var(--cw-action)' }}>
-                     <Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />{chapter.hint}
+                   <p className="text-cw-14 mb-3 leading-relaxed" data-testid={hint ? 'loss-hint' : 'chapter-hint'} data-key={hint?.key} style={{ color: 'var(--cw-action)' }}>
+                     <Icon name="bulb" size={20} className="inline-block align-[-4px] mr-1" />{hint ? hint.text : chapter.hint}
                    </p>
                    {/* 連敗時は次回サポートが入ることを先に伝える（隠れた調整はしない） */}
                    <div className="text-cw-14 mb-3 leading-relaxed" style={{ color: 'var(--cw-growth)' }}>
