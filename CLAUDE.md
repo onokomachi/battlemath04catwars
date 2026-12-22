@@ -106,6 +106,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
 - **絵の大きさ・ボスネコの条件・負けたあとのヒントは それぞれ 1か所（`utils/drawSize.ts`・`collection/rareUnlock.ts`・`utils/lossHint.ts`）。大きさは 表示だけ（sim・当たりは かえない・大きい絵は pointer-events なし）。ボスネコは もう持っている子から 取りあげない。** `docs/REBUILD_SPEC.md` §17・`npm run test:size`・`test:rare`・`test:hint`。
+- **強化の 値段は `sim/simulate.ts` の `rankUpCost` の 1か所（画面で 計算しない）・じゅもんは 唱えた がわだけ・強化の 上がり幅 `RANK_UP_STEP`（7%）や 飛行の まち時間を 上げたら `npm run test:fx:balance`（遠＋強2 が 相性の 目標を こえない）。** `docs/REBUILD_SPEC.md` §18。
 
 ## 動作確認（Playwright）
 `npm run build && npx vite preview --port 4173 --host 127.0.0.1` → `http://127.0.0.1:4173/`（localhost ではなく 127.0.0.1）。
