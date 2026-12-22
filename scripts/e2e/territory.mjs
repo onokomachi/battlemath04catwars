@@ -7,6 +7,8 @@ import { seedTrialStamina } from './_seedStamina.mjs';
  *   2. npx vite preview --port 4190 --host 127.0.0.1      （4190〜4199。ほかの確かめと ぶつからない ポートで）
  *   3. CW_URL=http://127.0.0.1:4190 node scripts/e2e/territory.mjs        （写真は docs/shots/territory-*.png）
  * サーバは route でまねる（fake.supabase.co）。playwright は /opt/node-tools にある前提（PW_PATH で差しかえ）。
+ * 「1問 ノーミス → ねばり 1/3日」は **本番と同じビルドで**確かめる。開発サーバ（CW_DEV=1）では React の StrictMode が 画面を 2回 組み立て、
+ * kit の useRoundRecorder が 1回目の 後片づけで 閉じたままに なるので、くんれんじょうの 記録が のこらない（本番の ビルドでは 起きない）。
  *
  * 確かめること（iPad 横・スマホ縦）：
  *   [1] ホームの「月の ちず」→ 15区画。alwaysOpen の3つは ひらいている・ほかは 🔒 で 4つの 条件（れんしゅう・テスト・かいだん・ねばり）と「くんれんじょうで ひらく」

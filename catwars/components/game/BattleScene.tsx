@@ -1065,7 +1065,7 @@ export const BattleScene: React.FC<Props> = ({
         {/* 青⇄赤の回転オーラ（CAT-WARS 世界観の動的バックドロップ） */}
         <div className="cw-battle-aura" />
         {/* contentSize を渡すと盤面が表示領域に自動で収まる（iPad 横向きで下が切れていた対策） */}
-        <PinchZoomLayer contentSize={{ width: GRID_W * 40, height: GRID_H * 40 }} minScale={0.25} compact={compact}>
+        <PinchZoomLayer contentSize={{ width: GRID_W * 40, height: GRID_H * 40 }} minScale={0.25} compact={compact} hideHint={!!triggerMessage}>
           {/* ISOMETRIC CONTAINER */}
           <div
             className="relative iso-container shadow-2xl"

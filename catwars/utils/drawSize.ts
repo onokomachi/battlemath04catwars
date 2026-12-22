@@ -34,6 +34,8 @@ export const PHASE2_MULT = 1.15;
 /** スマホ縦で 盤面が かくれない 上限 */
 export const PHONE_UNIT_CAP = 120;
 export const PHONE_COMMANDER_CAP = 150;
+/** スマホ縦の ボスの ネコ（上限 120 の 中で、進化の 差が 見えるように 3段） */
+export const PHONE_BOSS_CAT_SIZE = [104, 112, 120] as const;
 
 export interface UnitLook {
   team: string;
@@ -54,16 +56,16 @@ export interface DrawContext {
 }
 
 /** ネコの 大きさ（味方。ボス・伝説も） */
-export function catDrawSize(familyId: string, stage: 1 | 2 | 3 = 1, legend = false): number {
+export function catDrawSize(familyId: string, stage: 1 | 2 | 3 = 1, legend = false, compact = false): number {
   if (legend) return LEGEND_SIZE;
-  if (familyId.startsWith('boss')) return BOSS_CAT_SIZE[stage - 1];
+  if (familyId.startsWith('boss')) return (compact ? PHONE_BOSS_CAT_SIZE : BOSS_CAT_SIZE)[stage - 1];
   const body = CHARACTER_BY_ID[familyId]?.bodySize ?? 30;
   return Math.round(Math.max(CAT_MIN, CAT_MIN + (body - 26) * 0.7) * STAGE_MULT[stage - 1]);
 }
 
 function rawSize(u: UnitLook, c: DrawContext): number {
   if (u.team === 'NEUTRAL') return u.subType === 'titan' ? TITAN_SIZE : ALIEN_SIZE;
-  if (u.team === 'ATTACKER') return catDrawSize(u.subType, c.stage ?? 1, c.legendFamily === u.subType);
+  if (u.team === 'ATTACKER') return catDrawSize(u.subType, c.stage ?? 1, c.legendFamily === u.subType, c.compact);
   // 敵
   if (u.kind && u.kind in ENEMY_SIZE) {
     const boss = u.kind === 'boss';
@@ -73,7 +75,7 @@ function rawSize(u: UnitLook, c: DrawContext): number {
     return Math.round(s);
   }
   if (u.subType === 'skeleton') return SKELETON_SIZE;
-  if (CHARACTER_BY_ID[u.subType]) return catDrawSize(u.subType, 1); // 対戦の あいての ネコ
+  if (CHARACTER_BY_ID[u.subType]) return catDrawSize(u.subType, 1, false, c.compact); // 対戦の あいての ネコ
   return SKELETON_SIZE;
 }
 

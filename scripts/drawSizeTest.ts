@@ -25,6 +25,9 @@ check([1, 2, 3, 4, 5, 6, 7].every((n) => commanderDrawSize(n + 1) > commanderDra
 check(commanderDrawSize(8, { phase2: true }) > commanderDrawSize(8) && commanderDrawSize(3, { tier: 'extreme' }) > commanderDrawSize(3), '2だんめ・げきむずは 少し 大きい');
 check(commanderDrawSize(8, { phase2: true, tier: 'extreme', compact: true }) <= PHONE_COMMANDER_CAP
   && unitDrawSize({ team: 'ATTACKER', subType: 'boss_titan' }, { stage: 3, compact: true }) <= PHONE_UNIT_CAP, 'スマホ縦は 上限');
+const phoneBoss = ([1, 2, 3] as const).map((stage) => unitDrawSize({ team: 'ATTACKER', subType: 'boss_titan' }, { stage, compact: true }));
+check(phoneBoss.join(',') === '104,112,120', `スマホ縦の ボスネコも 進化で 大きくなる ${phoneBoss.join('→')}`);
+check(Math.min(phoneBoss[0]) > Math.max(...normals.map((n) => unitDrawSize({ team: 'ATTACKER', subType: n.id }, { stage: 3, compact: true }))), 'スマホ縦でも ボスネコは ふつうの ネコより 大きい');
 check(commanderDrawSize(8, { compact: true, phase2: true }) > commanderDrawSize(8, { compact: true }), 'スマホ縦でも 2だんめは 大きく なる');
 check(menuArtSize('boss_titan', 60) > 60 && menuArtSize('magic', 60) === 60, '画面の 絵：ボスだけ 少し 大きい');
 
