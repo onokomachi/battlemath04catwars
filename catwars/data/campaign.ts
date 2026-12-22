@@ -562,7 +562,7 @@ export const TIER_SPAWN_MULT: Record<Exclude<ChapterTier, 'normal'>, Record<numb
 export const TIER_POWER_MULT: Record<ChapterTier, Record<number, number>> = {
   normal: {},
   hard: { 1: 1.6, 2: 1.3 },
-  extreme: { 1: 1.34 },
+  extreme: { 1: 1.26 },
 };
 
 /** その章・その段の難易度（サポート・脅威レベルをかける前） */
