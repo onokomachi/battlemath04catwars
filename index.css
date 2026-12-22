@@ -145,6 +145,8 @@ button.cw-card:hover:not([aria-disabled="true"]) { background: #2e2170; }
 .cw-card[aria-disabled="true"] .cw-card-icon { filter: grayscale(0.85) brightness(0.8); }
 .cw-card-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--cw-r-md); background: var(--tone-bg); box-shadow: 0 0 0 2px var(--cw-ink), 0 3px 0 2px var(--cw-ink), inset 0 2px 0 var(--cw-top-light); flex-shrink: 0; }
 .cw-card-on { box-shadow: var(--tone-lit), inset 0 2px 0 var(--cw-top-light); }
+/* 1問も ひらいていない ときの 合図（やさしい カードの ふち。点滅しない） */
+.cw-card.cw-first-nudge { box-shadow: 0 0 0 4px var(--cw-growth), 0 0 18px 6px var(--cw-growth); }
 
 /* ボタン：役目の色の ベタぬり ＋ 3px の 濃い輪郭 ＋ 下に かたい影。押すと 3px 沈んで 影が 2px に */
 .cw-btn {

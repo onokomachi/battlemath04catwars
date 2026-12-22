@@ -45,6 +45,7 @@ import { CAPSULE_RULES, EXCHANGE_COST, RARITY_ORDER, STICKERS, ownedKinds, pullC
 import { ENEMY_DEX, CAT_DEX_KEYS, foundCatKeys, unitDexKey, bossDexKey } from '../catwars/collection/dex';
 import { applyAnswer, applyBattle, applyBadges, emptySave, localDay, type CollectionSave } from '../catwars/store/useCollectionStore';
 import { BARRACKS_UNLOCKS } from '../catwars/data/facilities';
+import { localShards } from '../catwars/learn/shards';
 import { FRIEND_ATTACK_CREDITS } from '../catwars/friend/friendAttack';
 
 const VERBOSE = process.env.VERBOSE === '1';
@@ -88,11 +89,9 @@ function skillsForFormation(form: string[]): string[] {
   return v;
 }
 
+/** かけらは ゲームと 同じ 数え方（learn/shards.ts の localShards。あとから ふえた 項目で 減らない） */
 function unitShards(unitKey: string, perfect: Map<string, number>): number {
-  const sk = SKILLS_BY_UNIT[unitKey] ?? [];
-  if (!sk.length) return 0;
-  const done = sk.filter(k => (perfect.get(k) ?? 0) >= 3).length;
-  return Math.floor((done / sk.length) * 8);
+  return localShards(unitKey, Object.fromEntries(perfect));
 }
 function familyShardsOf(fam: string, perfect: Map<string, number>): number {
   const units = FAMILY_UNITS[fam] ?? PACK_UNITS.map(u => u.key);

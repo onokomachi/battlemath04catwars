@@ -52,6 +52,21 @@ const IN_BATTLE_BUILD_COSTS: Partial<Record<BuildingType, number>> = {
   [BuildingType.ARMY_CAMP]: 80,
 };
 
+/**
+ * 戦闘中の「強化」の 値段（2026-12-22）：はじめは そのネコ 1ひきの ねだんの 3倍で、同じ系統を 買うたびに 倍（3倍→6倍→12倍）。
+ * **画面・sim・想定プレイヤーは ぜんぶ これを 呼ぶ**。rank＝その戦いで もう 買った 回数（試合ごとに 0 から）。
+ * （`**` は 使わない＝決定性。16回で 頭打ち）
+ */
+export const RANK_UP_BASE_MULT = 3;
+/**
+ * 強化 1回で ふえる HP・こうげきの 割合（2026-12-22 に 25%→7%）。値段を 倍に しても 2回で 270⚡ しか かからず、
+ * +25% だと「遠距離だけ＋2回強化」が 第5〜8章で 95〜100% 勝った（scripts/botSim.ts の BRUTE_RANK_SKILL で はかる）。
+ */
+export const RANK_UP_STEP = 0.07;
+export function rankUpCost(unitCost: number, rank: number): number {
+  return Math.round(unitCost * RANK_UP_BASE_MULT) * (1 << Math.min(16, Math.max(0, rank)));
+}
+
 /** そのエンティティがどちらのプレイヤーのものか（中立は null） */
 export function playerOf(e: BattleEntity): PlayerId | null {
   if (e.team === 'ATTACKER' || e.team === 'ATTACKER_BUILDING') return 'P1';
@@ -110,22 +125,37 @@ function applyHit(
     if (ak.vsGuardMult && target.kind === 'guard') a *= ak.vsGuardMult;
     if (ak.vsBossMult && target.kind === 'boss') a *= ak.vsBossMult;
     if (ak.vsPreferMult && ak.preferKind && target.kind === ak.preferKind) a *= ak.vsPreferMult;
+    if (ak.vsRunnerMult && target.kind === 'runner') a *= ak.vsRunnerMult;
     if (target.type === 'BUILDING') {
       if (ak.vsSupportMult && SUPPORT_BUILDINGS.includes(target.subType)) a *= ak.vsSupportMult;
       if (ak.vsWallMult && target.subType === BuildingType.WALL) a *= ak.vsWallMult;
     }
     if (ak.firstHitMult && splashBase > 0 && !attacker.firstHitDone) { a *= ak.firstHitMult; attacker.firstHitDone = true; }
   }
-  // シールドのある ボスの こうげきは、ちかくの「しずめの うた」で よわまる（1体ぶんだけ）
-  if (attacker && attacker.kind === 'boss' && (attacker.shield ?? 0) > 0) {
+  // 敵の こうげきは、ちかくの「しずめの うた」で よわまる（1体ぶんだけ。ボスは もっと）
+  if (attacker && attacker.kind) {
     for (const h of state.entities) {
       const hk = h.hp > 0 ? skillsOf(cfg, h) : undefined;
-      if (hk?.bossWeakenPct && isHostile(h, attacker) && within(h, attacker, hk.bossWeakenRadius ?? 3)) { a *= 1 - hk.bossWeakenPct; break; }
+      const pct = attacker.kind === 'boss' ? hk?.bossWeakenPct : hk?.enemyWeakenPct;
+      if (pct && isHostile(h, attacker) && within(h, attacker, hk!.bossWeakenRadius ?? 3)) { a *= 1 - pct; break; }
+    }
+    // 「ばくだん とめ」が チーム（5枠）に あれば じばくロボの ばくはつが 小さくなる
+    if (attacker.kind === 'kamikaze') {
+      for (const id of Object.keys(cfg.unitStats.P1).sort()) {
+        const d = cfg.unitStats.P1[id].skills?.kamikazeDampen;
+        if (d !== undefined) { a *= d; break; }
+      }
     }
   }
   const tk = skillsOf(cfg, target);
   if (tk) {
-    if (tk.spawnGuardMs && target.bornTick !== undefined && state.tick - target.bornTick < msToTicks(tk.spawnGuardMs)) return;
+    // スキル「ダッシュ」：さいしょに こうげきされてから しばらくは ダメージを うけない
+    if (tk.firstGuardMs) {
+      if (target.guardTick === undefined) target.guardTick = state.tick;
+      if (state.tick - target.guardTick < msToTicks(tk.firstGuardMs)) return;
+    }
+    // スキル「ジグザグ ひこう」：砲台の こうげきが あたりにくい
+    if (tk.buildingTakenMult && attacker?.type === 'BUILDING') a *= tk.buildingTakenMult;
     if (tk.packAllies) {
       let n = 0;
       for (const o of state.entities) {
@@ -134,14 +164,15 @@ function applyHit(
       if (n >= tk.packAllies) a *= tk.packTakenMult ?? 1;
     }
   }
-  // 施設の こうげきを、ちかくのタンク（かばう）が 一部 ひきうける
-  if (attacker && attacker.type === 'BUILDING' && target.type === 'TROOP' && !target.kind && target.subType !== 'giant') {
+  // ちかくの なかまへの こうげき（敵の 兵・砲台）を、タンク（かばう）が 一部 ひきうける
+  if (attacker && target.type === 'TROOP' && !target.kind && target.subType !== 'giant') {
     for (const g of state.entities) {
       const gk = g.hp > 0 ? skillsOf(cfg, g) : undefined;
       if (!gk?.coverPct || g.team !== target.team || !within(g, target, gk.coverRadius ?? 2)) continue;
       const share = a * gk.coverPct;
       a -= share;
-      const resist = CHARACTER_BY_ID[g.subType]?.defenseResist ?? 0;
+      // タンクの「大砲に つよい」は 砲台の こうげきを ひきうけた ときだけ
+      const resist = attacker.type === 'BUILDING' ? (CHARACTER_BY_ID[g.subType]?.defenseResist ?? 0) : 0;
       g.hp -= share * (1 - resist);
       break;
     }
@@ -198,7 +229,7 @@ function applyHealSkills(state: SimState, cfg: SimConfig, wallEntities: BattleEn
       const r = (sk.healRadius ?? 2.5) + (sk.healRadiusBonus ?? 0);
       for (const o of state.entities) {
         if (o.type !== 'TROOP' || o.hp <= 0 || o.hp >= o.maxHp || o.team !== h.team || !within(o, h, r)) continue;
-        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * sk.healPct);
+        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * (sk.healPct + (sk.healPctBonus ?? 0)));
       }
     }
     if (sk.wallRestHealPct && state.tick % TICKS_PER_SEC === 0 && h.hp < h.maxHp
@@ -373,8 +404,8 @@ function makeTroop(
   const line = cfg.unitStats[player][troopId];
   if (!line) return null;
   const rank = state.players[player].tempRank[troopId] ?? 0;
-  const hpMult = 1 + 0.25 * rank;
-  const dmgMult = 1 + 0.25 * rank;
+  const hpMult = 1 + RANK_UP_STEP * rank;
+  const dmgMult = 1 + RANK_UP_STEP * rank;
   const hp = Math.round(line.hp * hpMult);
   return {
     id: `t${state.entityCounter++}`,
@@ -390,7 +421,6 @@ function makeTroop(
     moveSpeed: line.moveSpeed,
     targetPreference: line.target,
     path: [],
-    bornTick: state.tick,
   };
 }
 
@@ -522,6 +552,7 @@ function applyCommand(
       p.spells[cmd.spell] -= 1;
       state.activeSpells.push({
         id: `s${state.entityCounter++}`,
+        owner: cmd.player,
         x: cmd.x, y: cmd.y, type: cmd.spell,
         endTick: state.tick + SPELL_DURATION_TICKS,
       });
@@ -566,7 +597,7 @@ function applyCommand(
     case 'BUY_RANK': {
       const line = cfg.unitStats[cmd.player][cmd.troopId];
       if (!line) return;
-      const cost = Math.round(line.cost * 3);
+      const cost = rankUpCost(line.cost, p.tempRank[cmd.troopId] ?? 0);
       if (Math.floor(p.energy) < cost) return;
       p.energy -= cost;
       p.tempRank[cmd.troopId] = (p.tempRank[cmd.troopId] ?? 0) + 1;
@@ -1134,12 +1165,14 @@ function updateTroop(
     damage *= m.ranged;
   }
   for (const s of state.activeSpells) {
+    // じゅもんは 唱えた がわの 兵だけに 効く（敵・中立には 効かない。2026-12-22）
+    if (s.owner !== owner) continue;
     if (dist2(s.x, s.y, entity.x, entity.y) > SPELL_RADIUS * SPELL_RADIUS) continue;
     if (s.type === 'RAGE') {
       atkSpeed = entity.attackSpeed * 0.5;
       moveSpeed = entity.moveSpeed * 1.6;
       damage = entity.damage * 1.5;
-    } else if (s.type === 'HEAL' && owner !== null && entity.hp < entity.maxHp) {
+    } else if (s.type === 'HEAL' && entity.hp < entity.maxHp) {
       // 元実装は毎フレーム0.3回復。tick換算で同じ回復量になるようにする
       entity.hp = Math.min(entity.maxHp, entity.hp + 0.3 * (60 / TICKS_PER_SEC));
     }

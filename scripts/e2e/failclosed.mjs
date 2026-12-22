@@ -133,6 +133,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   let ctx; let page;
   await step(`[${tag}][1] 通信障害（覚えも 無い）：出撃・くんれんじょうの 入口が 🔒 になる`, async () => {
     ({ ctx, page } = await newPage(viewport, A));
+    await hubTid(page, 'hub-sortie');
     await page.waitForFunction(() => /つうしんが うまく いかないよ/.test(document.querySelector('[data-testid="hub-sortie"]')?.innerText ?? ''), null, { timeout: 12000 });
     assert.match(await (await hubTid(page, 'hub-sortie')).innerText(), new RegExp(MSG));
     assert.match(await (await hubTid(page, 'hub-training')).innerText(), new RegExp(MSG));
@@ -151,6 +152,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   });
   await step(`[${tag}][1] 復帰したら 自動で やりなおして 開く（ページは 読みなおさない）`, async () => {
     A.down = false;
+    await hubTid(page, 'hub-sortie');
     await page.waitForFunction(() => { const el = document.querySelector('[data-testid="hub-sortie"]'); return !!el && !/つうしんが うまく いかないよ/.test(el.innerText); }, null, { timeout: 60000 });
     await (await hubTid(page, 'hub-training')).click({ force: true });
     await tid(page, 'training-screen').waitFor({ timeout: 5000 });
@@ -185,6 +187,7 @@ for (const [tag, viewport] of [['ipad', { width: 1024, height: 768 }], ['phone',
   C.closedDown = true;
   await step(`[${tag}][2] 単元の開け閉めが 読めない：くんれんじょうが 止まる→ 復帰で 開く`, async () => {
     ({ ctx, page } = await newPage(viewport, C));
+    await hubTid(page, 'hub-training');
     await page.waitForFunction(() => /くんれんじょう/.test(document.querySelector('[data-testid="hub-training"]')?.innerText ?? ''), null, { timeout: 8000 });
     await sleep(800);
     await (await hubTid(page, 'hub-training')).click({ force: true });

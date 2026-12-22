@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { hubTid } from './lib/hub.mjs';
+import { seedTrialStamina } from './_seedStamina.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH ?? '/opt/node-tools/node_modules/playwright');
 
@@ -58,6 +59,7 @@ const text = (page, id) => tid(page, id).first().innerText();
 async function newPage(contextOptions) {
   const ctx = await browser.newContext(contextOptions);
   await ctx.addInitScript((seen) => { try { localStorage.setItem('catwars-guide-seen-v1', JSON.stringify(seen)); window.__cwSkipIntro = true; } catch { /* */ } }, ALL_GUIDES);
+  await seedTrialStamina(ctx);
   const page = await ctx.newPage();
   curPage = page;
   await page.route('**/fake.supabase.co/**', handle);

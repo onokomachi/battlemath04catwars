@@ -330,7 +330,7 @@ export const CHAPTER_BOSS_PHASE2_FX: Record<string, FxDef[]> = {
       brief: 'ブリッジャが ほんきに なると、橋の 入口に ゲートを おろす（12びょう）。ネコが おおい 段の 前が ふさがるよ',
       tip: 'とぶ ネコは こえられる。ふさがれたら 遠距離で ゲートの むこうを うとう',
       warn: '{where}の 橋に ゲートが おりる！',
-      firstMs: 4000, everyMs: 20000, warnMs: 2800, holdMs: 12000, side: 'both', aim: 'lane', area: { kind: 'rect', w: 2, h: 6 },
+      firstMs: 2000, everyMs: 20000, warnMs: 2800, holdMs: 12000, side: 'both', aim: 'lane', area: { kind: 'rect', w: 2, h: 6 },
       xBand: { xMin: 12, xMax: 16 }, phase2: true, counter: ['flying', 'archer'],
     }),
     boss({
@@ -347,7 +347,7 @@ export const CHAPTER_BOSS_PHASE2_FX: Record<string, FxDef[]> = {
       brief: 'グラビニャが ほんきに なると、ネコが あつまっている ところへ じゅうりょく ばくだんを おとす',
       tip: 'わくが 出たら その 外へ ネコを うごかそう',
       warn: '{where}に じゅうりょく ばくだん！',
-      firstMs: 4000, everyMs: 13000, warnMs: 2500, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.7 }, dmg: 60, minTargets: 2, phase2: true,
+      firstMs: 2000, everyMs: 13000, warnMs: 2500, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.7 }, dmg: 60, minTargets: 2, phase2: true,
     }),
     boss({
       id: 'ch6-p2-rush', kind: 'haste', icon: 'boost', name: 'ぜんぐん とつげき',
@@ -364,7 +364,7 @@ export const CHAPTER_BOSS_PHASE2_FX: Record<string, FxDef[]> = {
       brief: 'アステロが ほんきに なると、サテライトキャノンを もう1つ うつ。こんどは こちらの 本部の ちかく',
       tip: '本部の まわりに ネコを あつめすぎない',
       warn: 'ダブル サテライト！ 本部の ちかくを ねらっている！',
-      firstMs: 4000, everyMs: 11000, warnMs: 2300, side: 'player', aim: 'core', area: { kind: 'circle', r: 1.9 }, dmg: 95, bldMult: 0.5, phase2: true,
+      firstMs: 2000, everyMs: 11000, warnMs: 2300, side: 'player', aim: 'core', area: { kind: 'circle', r: 1.9 }, dmg: 95, bldMult: 0.5, phase2: true,
     }),
     boss({
       id: 'ch7-p2-rage', kind: 'haste', icon: 'boost', name: 'いかりの かそく',
@@ -381,7 +381,7 @@ export const CHAPTER_BOSS_PHASE2_FX: Record<string, FxDef[]> = {
       brief: 'クロマントが ほんきに なると、ネコの あつまっている ところへ 大きな ひかりを おとす。とても いたい！',
       tip: '赤い わくが 出たら そこに いる ネコを すぐに うごかそう',
       warn: 'こうていの いかり！ {where}を ねらっている！',
-      firstMs: 4000, everyMs: 10000, warnMs: 2000, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.6 }, dmg: 120, minTargets: 1, phase2: true,
+      firstMs: 2000, everyMs: 10000, warnMs: 2000, side: 'player', aim: 'cluster', area: { kind: 'circle', r: 1.6 }, dmg: 120, minTargets: 1, phase2: true,
     }),
     boss({
       id: 'ch8-p2-wall', kind: 'block', icon: 'maze', name: 'ぎんがの かべ',
@@ -496,14 +496,14 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.25, ch6: 1.72, ch7: 1.3, ch8: 1.4,
+  ch1: 1, ch2: 1, ch3: 0.925, ch4: 1.22, ch5: 1.25, ch6: 1.66, ch7: 1.27, ch8: 1.49,
 };
 /**
  * むずかしい・げきむず の 倍率（2026-12-21 CW-H）。この 2段は もともと HP・こうげき・出る はやさが 上がっていて、
  * ふつうの 後半（上の 数）を そのまま かけると 正確さの 差（げきむず）が 出なく なる＝第5〜8章は 前の 数の まま。
  */
 export const STAGE_PRESSURE_UPPER_TIERS: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.23, ch5: 1.07, ch6: 1.45, ch7: 1, ch8: 1.2,
 };
 /** その章・その段の 倍率（ふつう＝STAGE_PRESSURE・むずかしい／げきむず＝STAGE_PRESSURE_UPPER_TIERS） */
 export const stagePressureFor = (chapterId: string, tier: 'normal' | 'hard' | 'extreme' = 'normal'): number =>

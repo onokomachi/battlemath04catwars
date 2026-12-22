@@ -105,6 +105,8 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **ホームは「つぎに やること」1まい＋4つの 大きな ボタン（たたかう・そだてる・あつめる・なかま。`home/HomeGroups.tsx`）。新しい 入口は どれかの 中に 入れる**（ホームに カードを ならべない）。体験の しるしは TitleBar の「たいけん」（`ui/TrialChip`）で、kit の 下の 帯（`.lak-trial-banner`）は CSS で かくしてある。**同じ ネコの ボタンを 2回 押すと 前の まん中に 出る（`utils/quickDeploy.ts`。出せる ますの 判定は `inDeployReach` の 1か所）**。起動は オープニング（**毎回**・`opening2`・とばせる・最長22秒）→ タイトル（**自動で すすまない**。絵の かわりに ループ動画 `title-loop`（出ないときは 絵）。大きな「GAME START」か Enter でホーム・「だれで あそぶか」の札＝番号か たいけん／おためし／デモ・「オープニングを もういちど」。`intro/Intro.tsx`）→ ホーム。ほかの e2e は `window.__cwSkipIntro = true` で とばす。`docs/UI_STYLE.md` §11・`node scripts/e2e/ui2.mjs`。
 - `window.confirm()` / `alert()` を使わない（iPad で出ないことがある）。
 - 子どもの氏名は扱わない。APIキー・トークン・パスワードはファイルにも知識集にも書かない。
+- **絵の大きさ・ボスネコの条件・負けたあとのヒントは それぞれ 1か所（`utils/drawSize.ts`・`collection/rareUnlock.ts`・`utils/lossHint.ts`）。大きさは 表示だけ（sim・当たりは かえない・大きい絵は pointer-events なし）。ボスネコは もう持っている子から 取りあげない。** `docs/REBUILD_SPEC.md` §17・`npm run test:size`・`test:rare`・`test:hint`。
+- **強化の 値段は `sim/simulate.ts` の `rankUpCost` の 1か所（画面で 計算しない）・じゅもんは 唱えた がわだけ・強化の 上がり幅 `RANK_UP_STEP`（7%）や 飛行の まち時間を 上げたら `npm run test:fx:balance`（遠＋強2 が 相性の 目標を こえない）。** `docs/REBUILD_SPEC.md` §18。
 
 ## 動作確認（Playwright）
 `npm run build && npx vite preview --port 4173 --host 127.0.0.1` → `http://127.0.0.1:4173/`（localhost ではなく 127.0.0.1）。

@@ -1085,7 +1085,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
           <Card icon="buff" title="出撃バフ" sub="エナジーで きょうの 戦力アップ" data-testid="hub-buffs"
             locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
             onClick={() => { sfx.select(); setView('buffs'); }} />
-          <Card icon="credit" title="なかまを よぶ" sub="💠で ボスの 宇宙ネコを なかまに" data-testid="hub-mercs"
+          <Card icon="credit" title="なかまを よぶ" sub="章・区画を すすめて ボスの 宇宙ネコを なかまに" data-testid="hub-mercs"
             locked={!trialOpen('army')} lockReason={trialOpen('army') ? undefined : TRIAL_LOCKED}
             onClick={() => { sfx.select(); setView('mercs'); }} />
           {/* 基地のようす（施設の買う・レベル上げ・配置は 出撃の中の「陣地づくり」で） */}

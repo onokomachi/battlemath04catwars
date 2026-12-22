@@ -83,7 +83,7 @@ const localTownSum = (): number => Object.values(readTrialStamina().towns).reduc
 const fmt = fmtN;
 
 const packRoundOf = (it: TrainingItem, unitKey: string): PackRound => ({
-  unitKey, appId: it.app, regKey: it.regApp, round: it.round, skillId: it.level, label: it.label, moduleTitle: it.moduleTitle, difficulty: 3,
+  unitKey, appId: it.app, regKey: it.regApp, round: it.round, skillId: it.skills[0] ?? it.level, level: it.level, label: it.label, moduleTitle: it.moduleTitle, difficulty: 3,
 });
 
 export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMain }) => {
