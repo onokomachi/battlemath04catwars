@@ -12,6 +12,7 @@ import { BattleEntity, BuildingType, BattleMap } from '../types';
 import type { ChapterDifficulty, EnemyUnitKind } from '../data/campaign';
 import type { SkillEffects } from '../data/skills';
 import type { FxDef } from '../data/gimmicks';
+import type { TrapCycle } from '../data/trapCycle';
 
 /** シミュレーションの刻み幅。20Hz。描画は60fpsのまま補間する。 */
 export const TICK_MS = 50;
@@ -58,7 +59,8 @@ export interface TickCommands {
 // ── イベント（描画・音のためだけに使う。状態には影響しない）──────────────
 
 export type SimEvent =
-  | { type: 'PROJECTILE'; fromX: number; fromY: number; toX: number; toY: number; kind: 'CANNON' | 'TESLA' }
+  /** dmg＝あいての HP が へった ぶん（見た目には つかわない。はかる ため：scripts/trapBalance.ts） */
+  | { type: 'PROJECTILE'; fromX: number; fromY: number; toX: number; toY: number; kind: 'CANNON' | 'TESLA'; dmg: number }
   | { type: 'HIT'; x: number; y: number; fromX: number; fromY: number; kind: 'SLASH' | 'BOLT' | 'SHOCK'; color: string }
   | { type: 'DAMAGED'; entityId: string }
   | { type: 'MESSAGE'; text: string; durationMs: number }
@@ -227,6 +229,11 @@ export interface SimConfig {
    * **PVE だけ**（PVP では 何があっても 無視する）。同時対戦・遠征・なかま・伝説・パトロールは わたさない。
    */
   stageFx?: FxDef[];
+  /**
+   * 電撃トラップが くりかえし 発動する プレイヤーと、その 数（data/trapCycle.ts を 試合の はじめに 焼きこむ）。
+   * 無い プレイヤーの トラップは 今までどおり（敵の 章・区画・遠征・なかまの 基地）。
+   */
+  trapCycle?: Partial<Record<PlayerId, TrapCycle>>;
 }
 
 export interface UnitStatLine {

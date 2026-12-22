@@ -17,6 +17,7 @@ import {
 } from '../catwars/data/campaign';
 import { levelMult, CHARACTER_BY_ID } from '../catwars/data/characters';
 import { SKILLS, SKILL_SHARDS, unlockedSkillIds } from '../catwars/data/skills';
+import { TRAP_CYCLE } from '../catwars/data/trapCycle';
 import { facilityMult } from '../catwars/data/facilities';
 import { BUILDING_STATS as BSTATS } from '../catwars/constants';
 import { BATTLE_MAP_BY_ID, tierEnemyBase } from '../catwars/data/battleMaps';
@@ -1202,6 +1203,92 @@ console.log('\n[12] ステージの しかけ・ボスの スキル：決定論�
     for (let i = 0; i < 200; i++) ph += none.advance(TICK_MS, new TickScript(new Map())).events.filter(e => e.type === 'FX_PHASE').length;
     check('phase2 の しかけが 無い 戦いには 変身が 無い（区画の 主・第1〜4章）', ph === 0 && none.state.fx.p2T0 === -1);
   }
+}
+
+// ── 電撃トラップの くりかえし（data/trapCycle.ts。2026-12-21）────────────────────
+console.log('\n[トラップ] とびだす → たたかう → もぐる → じゅうでん を くりかえす（じぶんの トラップだけ）');
+{
+  const map = BATTLE_MAP_BY_ID[CAMPAIGN[1].mapId];
+  const build = (mode: 'PVE' | 'PVP') => buildSimConfig({
+    mode, seed: 7, chapter: CAMPAIGN[1], difficulty: { ...CAMPAIGN[1].difficulty, firstSpawnDelayMs: 999999 }, battleMap: { ...map, terrain: [], meteorZones: undefined, alienNests: undefined, titan: undefined },
+    p1: { levels: {}, buffs: { values: {} } },
+  });
+  const mkT = (cycle = true) => {
+    const cfg = build('PVE');
+    if (!cycle) delete cfg.trapCycle;
+    const r = new SimRunner(cfg, {
+      defenderBuildings: [{ type: BuildingType.TOWN_HALL, x: 24, y: 7 }, { type: BuildingType.HIDDEN_TESLA, x: 22, y: 2 }],
+      playerBuildings: [{ type: BuildingType.TOWN_HALL, x: 0, y: 12 }, { type: BuildingType.HIDDEN_TESLA, x: 6, y: 4 }],
+      spellCharges: { P1: { HEAL: 0, RAGE: 0 }, P2: { HEAL: 0, RAGE: 0 } },
+    });
+    return r;
+  };
+  const mine = (r: SimRunner) => r.state.entities.find(e => e.subType === BuildingType.HIDDEN_TESLA && e.team === 'ATTACKER_BUILDING')!;
+  const theirs = (r: SimRunner) => r.state.entities.find(e => e.subType === BuildingType.HIDDEN_TESLA && e.team === 'DEFENDER')!;
+  /** うごかない・かたい 敵を おく（とどく 数を 決めて たしかめる） */
+  const dummy = (r: SimRunner, id: string, x: number, y: number) => r.state.entities.push({
+    id, type: 'TROOP', subType: 'barbarian', x, y, hp: 9999, maxHp: 9999, damage: 0, team: 'DEFENDER', kind: 'grunt',
+    attackRange: 0.1, attackSpeed: 999999, lastAttack: 0, moveSpeed: 0, targetPreference: 'HOLD', path: [],
+  } as BattleEntity);
+  const idle = new TickScript(new Map());
+  const step = (r: SimRunner) => r.advance(TICK_MS, idle).events;
+  const shots = (ev: ReturnType<typeof step>) => ev.filter(e => e.type === 'PROJECTILE' && e.fromX === 6.5) as { type: 'PROJECTILE'; dmg: number }[];
+
+  const r = mkT();
+  check('はじめは もぐって じゅんび（じぶんの トラップ）', mine(r).isHidden === true && mine(r).trapUntil === 0);
+  check('敵の トラップは 今までどおり（時計を もたない）', theirs(r).isHidden === true && theirs(r).trapUntil === undefined);
+  step(r);
+  check('敵が いなければ とびださない', mine(r).isHidden === true);
+  dummy(r, 'z1', 7, 4); dummy(r, 'z2', 6, 6); dummy(r, 'z3', 12, 4);
+  const first = shots(step(r));
+  const base = BSTATS[BuildingType.HIDDEN_TESLA].damage!;
+  check('とびだした しゅんかん：とどく 敵 ぜんぶ（2体）に 2倍の でんげき・とどかない 敵には 当たらない', mine(r).isHidden === false && first.length === 2 && first.every(s => s.dmg === base * 2), `${first.map(s => s.dmg).join(',')}`);
+  const popTick = r.state.tick;
+  const normal: number[] = [];
+  let burrowAt = -1;
+  for (let i = 0; i < 200 && burrowAt < 0; i++) {
+    for (const s of shots(step(r))) normal.push(s.dmg);
+    if (mine(r).isHidden) burrowAt = r.state.tick;
+  }
+  check('約6秒 たたかって もぐる（そのあいだは 1体ずつ ふつうの でんげき）', (burrowAt - popTick) * TICK_MS === TRAP_CYCLE.activeMs && normal.length === 2 && normal.every(d => d === base), `${(burrowAt - popTick) * TICK_MS}ms・${normal.join(',')}`);
+  check('もぐるとき 照準の のこりを 消す', !(mine(r).id in r.state.aim));
+  let popAt = -1;
+  for (let i = 0; i < 200 && popAt < 0; i++) { step(r); if (!mine(r).isHidden) popAt = r.state.tick; }
+  check('約5秒 じゅうでんして、敵が いれば また とびだす', (popAt - burrowAt) * TICK_MS === TRAP_CYCLE.rechargeMs, `${(popAt - burrowAt) * TICK_MS}ms`);
+  check('HP は もどらない', (() => { mine(r).hp = 100; for (let i = 0; i < 260; i++) step(r); return mine(r).hp <= 100; })());
+
+  // 名指し（focusId）と 道：トラップが もぐったら 消える（同時対戦の 形＝ねらう 側が いる）
+  const f = mkT();
+  dummy(f, 'z1', 7, 4);
+  step(f);
+  const z = f.state.entities.find(e => e.id === 'z1')!;
+  for (let i = 0; i < TRAP_CYCLE.activeMs / TICK_MS - 1; i++) step(f);
+  z.focusId = mine(f).id; z.path = [{ x: 6, y: 5 }];
+  step(f);
+  check('もぐった トラップの ねらい（focusId）と 向かう 道は 消える', mine(f).isHidden === true && !z.focusId && (z.path?.length ?? 0) === 0);
+
+  // かくれている あいだは ねらわれない・敵は 止まらない（コアへ すすむ）
+  const g = mkT();
+  g.state.entities.push({ id: 'z9', type: 'TROOP', subType: 'barbarian', x: 14, y: 4, hp: 500, maxHp: 500, damage: 10, team: 'DEFENDER', kind: 'grunt',
+    attackRange: 1.2, attackSpeed: 1000, lastAttack: -999999, moveSpeed: 2, targetPreference: 'ANY', path: [] } as BattleEntity);
+  const x0 = 14;
+  for (let i = 0; i < 40; i++) step(g);
+  check('もぐった トラップが あっても 敵は すすむ', g.state.entities.find(e => e.id === 'z9')!.x < x0 - 1);
+
+  // 切ったとき（trapCycle なし）は 出たまま
+  const old = mkT(false);
+  check('trapCycle が 無ければ 今までどおり 出たまま', !mine(old).isHidden && mine(old).trapUntil === undefined);
+  check('同時対戦は 2人とも 同じ きまり', (() => { const c = build('PVP'); return !!c.trapCycle?.P1 && c.trapCycle.P1 === c.trapCycle.P2; })());
+  check('章・区画・遠征（PVE）は じぶんの 側だけ', (() => { const c = build('PVE'); return !!c.trapCycle?.P1 && !c.trapCycle.P2; })());
+
+  // 決定的・状態の 複製（JSON）と チェックサムに 入る
+  const run = () => { const q = mkT(); dummy(q, 'z1', 7, 4); const sums: number[] = []; for (let i = 0; i < 500; i++) { step(q); sums.push(stateChecksum(q.state)); } return { q, sums }; };
+  const a = run(), b = run();
+  check('同じ 入力なら 全tick 同じ', a.sums.join() === b.sums.join());
+  const copy = JSON.parse(JSON.stringify(a.q.state)) as typeof a.q.state;
+  check('状態を 複製しても 同じ チェックサム', stateChecksum(copy) === stateChecksum(a.q.state));
+  mine({ state: copy } as SimRunner).trapUntil! += 1;
+  check('トラップの 時計が ちがえば チェックサムも ちがう', stateChecksum(copy) !== stateChecksum(a.q.state));
 }
 
 console.log(failures === 0

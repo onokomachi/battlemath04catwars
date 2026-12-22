@@ -15,6 +15,7 @@ import { mergeSkillEffects } from '../data/skills';
 import type { CampaignChapter, ChapterDifficulty } from '../data/campaign';
 import type { BattleMap } from '../types';
 import type { FxDef } from '../data/gimmicks';
+import { TRAP_CYCLE } from '../data/trapCycle';
 import { SimConfig, UnitStatLine, SimBuffs, PlayerId } from './types';
 
 /** バフの解決結果（呼び出し側で useProgressStore から作る） */
@@ -180,6 +181,8 @@ export function buildSimConfig(args: {
     costMult: per(a.costMult, b.costMult),
     minTroopCost: per(a.minTroopCost, b.minTroopCost),
     buffs: per(a.buffs, b.buffs),
+    // 電撃トラップの くりかえし：子どもの 側だけ（PVE は P1・同時対戦は 2人とも。敵の トラップは 今までどおり）
+    trapCycle: args.mode === 'PVP' ? { P1: TRAP_CYCLE, P2: TRAP_CYCLE } : { P1: TRAP_CYCLE },
     ...(args.mode === 'PVE' && args.stageFx && args.stageFx.length > 0 ? { stageFx: args.stageFx } : {}),
   };
 }

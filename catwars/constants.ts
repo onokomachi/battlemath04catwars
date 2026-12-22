@@ -123,7 +123,7 @@ export const BUILDING_STATS: Record<BuildingType, {
     range: 2.6,
     attackSpeed: 2000,
     aimTimeMs: 250,
-    description: '地面に かくれた ワナ。敵が ちかづくと とびだして 電撃を はなつ。とどく はんいは みじかい。壁の むこうは ねらえない。',
+    description: '地面に かくれた ワナ。敵が ちかづくと とびだして 電撃を はなつ。じぶんの トラップは もぐって じゅうでんして、なんども とびだす。とびだした ときの 1発は ちかくの 敵 ぜんぶに 当たる。とどく はんいは みじかい。壁の むこうは ねらえない。',
     role: '防衛奇襲 [単体対地対空] (高DPS奇襲)',
     width: 1,
     height: 1,

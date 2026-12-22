@@ -6,12 +6,13 @@ import { isTrial, endTrial } from 'learning-app-kit/sync';
 import { usePortraitPhone } from '../../utils/usePortraitPhone';
 import { SAVE_KEYS } from '../../portal/saveKeys';
 import { TerrainLayer } from './TerrainLayer';
+import { TrapBurrowed } from './TrapBurrowed';
 import { FxLayer, FxBriefing } from './FxParts';
 import type { FxDef } from '../../data/gimmicks';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
 import { SimRunner, LocalCommandProvider } from '../../sim/runner';
-import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, SimInit } from '../../sim/simulate';
+import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, playerOf, SimInit } from '../../sim/simulate';
 import { buildSimConfig } from '../../sim/setup';
 import { stateChecksum } from '../../sim/checksum';
 import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS, TEAM_OF } from '../../sim/types';
@@ -1300,7 +1301,12 @@ export const BattleScene: React.FC<Props> = ({
             {entities
                 .sort((a, b) => (a.x + a.y) - (b.x + b.y)) // pseudo depth sort
                 .map(e => {
-                if (e.isHidden) return null;
+                if (e.isHidden) {
+                  // かくれた トラップは 見せない。じぶんの くりかえす トラップ だけは「地面に もぐった」見た目で 出す
+                  if (e.trapUntil === undefined || playerOf(e) !== localPlayer) return null;
+                  const rechargeMs = runner.cfg.trapCycle?.[localPlayer]?.rechargeMs ?? 1;
+                  return <TrapBurrowed key={e.id} x={e.x} y={e.y} charge={1 - Math.max(0, e.trapUntil - simState.tick) * TICK_MS / rechargeMs} />;
+                }
 
                 let width = 28;
                 let height = 32;

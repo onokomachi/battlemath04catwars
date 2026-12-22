@@ -32,6 +32,7 @@ function effectNote(type: BuildingType, level: number, count: number, fx: Resear
   if (type === BuildingType.LAUNCHER) return `HP・こうげき ×${(facilityMult(BuildingType.CANNON, level) * (fx.mult[BuildingType.CANNON] ?? 1)).toFixed(1)}・遠くまで`;
   if (type === BuildingType.BARRACKS) return '数で ネコの系統が ひらく';
   if (type === BuildingType.ARMY_CAMP) return 'まほう +1（おいた数）';
+  if (type === BuildingType.HIDDEN_TESLA) return `HP・こうげき ×${facilityMult(type, level).toFixed(1)}・じゅうでんして なんども とびだす`;
   return `HP・こうげき ×${facilityMult(type, level).toFixed(1)}`;
 }
 
@@ -444,7 +445,7 @@ export const BaseBuilder: React.FC<Props> = ({ chapter, onBack, onProceed, proce
           </ScrollFade>
           {(!phone || selected) && <p className="text-cw-12 pb-1.5" style={{ color: 'var(--cw-fg-2)' }}>
             {selected
-              ? `青いわくの中をタップして「${BUILDING_STATS[selected].name}」をおく。おいたものをタップすると はずれるよ`
+              ? `青いわくの中をタップして「${BUILDING_STATS[selected].name}」をおく。おいたものをタップすると はずれるよ${selected === BuildingType.HIDDEN_TESLA ? '。じゅうでんして なんども とびだすよ' : ''}`
               : '💠で 施設を 買って レベルを 上げよう。施設は ずっと のこるよ。きょう 動かせる数は、まちがえずに といた数で ふえる'}
           </p>}
         </div>

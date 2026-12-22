@@ -21,7 +21,8 @@ import {
   ENEMY_SPAWN_BUILDINGS, ENEMY_PRODUCTION_RATE, BARRACKS_ONLY_UNITS, EnemyUnitKind,
   MEDIC_HEAL_PCT, MEDIC_HEAL_RADIUS, MEDIC_HEAL_INTERVAL_MS, GUARD_PHYSICAL_MULT, GUARD_MAGIC_MULT, SHIELD_DAMAGE_MULT,
 } from '../data/campaign';
-import { collectWallCells, hasLineOfSight, isFlying, pickDefenseTarget } from '../utils/combatRules';
+import { canShoot, collectWallCells, hasLineOfSight, isFlying, pickDefenseTarget } from '../utils/combatRules';
+import type { TrapCycle } from '../data/trapCycle';
 import { ALIEN_STATS, LAVA_DPS, collectLavaCells, makeAlienEntity, makeTitanEntity } from '../utils/stageHazards';
 import { buildTerrainCostMap, TerrainCostMap } from '../utils/aiEngine';
 import { findPathDet } from './pathfind';
@@ -233,6 +234,13 @@ export interface SimInit {
   spellCharges: Record<PlayerId, { HEAL: number; RAGE: number }>;
 }
 
+// ── 電撃トラップの くりかえし（data/trapCycle.ts。数は cfg.trapCycle に 焼きこみずみ）─────────
+
+/** くりかえす トラップは もぐって じゅんびした ところから（ほかの 施設は 何も 足さない） */
+function startBurrowed(cfg: SimConfig, player: PlayerId, type: BuildingType): { isHidden?: boolean; trapUntil?: number } {
+  return type === BuildingType.HIDDEN_TESLA && cfg.trapCycle?.[player] ? { isHidden: true, trapUntil: 0 } : {};
+}
+
 export function createSimState(cfg: SimConfig, init: SimInit): SimState {
   const entities: BattleEntity[] = [];
   let counter = 0;
@@ -249,6 +257,7 @@ export function createSimState(cfg: SimConfig, init: SimInit): SimState {
       attackSpeed: stats.attackSpeed ?? 1000,
       lastAttack: -999999, moveSpeed: 0, targetPreference: 'ANY',
       isHidden: b.type === BuildingType.HIDDEN_TESLA,
+      ...startBurrowed(cfg, 'P2', b.type),
     });
   }
 
@@ -265,6 +274,7 @@ export function createSimState(cfg: SimConfig, init: SimInit): SimState {
       attackRange: stats.range ?? 0,
       attackSpeed: stats.attackSpeed ?? 1500,
       lastAttack: -999999, moveSpeed: 0, targetPreference: 'ANY',
+      ...startBurrowed(cfg, 'P1', b.type),
     });
   }
 
@@ -546,6 +556,7 @@ function applyCommand(
         attackRange: stats.range ?? 0,
         attackSpeed: stats.attackSpeed ?? 1500,
         lastAttack: -999999, moveSpeed: 0, targetPreference: 'ANY',
+        ...startBurrowed(cfg, cmd.player, cmd.building),
       });
       out.push({ type: 'SFX', name: 'tap' });
       out.push({ type: 'MESSAGE', text: `🏗️ ${stats.name}を建設した！（${cost}⚡）`, durationMs: 1600 });
@@ -952,6 +963,13 @@ function updateBuilding(
 
   const hostiles = state.entities.filter(e => e.type === 'TROOP' && e.hp > 0 && isHostile(entity, e));
 
+  // くりかえす 電撃トラップ（trapUntil が ある ものだけ）
+  if (entity.trapUntil !== undefined) {
+    const owner = playerOf(entity);
+    const cycle = owner ? cfg.trapCycle?.[owner] : undefined;
+    if (cycle && !stepTrapCycle(state, cfg, entity, cycle, hostiles, wallCells, out)) return;
+  }
+
   if (entity.isHidden) {
     // `**` は Math.pow と同じ Number::exponentiate を使う＝実装依存の近似なので、
     // 決定論のため必ず乗算で書く（sim/math.ts の方針）。
@@ -984,20 +1002,63 @@ function updateBuilding(
   if (!target || !aimed) return;
   if (state.tick - entity.lastAttack < msToTicks(entity.attackSpeed)) return;
 
-  const isTesla = entity.subType === BuildingType.HIDDEN_TESLA;
-  out.push({
-    type: 'PROJECTILE',
+  fireAt(state, cfg, entity, target, entity.damage, out);
+  entity.lastAttack = state.tick;
+}
+
+/** 施設の 1発（弾の 見た目・音・ダメージ） */
+function fireAt(
+  state: SimState, cfg: SimConfig, entity: BattleEntity, target: BattleEntity, damage: number, out: SimEvent[],
+): void {
+  const shot = {
+    type: 'PROJECTILE' as const,
     fromX: entity.x + 0.5, fromY: entity.y + 0.5,
     toX: target.x, toY: target.y,
-    kind: isTesla ? 'TESLA' : 'CANNON',
-  });
+    kind: entity.subType === BuildingType.HIDDEN_TESLA ? 'TESLA' as const : 'CANNON' as const,
+    dmg: 0,
+  };
+  out.push(shot);
   out.push({ type: 'SFX', name: 'laserShot' });
 
   const resist = CHARACTER_BY_ID[target.subType]?.defenseResist ?? 0;
-  const dealt = Math.max(1, Math.round(entity.damage * (1 - resist)));
+  const dealt = Math.max(1, Math.round(damage * (1 - resist)));
+  const before = target.hp;
   applyHit(state, cfg, entity, target, dealt);
+  shot.dmg = before - Math.max(0, target.hp);
   out.push({ type: 'DAMAGED', entityId: target.id });
-  entity.lastAttack = state.tick;
+}
+
+/**
+ * くりかえす 電撃トラップの 1tick。true＝とびだし中（このあと ふつうに ねらって うつ）。
+ *  ・もぐり中：じゅうでんが おわって いて、とどく 敵が いれば とびだし、その 敵 ぜんぶに 強い でんげき
+ *  ・とびだし中：時間に なったら もぐる（ねらっていた 敵の ねらい・道・照準は ここで 消す）
+ */
+function stepTrapCycle(
+  state: SimState, cfg: SimConfig, trap: BattleEntity, cycle: TrapCycle,
+  hostiles: BattleEntity[], wallCells: Set<string>, out: SimEvent[],
+): boolean {
+  if (trap.isHidden) {
+    if (state.tick < trap.trapUntil!) return false;
+    const inReach = hostiles.filter(h => canShoot(trap, h, wallCells));
+    if (inReach.length === 0) return false;
+    trap.isHidden = false;
+    trap.trapUntil = state.tick + msToTicks(cycle.activeMs);
+    for (const h of inReach) fireAt(state, cfg, trap, h, trap.damage * cycle.burstMult, out);
+    trap.lastAttack = state.tick;
+    return false;
+  }
+  if (state.tick < trap.trapUntil!) return true;
+  trap.isHidden = true;
+  trap.trapUntil = state.tick + msToTicks(cycle.rechargeMs);
+  delete state.aim[trap.id];
+  for (const o of state.entities) {
+    if (o.type !== 'TROOP' || !isHostile(trap, o)) continue;
+    const end = o.path?.[o.path.length - 1];
+    if (o.focusId === trap.id) { o.focusId = null; o.path = []; }
+    // もぐった トラップへ 向かっていた 道は すてて、次の tick で ねらいなおす
+    else if (end && Math.abs(end.x - trap.x) <= 1 && Math.abs(end.y - trap.y) <= 1) o.path = [];
+  }
+  return false;
 }
 
 // ── 兵士のAI ──────────────────────────────────────────────────────────
