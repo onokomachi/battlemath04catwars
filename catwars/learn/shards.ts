@@ -13,7 +13,7 @@
  * 系統のレベルの上限 ＝ 20 + 5 × かけら（60まで。data/characters.ts の levelCapForShards＝kit の levelCapFor と同じ式）。
  */
 import { create } from 'zustand';
-import { unitSkillIds, unitsForFamily } from './gradePack';
+import { unitSkillIds, unitsForFamily, LEVEL_SKILL_IDS } from './gradePack';
 import { useStudyStore } from '../store/useStudyStore';
 import { levelCapForShards } from '../data/characters';
 import { unlockedSkillIds } from '../data/skills';
@@ -30,12 +30,23 @@ export function setServerShards(server: Record<string, number> | null): void {
 /** いま サーバの かけらで 数えているか */
 export const shardsFromServer = (): boolean => useShardSource.getState().server !== null;
 
+/**
+ * あとから 出せるように なった 項目（2026-12：小数の たし算・ひき算）。端末の かけらは「これを 数えない」数え方と くらべて 多い方
+ * （項目が ふえた ぶん 前に もらった かけら・レベルの上限・スキルが 減らないように）。
+ */
+const LATE_SKILLS = new Set(Object.values(LEVEL_SKILL_IDS).flatMap((m) => Object.values(m)));
+const skillSets = (unitKey: string): string[][] => {
+  const all = unitSkillIds(unitKey);
+  const core = all.filter((id) => !LATE_SKILLS.has(id));
+  return core.length === all.length ? [all] : [all, core];
+};
+const doneCount = (unitKey: string, skills: readonly string[], perfect: Record<string, number>): number =>
+  skills.filter((id) => (perfect[`${unitKey}/${id}`] ?? 0) >= PERFECT_TIMES_FOR_SHARD).length;
+
 /** 単元のかけら（0〜8）：端末の中だけの数え方 */
 export function localShards(unitKey: string, perfect: Record<string, number> = useStudyStore.getState().perfect): number {
-  const skills = unitSkillIds(unitKey);
-  if (skills.length === 0) return 0;
-  const done = skills.filter((id) => (perfect[`${unitKey}/${id}`] ?? 0) >= PERFECT_TIMES_FOR_SHARD).length;
-  return Math.floor((done / skills.length) * MAX_SHARDS);
+  return Math.max(0, ...skillSets(unitKey).map((skills) =>
+    skills.length === 0 ? 0 : Math.floor((doneCount(unitKey, skills, perfect) / skills.length) * MAX_SHARDS)));
 }
 
 /** 単元のかけら（0〜8）。**かけらの入口**（サーバ → 端末 の順） */
@@ -48,12 +59,11 @@ export function unitShards(unitKey: string, perfect: Record<string, number> = us
 /** 次のかけらまで、あと何項目を「3回 まちがえずに」すればよいか（上限・サーバの数え方なら 0） */
 export function skillsToNextShard(unitKey: string, perfect: Record<string, number> = useStudyStore.getState().perfect): number {
   if (shardsFromServer()) return 0;
-  const skills = unitSkillIds(unitKey);
   const cur = localShards(unitKey, perfect);
-  if (skills.length === 0 || cur >= MAX_SHARDS) return 0;
-  const done = skills.filter((id) => (perfect[`${unitKey}/${id}`] ?? 0) >= PERFECT_TIMES_FOR_SHARD).length;
-  const need = Math.ceil(((cur + 1) / MAX_SHARDS) * skills.length);
-  return Math.max(1, need - done);
+  if (cur >= MAX_SHARDS) return 0;
+  const needs = skillSets(unitKey).filter((skills) => skills.length > 0)
+    .map((skills) => Math.ceil(((cur + 1) / MAX_SHARDS) * skills.length) - doneCount(unitKey, skills, perfect));
+  return needs.length === 0 ? 0 : Math.max(1, Math.min(...needs));
 }
 
 /** 図鑑の「つぎの上限」の文（数え方で ちがう） */

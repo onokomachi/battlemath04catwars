@@ -18,6 +18,9 @@ import { skillsForFamily } from '../../data/skills';
 import { BuildingType } from '../../types';
 import { useFirstVisitGuide } from '../../guide/useGuide';
 import { Button, Chip, Disclosure, FacilityImg, Icon, Panel, ScreenBackdrop, SectionTitle, TitleBar } from '../ui';
+import { rarityOfFamily } from '../../collection/rareUnlock';
+import { menuArtSize } from '../../utils/drawSize';
+import { RarityChip } from './RarityChip';
 import { useIndividualStore } from '../../store/useIndividualStore';
 import { IndividualPicker, lvTone } from '../individuals/IndividualParts';
 import { QUIRK_BY_ID } from '../../individuals/quirks';
@@ -88,7 +91,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
   const lockNote = (id: string): string => {
     const need = barracksNeededFor(id);
     if (need != null) return `兵舎を ${need}つ もつと ひらく`;
-    return '「なかまを よぶ」（💠）で ひらく';
+    return '「なかまを よぶ」の じょうけんで ひらく';
   };
 
   const slotLv = (id: string) => army[id]?.level ?? 1;
@@ -125,7 +128,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                       {fam ? (
                         <>
                           <img src={getCharacterSprite(fam.spriteFamily, stageForLevel(slotLv(fam.id)))} alt={fam.displayName}
-                            style={{ width: 60, height: 60, objectFit: 'contain' }} draggable={false} />
+                            style={{ width: menuArtSize(fam.id, 60), height: menuArtSize(fam.id, 60), maxWidth: '100%', objectFit: 'contain' }} draggable={false} />
                           <span className="text-cw-12 font-bold leading-tight mt-0.5" style={{ color: 'var(--cw-fg)' }}>{fam.displayName}</span>
                           <span className="text-cw-12 font-cw-num leading-tight" style={{ color: 'var(--cw-fg-2)' }}>Lv{slotLv(fam.id)}</span>
                           {hasSkills(fam.id) && starsOf(fam.id) > 0 && (
@@ -206,7 +209,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                   }}>
                   <div className="relative flex-shrink-0">
                     <img src={getCharacterSprite(fam.spriteFamily, stageForLevel(lv))} alt={fam.displayName}
-                      style={{ width: 56, height: 56, objectFit: 'contain', filter: open ? undefined : 'grayscale(1) brightness(0.6)' }}
+                      style={{ width: menuArtSize(fam.id, 56), height: menuArtSize(fam.id, 56), objectFit: 'contain', filter: open ? undefined : 'grayscale(1) brightness(0.6)' }}
                       draggable={false} />
                     {!open && <span className="absolute inset-0 flex items-center justify-center"><Icon name="lock" size={26} /></span>}
                   </div>
@@ -218,6 +221,7 @@ export const FormationScreen: React.FC<Props> = ({ chapter, tier, onBack, onProc
                         <span className="flex gap-0.5" title="ひらいている スキルの数">{Array.from({ length: starsOf(fam.id) }, (_, k) => <Icon key={k} name="star" size={12} />)}</span>
                       )}
                     </div>
+                    {rarityOfFamily(fam.id) !== 'common' && <RarityChip rarity={rarityOfFamily(fam.id)} className="my-0.5" />}
                     <div className="text-cw-12 leading-tight" style={{ color: 'var(--cw-fg-3)' }}>{open ? fam.role : lockNote(fam.id)}</div>
                     {open && tags.length > 0 && <div className="text-cw-12 leading-tight font-bold" style={{ color: 'var(--cw-growth)' }}>{tags.join('・')}</div>}
                   </div>

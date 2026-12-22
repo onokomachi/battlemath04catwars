@@ -71,7 +71,7 @@ export const AppRoundHost: React.FC<{
   const { Round } = def;
   return (
     <div ref={paperRef} className="app-paper text-left">
-      <Round level={item.skillId} onResult={(perfect) => { first(perfect); onSolved?.(); }}
+      <Round level={item.level} onResult={(perfect) => { first(perfect); onSolved?.(); }}
         onMiss={() => { first(false); if (!missed.current) { missed.current = true; reveal(); } }} />
     </div>
   );

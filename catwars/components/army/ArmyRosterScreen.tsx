@@ -10,6 +10,10 @@ import { SkillList, NewSkillNotice } from './SkillParts';
 import { Button, Chip, Disclosure, Icon, Panel, ProgressBar, ScreenBackdrop, Segmented, SectionTitle, TitleBar } from '../ui';
 import { IndividualTab } from '../individuals/IndividualParts';
 import { useIndividualStore } from '../../store/useIndividualStore';
+import { useProgressStore } from '../../store/useProgressStore';
+import { rareHowTo, rarityOfFamily } from '../../collection/rareUnlock';
+import { menuArtSize } from '../../utils/drawSize';
+import { RarityChip } from './RarityChip';
 
 /** 系統の「上限・かけら・つぎにとく単元」 */
 function capInfo(familyId: string, perfect: Record<string, number>) {
@@ -71,12 +75,13 @@ export const ArmyRosterScreen: React.FC<Props> = ({ onBack }) => {
                   className="cw-card cw-press flex flex-col items-center p-3 text-center" style={famTone(fam.accent)}>
                   <div className="relative">
                     <img src={getCharacterSprite(fam.spriteFamily, stage)} alt={form.name}
-                      style={{ width: 80, height: 80, objectFit: 'contain' }} draggable={false} />
+                      style={{ width: menuArtSize(fam.id, 80), height: menuArtSize(fam.id, 80), objectFit: 'contain' }} draggable={false} />
                     {/* Lv の しるしは 絵の すぐ そと（新しい絵は 背が高く、右上に ボードや 武器が くるため 絵に かさねない） */}
                     <span className="cw-chip font-cw-num absolute -top-1 -right-11" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg)', boxShadow: `inset 0 0 0 1.5px ${fam.accent}` }}>Lv{entry.level}</span>
                   </div>
                   <div className="font-extrabold text-cw-16 mt-1 leading-tight" style={{ color: 'var(--cw-fg)' }}>{form.name}</div>
                   <div className="text-cw-12" style={{ color: 'var(--cw-fg-3)' }}>{fam.displayName}・進化{stage}</div>
+                  <RarityChip rarity={rarityOfFamily(fam.id)} className="mt-1" />
                   <ProgressBar className="w-full mt-2" tone={atCap ? 'reward' : 'growth'} label="けいけんち"
                     value={atCap ? 1 : entry.xp / xpToNext(entry.level)} />
                   <div className="w-full mt-1.5 flex items-center justify-center gap-x-3 gap-y-0.5 flex-wrap text-cw-12" data-testid="cap-line" style={{ color: 'var(--cw-fg-2)' }}>
@@ -130,6 +135,7 @@ const DetailModal: React.FC<{
   onClose: () => void;
 }> = ({ fam, entry, info, onClose }) => {
   const curStage = stageForLevel(entry.level);
+  const howTo = useProgressStore((s) => s.permanentUnlocks.includes(fam.id)) ? null : rareHowTo(fam.id);
   return (
     <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-3" style={{ background: 'rgba(10,5,32,0.78)' }} onClick={onClose} data-testid="army-detail">
       <Panel strong className="cw-enter w-full max-w-md max-h-[88dvh] overflow-y-auto cw-scroll"
@@ -137,8 +143,9 @@ const DetailModal: React.FC<{
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="min-w-0">
-            <h3 className="font-cw-num font-bold text-cw-20 leading-tight" style={{ color: 'var(--cw-fg)' }}>{fam.displayName}</h3>
+            <h3 className="font-cw-num font-bold text-cw-20 leading-tight flex items-center gap-2 flex-wrap" style={{ color: 'var(--cw-fg)' }}>{fam.displayName}<RarityChip rarity={rarityOfFamily(fam.id)} /></h3>
             <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>{fam.role}</p>
+            {howTo && <p className="text-cw-12 mt-1 font-bold leading-snug" style={{ color: 'var(--cw-reward)' }} data-testid="army-how-to">{howTo}</p>}
           </div>
           <Button variant="secondary" size="sm" onClick={onClose} data-testid="army-close">とじる</Button>
         </div>

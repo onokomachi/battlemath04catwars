@@ -19,6 +19,8 @@ interface Props {
    * （ズームは 2本指で できる。案内は 親が 1回だけ 出す）
    */
   compact?: boolean;
+  /** 上の「2本指で〜」の案内を かくす（知らせの 帯が 出ている あいだ。かさなると 読めない） */
+  hideHint?: boolean;
 }
 
 function clamp(v: number, min: number, max: number) {
@@ -40,6 +42,7 @@ export const PinchZoomLayer: React.FC<Props> = ({
   fitPadding = 0.98,
   className,
   compact = false,
+  hideHint = false,
 }) => {
   const [t, setT] = useState({ scale: initialScale, x: 0, y: 0 });
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -199,11 +202,13 @@ export const PinchZoomLayer: React.FC<Props> = ({
           </div>
 
           {/* Hint */}
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[80] pointer-events-none">
-            <span className="cw-chip whitespace-nowrap" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg-2)' }}>
-              2本指でうごかす・ひろげる
-            </span>
-          </div>
+          {!hideHint && (
+            <div data-testid="pinch-hint" className="absolute top-2 left-1/2 -translate-x-1/2 z-[80] pointer-events-none">
+              <span className="cw-chip whitespace-nowrap" style={{ background: 'var(--cw-surface-strong)', color: 'var(--cw-fg-2)' }}>
+                2本指でうごかす・ひろげる
+              </span>
+            </div>
+          )}
         </>
       )}
     </div>

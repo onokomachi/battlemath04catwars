@@ -7,6 +7,7 @@
  *   見た・たおした は sim の外（戦闘の画面）で、盤上の敵の出入りから拾う（sim には手を入れない）。
  * 弱点のヒント（ENEMY_TRAIT_NOTE）は 見つけたあとにだけ出す。
  */
+import { rareHowTo } from './rareUnlock';
 import { CHARACTERS, type CharacterFamily } from '../data/characters';
 import { BARRACKS_UNLOCKS } from '../data/facilities';
 import { CAMPAIGN, ENEMY_TRAIT_NOTE, ENEMY_UNIT_STATS, type EnemyUnitKind } from '../data/campaign';
@@ -24,7 +25,7 @@ export function catHowToMeet(fam: CharacterFamily, stage: 1 | 2 | 3): string {
   if (fam.isStarter) return 'はじめから なかま';
   const b = BARRACKS_UNLOCKS.find((u) => u.ids.includes(fam.id));
   if (b) return `兵舎を ${b.need}つ もつと なかまに なる（陣地づくりで 買える）`;
-  return '「なかまを よぶ」（💠クレジット）で なかまに なる';
+  return rareHowTo(fam.id) ?? '「なかまを よぶ」で なかまに なる';
 }
 
 /** いま見つけている ネコの鍵（使える系統と レベルから） */

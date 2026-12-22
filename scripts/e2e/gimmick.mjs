@@ -175,6 +175,12 @@ for (const [name, opts] of CASES.filter(([n]) => !process.env.ONLY || n === proc
     const mark = await tid(page, 'fx-warn-mark').first().evaluate((el) => { const b = el.getBoundingClientRect(); return { w: b.width, h: b.height, x: b.left, y: b.top }; });
     assert.ok(mark.w > 8 && mark.h > 8, `しるしが 小さすぎる ${JSON.stringify(mark)}`);
     await shot(page, `battle-warn-${name}`);
+    if (name === 'ipad') {
+      // 「2本指で〜」の案内は 知らせの 帯と かさなるので、帯が 出ている あいだは 出ない・消えたら もどる
+      const both = await page.evaluate(() => !!document.querySelector('[data-testid="battle-notice"]') && !!document.querySelector('[data-testid="pinch-hint"]'));
+      assert.equal(both, false, '知らせの 帯と 「2本指で〜」が いっしょに 出ている');
+      await page.waitForFunction(() => !document.querySelector('[data-testid="battle-notice"]') && !!document.querySelector('[data-testid="pinch-hint"]'), null, { timeout: 30000, polling: 50 });
+    }
     if (name === 'iphone') {
       // 知らせは 戦場の 上の 細い帯（戦場の 中に あって 問題カードと かさならない）
       const msg = await page.evaluate(() => {

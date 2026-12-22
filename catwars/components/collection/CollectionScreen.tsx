@@ -11,6 +11,9 @@ import { BADGE_COINS, COIN_RULES } from '../../collection/coins';
 import { CAT_DEX_KEYS, ENEMY_DEX, catDexKey, catHowToMeet, markKey, type EnemyDexEntry } from '../../collection/dex';
 import { DECORS, TITLES, isOpen } from '../../collection/titles';
 import { CHARACTERS, getCharacterSprite } from '../../data/characters';
+import { rarityOfFamily } from '../../collection/rareUnlock';
+import { menuArtSize } from '../../utils/drawSize';
+import { RarityChip } from '../army/RarityChip';
 import { TIER_INFO, TIER_ORDER } from '../../data/campaign';
 import { refreshCollection, buildBadgeInput } from '../../collection/record';
 import { ArtImg, BadgeMedal, DecorFlag, StickerView } from './CollectionParts';
@@ -124,6 +127,7 @@ const CatDex: React.FC<{ found: string[] }> = ({ found }) => (
       <Panel key={fam.id} className="!p-3">
         <div className="text-cw-14 font-extrabold mb-2 flex items-center gap-2" style={{ color: 'var(--cw-fg)' }}>
           <span aria-hidden className="inline-block w-1 h-4 rounded-full" style={{ background: fam.accent }} />{fam.displayName}
+          <RarityChip rarity={rarityOfFamily(fam.id)} />
         </div>
         <div className="grid grid-cols-3 gap-2">
           {([1, 2, 3] as const).map((st) => {
@@ -133,7 +137,7 @@ const CatDex: React.FC<{ found: string[] }> = ({ found }) => (
               <div key={st} className="flex items-center gap-2 p-2 rounded-cw-md min-w-0" data-found={ok ? '1' : '0'}
                 style={{ background: ok ? 'rgba(148,170,255,0.1)' : 'rgba(10,5,32,0.45)' }}>
                 <img src={getCharacterSprite(fam.spriteFamily, st)} alt="" draggable={false}
-                  style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0, filter: ok ? undefined : 'brightness(0) opacity(0.5)' }} />
+                  style={{ width: menuArtSize(fam.id, 56), height: menuArtSize(fam.id, 56), objectFit: 'contain', flexShrink: 0, filter: ok ? undefined : 'brightness(0) opacity(0.5)' }} />
                 <div className="min-w-0">
                   <div className="text-cw-14 font-bold leading-tight truncate" style={{ color: 'var(--cw-fg)' }}>{ok ? form.name : '？？？'}</div>
                   <div className="text-cw-12 leading-snug" style={{ color: ok ? 'var(--cw-fg-3)' : 'var(--cw-reward)' }}>

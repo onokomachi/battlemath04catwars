@@ -59,7 +59,7 @@ const ALWAYS = ['bignum', 'graph', 'angle'];
 export interface DayRow { problems: number; battles: number; patrol: number; flags: number; open: number; ind: number; research: number; met: number; joined: number }
 export interface Run { rows: DayRow[]; patrolDays: number; kinds: number; pending: number; researchFirst: number }
 
-function simulate(p: Profile, seed: number, days = 28): Run {
+export function simulate(p: Profile, seed: number, days = 28): Run {
   const rng = new DetRNG(seed * 2654435761 + 12345);
   const rand = () => rng.next();
   const bern = (q: number) => rand() < q;
@@ -188,49 +188,53 @@ function avg(p: Profile, days = 28): { runs: Run[]; at: (d: number, f: (r: DayRo
 
 const NORMAL: Profile = { label: 'ふつうの 子（1日15分）', minutes: 15, accuracy: 0.75, skillProblems: 7, parallel: 1, patrol: true };
 const HEAVY: Profile = { label: 'たくさん 遊ぶ 子（1日60分）', minutes: 60, accuracy: 0.9, skillProblems: 6, parallel: 3, patrol: true };
-const sweep = (m: number): Profile => ({ label: `${m}分`, minutes: m, accuracy: m >= 60 ? 0.85 : 0.8, skillProblems: m >= 60 ? 6 : 7, parallel: Math.min(3, Math.max(1, Math.ceil(m / 25))), patrol: true });
+export const sweep = (m: number): Profile => ({ label: `${m}分`, minutes: m, accuracy: m >= 60 ? 0.85 : 0.8, skillProblems: m >= 60 ? 6 : 7, parallel: Math.min(3, Math.max(1, Math.ceil(m / 25))), patrol: true });
 
-const out: string[] = [];
-const P = (s = '') => { out.push(s); console.log(s); };
+/** ほかの 見つもり（rareUnlockPace.ts）が 通しの 計算だけ 読むときは CW_28DAY_LIB=1（表は 出さない） */
+function report(): void {
+  const out: string[] = [];
+  const P = (s = '') => { out.push(s); console.log(s); };
 
-P(`# 28日の 通し（仮定の 数。${RUNS}人ぶんの 平均。npm run test:28day）`);
-P('');
-P(`仮定：1問 ${ASSUME.secPerProblem}秒・1戦の まえおき ${ASSUME.battleOverheadSec}秒・1日の 時間の ${Math.round(ASSUME.trainShare * 100)}% を くんれんじょう（区画を ひらく）に・のこりを 戦い。勝率は 各 balance 試験の「ふつう」（区画 ${ASSUME.winRegion * 100}%・主 ${ASSUME.winBoss * 100}%・撃退 ${ASSUME.winRepel * 100}%・試練 ${ASSUME.winTrial * 100}%・パトロール ${ASSUME.winPatrol * 100}%）。1戦で とく 問題は 区画 ${ASSUME.problemsRegion}・主 ${ASSUME.problemsBoss}・伝説 ${ASSUME.problemsLegend}・パトロール ${ASSUME.problemsPatrol}。`);
-P('');
-for (const prof of [NORMAL, HEAVY]) {
-  const a = avg(prof);
-  P(`## ${prof.label}（正答率 ${Math.round(prof.accuracy * 100)}%・同時に ${prof.parallel}単元）`);
+  P(`# 28日の 通し（仮定の 数。${RUNS}人ぶんの 平均。npm run test:28day）`);
   P('');
-  P('| 日 | 1日の 問題数 | 戦い | ひらいた 区画 | 制圧の 旗 | 個体（匹） | 研究 かんせい | 伝説 出会い／仲間 |');
-  P('|---|---|---|---|---|---|---|---|');
-  for (const d of [1, 3, 7, 14, 21, 28]) {
-    const prob = d === 1 ? a.at(1, (r) => r.problems) : a.sum((r) => r.problems, d) / d;
-    P(`| ${d}日め${d === 1 ? '' : 'まで'} | ${f0(prob)}${d === 1 ? '' : '（平均）'} | ${f1(a.sum((r) => r.battles, d))} | ${f1(a.at(d, (r) => r.open))}/15 | ${f1(a.at(d, (r) => r.flags))}/15 | ${f1(a.at(d, (r) => r.ind))} | ${f1(a.at(d, (r) => r.research))}/15 | ${f1(a.at(d, (r) => r.met))}／${f1(a.at(d, (r) => r.joined))} |`);
+  P(`仮定：1問 ${ASSUME.secPerProblem}秒・1戦の まえおき ${ASSUME.battleOverheadSec}秒・1日の 時間の ${Math.round(ASSUME.trainShare * 100)}% を くんれんじょう（区画を ひらく）に・のこりを 戦い。勝率は 各 balance 試験の「ふつう」（区画 ${ASSUME.winRegion * 100}%・主 ${ASSUME.winBoss * 100}%・撃退 ${ASSUME.winRepel * 100}%・試練 ${ASSUME.winTrial * 100}%・パトロール ${ASSUME.winPatrol * 100}%）。1戦で とく 問題は 区画 ${ASSUME.problemsRegion}・主 ${ASSUME.problemsBoss}・伝説 ${ASSUME.problemsLegend}・パトロール ${ASSUME.problemsPatrol}。`);
+  P('');
+  for (const prof of [NORMAL, HEAVY]) {
+    const a = avg(prof);
+    P(`## ${prof.label}（正答率 ${Math.round(prof.accuracy * 100)}%・同時に ${prof.parallel}単元）`);
+    P('');
+    P('| 日 | 1日の 問題数 | 戦い | ひらいた 区画 | 制圧の 旗 | 個体（匹） | 研究 かんせい | 伝説 出会い／仲間 |');
+    P('|---|---|---|---|---|---|---|---|');
+    for (const d of [1, 3, 7, 14, 21, 28]) {
+      const prob = d === 1 ? a.at(1, (r) => r.problems) : a.sum((r) => r.problems, d) / d;
+      P(`| ${d}日め${d === 1 ? '' : 'まで'} | ${f0(prob)}${d === 1 ? '' : '（平均）'} | ${f1(a.sum((r) => r.battles, d))} | ${f1(a.at(d, (r) => r.open))}/15 | ${f1(a.at(d, (r) => r.flags))}/15 | ${f1(a.at(d, (r) => r.ind))} | ${f1(a.at(d, (r) => r.research))}/15 | ${f1(a.at(d, (r) => r.met))}／${f1(a.at(d, (r) => r.joined))} |`);
+    }
+    const probs = a.sum((r) => r.problems);
+    P('');
+    P(`28日の 合計：問題 ${f0(probs)}問（1日 平均 ${f0(probs / 28)}問）・戦い ${f1(a.sum((r) => r.battles))}回・パトロールの ごほうび ${f1(mean(a.runs.map((r) => r.patrolDays)))}日・クセの しゅるい ${f1(mean(a.runs.map((r) => r.kinds)))}/24・はじめて 研究が かんせいする 日 ${f1(mean(a.runs.filter((r) => r.researchFirst > 0).map((r) => r.researchFirst)))}日め（かんせいした 人 ${f0((100 * a.runs.filter((r) => r.researchFirst > 0).length) / RUNS)}%）。`);
+    P('');
   }
-  const probs = a.sum((r) => r.problems);
+  P('## 1日の 問題数の めやす（時間ごと。28日め）');
   P('');
-  P(`28日の 合計：問題 ${f0(probs)}問（1日 平均 ${f0(probs / 28)}問）・戦い ${f1(a.sum((r) => r.battles))}回・パトロールの ごほうび ${f1(mean(a.runs.map((r) => r.patrolDays)))}日・クセの しゅるい ${f1(mean(a.runs.map((r) => r.kinds)))}/24・はじめて 研究が かんせいする 日 ${f1(mean(a.runs.filter((r) => r.researchFirst > 0).map((r) => r.researchFirst)))}日め（かんせいした 人 ${f0((100 * a.runs.filter((r) => r.researchFirst > 0).length) / RUNS)}%）。`);
+  P('| 1日の 時間 | 問題数／日（平均） | ひらいた 区画 | 旗 | 個体 | 研究 かんせい | 伝説 出会い／仲間 | 旗が ぜんぶ（15）に なる 人 |');
+  P('|---|---|---|---|---|---|---|---|');
+  for (const m of [5, 10, 15, 30, 45, 60, 90, 120]) {
+    const a = avg(sweep(m));
+    P(`| ${m}分 | ${f0(a.sum((r) => r.problems) / 28)}問 | ${f1(a.at(28, (r) => r.open))} | ${f1(a.at(28, (r) => r.flags))} | ${f1(a.at(28, (r) => r.ind))} | ${f1(a.at(28, (r) => r.research))} | ${f1(a.at(28, (r) => r.met))}／${f1(a.at(28, (r) => r.joined))} | ${f0((100 * a.runs.filter((r) => r.rows[27].flags >= 15).length) / RUNS)}% |`);
+  }
   P('');
-}
-P('## 1日の 問題数の めやす（時間ごと。28日め）');
-P('');
-P('| 1日の 時間 | 問題数／日（平均） | ひらいた 区画 | 旗 | 個体 | 研究 かんせい | 伝説 出会い／仲間 | 旗が ぜんぶ（15）に なる 人 |');
-P('|---|---|---|---|---|---|---|---|');
-for (const m of [5, 10, 15, 30, 45, 60, 90, 120]) {
-  const a = avg(sweep(m));
-  P(`| ${m}分 | ${f0(a.sum((r) => r.problems) / 28)}問 | ${f1(a.at(28, (r) => r.open))} | ${f1(a.at(28, (r) => r.flags))} | ${f1(a.at(28, (r) => r.ind))} | ${f1(a.at(28, (r) => r.research))} | ${f1(a.at(28, (r) => r.met))}／${f1(a.at(28, (r) => r.joined))} | ${f0((100 * a.runs.filter((r) => r.rows[27].flags >= 15).length) / RUNS)}% |`);
-}
-P('');
-const heavy = avg(HEAVY), normal = avg(NORMAL);
-const all15 = heavy.runs.filter((r) => r.rows[27].flags >= 15).length / RUNS;
-P(`めやす：ふつうの 子は 28日で 旗 ${f1(normal.at(28, (r) => r.flags))}・個体 ${f1(normal.at(28, (r) => r.ind))}匹。たくさん 遊ぶ 子は 旗 ${f1(heavy.at(28, (r) => r.flags))}・個体 ${f1(heavy.at(28, (r) => r.ind))}匹・伝説 ${f1(heavy.at(28, (r) => r.joined))}体 が 仲間（15区画ぜんぶ 制圧できる 人 ${f0(all15 * 100)}%）。`);
+  const heavy = avg(HEAVY), normal = avg(NORMAL);
+  const all15 = heavy.runs.filter((r) => r.rows[27].flags >= 15).length / RUNS;
+  P(`めやす：ふつうの 子は 28日で 旗 ${f1(normal.at(28, (r) => r.flags))}・個体 ${f1(normal.at(28, (r) => r.ind))}匹。たくさん 遊ぶ 子は 旗 ${f1(heavy.at(28, (r) => r.flags))}・個体 ${f1(heavy.at(28, (r) => r.ind))}匹・伝説 ${f1(heavy.at(28, (r) => r.joined))}体 が 仲間（15区画ぜんぶ 制圧できる 人 ${f0(all15 * 100)}%）。`);
 
-// ── 合格条件（めやす。どちらかが 欠けたら exit 1）──
-let fails = 0;
-const check = (ok: boolean, msg: string) => { console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`); if (!ok) fails++; };
-console.log('');
-check(normal.at(28, (r) => r.flags) >= 3 && normal.at(28, (r) => r.flags) < 15, `ふつうの 子：28日で 旗が 3つ いじょう・ぜんぶ ではない（${f1(normal.at(28, (r) => r.flags))}）`);
-check(normal.at(28, (r) => r.ind) >= 3, `ふつうの 子：28日で 個体が 3匹いじょう あつまる（${f1(normal.at(28, (r) => r.ind))}）`);
-check(all15 < 0.5, `たくさん 遊ぶ 子でも 28日で 15区画ぜんぶ 制圧は 半分いか（${f0(all15 * 100)}%。目標が のこる）`);
-check(heavy.at(28, (r) => r.joined) < 6, `たくさん 遊ぶ 子でも 28日で 伝説 6体ぜんぶ 仲間には ならない（${f1(heavy.at(28, (r) => r.joined))}体）`);
-process.exit(fails ? 1 : 0);
+  // ── 合格条件（めやす。どちらかが 欠けたら exit 1）──
+  let fails = 0;
+  const check = (ok: boolean, msg: string) => { console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`); if (!ok) fails++; };
+  console.log('');
+  check(normal.at(28, (r) => r.flags) >= 3 && normal.at(28, (r) => r.flags) < 15, `ふつうの 子：28日で 旗が 3つ いじょう・ぜんぶ ではない（${f1(normal.at(28, (r) => r.flags))}）`);
+  check(normal.at(28, (r) => r.ind) >= 3, `ふつうの 子：28日で 個体が 3匹いじょう あつまる（${f1(normal.at(28, (r) => r.ind))}）`);
+  check(all15 < 0.5, `たくさん 遊ぶ 子でも 28日で 15区画ぜんぶ 制圧は 半分いか（${f0(all15 * 100)}%。目標が のこる）`);
+  check(heavy.at(28, (r) => r.joined) < 6, `たくさん 遊ぶ 子でも 28日で 伝説 6体ぜんぶ 仲間には ならない（${f1(heavy.at(28, (r) => r.joined))}体）`);
+  process.exit(fails ? 1 : 0);
+}
+if (!process.env.CW_28DAY_LIB) report();
