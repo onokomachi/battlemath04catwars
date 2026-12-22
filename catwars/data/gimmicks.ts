@@ -496,7 +496,7 @@ export const REGION_BOSS_FX: Record<string, FxDef> = {
 // （effectiveDifficulty＝キャンペーンの 章だけが 使う。docs/REBUILD_SPEC.md §15）。
 
 export const STAGE_PRESSURE: Record<string, number> = {
-  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.25, ch6: 1.72, ch7: 1.3, ch8: 1.4,
+  ch1: 1, ch2: 1, ch3: 1, ch4: 1.22, ch5: 1.25, ch6: 1.66, ch7: 1.27, ch8: 1.49,
 };
 /**
  * むずかしい・げきむず の 倍率（2026-12-21 CW-H）。この 2段は もともと HP・こうげき・出る はやさが 上がっていて、

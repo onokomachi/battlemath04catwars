@@ -407,7 +407,7 @@ export const CAMPAIGN: CampaignChapter[] = [
       enemyHpMult: 1.3, enemyDamageMult: 1.2,
       // 防衛施設が最多の章なので、HP倍率は上げない（威力だけで難しさを出す）
       defenseDamageMult: 1.3, defenseHpMult: 1.0,
-      firstSpawnDelayMs: 4500, enemySpawnRatePerSec: 7.66,
+      firstSpawnDelayMs: 4500, enemySpawnRatePerSec: 7.55,
       unitPool: ['grunt', 'shooter', 'brute', 'flyer', 'guard'],
       // 増援ペースを上げるたびに、体数で指定したボス出現がどんどん早まる
       // （旧: 10秒間隔×9体=約90秒 → 2秒間隔×9体=約20秒 → 1.4秒間隔×45体=約68秒）。

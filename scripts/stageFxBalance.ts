@@ -8,6 +8,8 @@
  *   第4章：ゴリ押し（いちばん 強い 1系統を 数で）  25〜35%    相性（相手と しかけを 見て えらぶ・よける）  75〜90%   とかない 0%
  *   第5〜8章（2026-12-21 CW-H）：相性 80／72／63／55%（各 ±8）・ゴリ押し 第5章 20% いか・第6章から 5% いか・とかない 0%・
  *     ふつう（決まった 配分）は 表に 出す（第8章は 20% を 大きく 下まわったら 注意）
+ *     遠＋強2（遠距離だけ＋はじめに 2回 強化。2026-12-22）は 相性の 目標を こえない
+ *     2だんめ（章ボスの 変身後の しかけが 1回いじょう 出た 戦いの 割合）は 相性 70% いじょう（ふつうは 表に 出して 注意だけ）
  *   第1〜3章：ふつう は しかけなしと ±5ポイント いない
  *   区画の主：相性 55〜75%（ゴリ押しは それより 低い）・とかない 0%
  */
@@ -15,7 +17,7 @@ import { CAMPAIGN, chapterBaseLevel, TIER_CARD_LIMIT, type ChapterTier } from '.
 import { allFxDefs, STAGE_PRESSURE } from '../catwars/data/gimmicks';
 import { REGIONS } from '../catwars/territory/regions';
 import {
-  playOnce, playTerritory, seedFor, BRUTE_SKILL, SMART_SKILL, NORMAL_SKILL, NO_SOLVE_SKILL, type Skill, type PlayResult,
+  playOnce, playTerritory, seedFor, BRUTE_SKILL, BRUTE_RANK_SKILL, SMART_SKILL, NORMAL_SKILL, NO_SOLVE_SKILL, type Skill, type PlayResult,
 } from './botSim';
 
 const RUNS = Number(process.env.RUNS ?? 24);
@@ -62,10 +64,22 @@ if (PART === 'chapter') {
     if (ONLY.length > 0 && !ONLY.includes(ch.no)) continue;
     const run = (skill: Skill, noFx = false) => Array.from({ length: RUNS }, (_, r) => playOnce(i, seedFor(r), { skill, tier: TIER, maxSeconds: MAXSEC, noFx }));
     const base = QUICK ? NaN : rate(run(NORMAL_SKILL, true));
-    const normal = QUICK && !WITH_NORMAL ? NaN : rate(run(NORMAL_SKILL));
+    const normalRuns = QUICK && !WITH_NORMAL ? [] : run(NORMAL_SKILL);
+    const normal = normalRuns.length ? rate(normalRuns) : NaN;
     const brutes = FAMS.map(f => rate(run({ ...BRUTE_SKILL, family: f })));
-    const smart = rate(run(SMART));
+    const smartRuns = run(SMART);
+    const smart = rate(smartRuns);
     const none = QUICK ? NaN : rate(run(NO_SOLVE_SKILL));
+    let late = '';
+    if (LATE_SMART[ch.no] !== undefined) {
+      const ranked = rate(run(BRUTE_RANK_SKILL));
+      const p2 = (rs: PlayResult[]) => (rs.length ? (rs.filter(r => (r.phase2Warns ?? 0) > 0).length / rs.length) * 100 : NaN);
+      const p2s = p2(smartRuns), p2n = p2(normalRuns);
+      late = `  遠＋強2${pct(ranked)}  2だんめ 相性${pct(p2s)}・ふつう${pct(p2n)}`;
+      if (ranked > LATE_SMART[ch.no]) problems.push(`第${ch.no}章 遠距離＋強化2 ${ranked.toFixed(0)}%（相性の 目標 ${LATE_SMART[ch.no]}% を こえた）`);
+      if (p2s < 70) problems.push(`第${ch.no}章 2だんめの しかけが 出た 戦い（相性）${p2s.toFixed(0)}%（70% いじょう）`);
+      if (p2n < 70) notes.push(`第${ch.no}章 2だんめの しかけが 出た 戦い（ふつう）${p2n.toFixed(0)}%（目安 70%）`);
+    }
     const bruteMax = Math.max(...brutes);
     if (!QUICK) {
       if (none !== 0) problems.push(`第${ch.no}章 とかない ${none}%`);
@@ -77,7 +91,7 @@ if (PART === 'chapter') {
       if (bruteMax > LATE_BRUTE_MAX[ch.no]) problems.push(`第${ch.no}章 ゴリ押し ${bruteMax}%（${LATE_BRUTE_MAX[ch.no]}% いか）`);
       if (ch.no === 8 && !QUICK && normal < 15) notes.push(`第8章 ふつう ${normal.toFixed(0)}%（めやす 20% を 下まわった。決まった 配分で 合わせない 子の 勝率）`);
     } else if (ch.no >= 4 && (bruteMax > 45 || smart < 65 || smart - bruteMax < 30)) problems.push(`第${ch.no}章 ゴリ押し ${bruteMax}% 相性 ${smart}%（ゴリ押し 45 いか・相性 65 いじょう・差 30 いじょう）`);
-    console.log(`第${ch.no}章  なし${pct(base)}  ふつう${pct(normal)}  ゴリ押し ${brutes.map(pct).join('')}（最大${pct(Math.max(...brutes))}）  相性${pct(smart)}  とかない${pct(none)}`);
+    console.log(`第${ch.no}章  なし${pct(base)}  ふつう${pct(normal)}  ゴリ押し ${brutes.map(pct).join('')}（最大${pct(Math.max(...brutes))}）  相性${pct(smart)}  とかない${pct(none)}${late}`);
   }
 } else {
   const lv = (r: (typeof REGIONS)[number]) => LV || chapterBaseLevel(CAMPAIGN[r.chapterNo - 1], 'normal');

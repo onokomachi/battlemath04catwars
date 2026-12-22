@@ -234,8 +234,10 @@ export const CHARACTERS: CharacterFamily[] = [
       { stage: 3, name: 'スカイライダーにゃん', minLevel: 30, flavor: 'ドラゴンの フードで 大きな ボードを のりこなす でんせつの 空の ネコ。' },
     ],
     base: { hp: 80, damage: 22, moveSpeed: 3.4, target: 'ANY', attackRange: 1.4, attackSpeed: 1000 },
-    cost: { gold: 160, count: 1 },
-    cooldownMs: 10000,
+    // 2026-12-22：160⚡・まち時間10びょうでは 1系統だけだと 第2章でも 0% だった（120⚡・7.5びょう）。
+    // 強さを 上げると 後半の まぜた 編成が 強くなりすぎるので、1系統の つまりの もと（まち時間）を みじかくした
+    cost: { gold: 120, count: 1 },
+    cooldownMs: 7500,
     buildingDamageMult: 1.0,
     bodySize: 38, bodyType: '胴は細いが ボードや フードの かざりで 横に 広い', defenseResist: 0.0,
   },
