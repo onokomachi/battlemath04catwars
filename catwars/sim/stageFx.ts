@@ -53,6 +53,7 @@ export function fxAreaContains(d: FxDef, cx: number, cy: number, px: number, py:
 /**
  * 章ボスの「HP が 半分」（2026-12-21 CW-H）。章の ボス＝敵の 大将：
  *  ・敵の 基地（かべ・かくれテスラ いがい の 施設の HP の 合計）が 半分いか
+ *  ・または 敵の コア（本部）の HP が 半分いか（2026-12-22。コアへ まっすぐ 行くと 合計が 半分に ならず 変身しなかった）
  *  ・または 親衛隊の ボス（kind=boss。第8章などで 出る）の HP が 半分いか
  * どちらかで 2だんめに かわる。sim は 章を 見ない（cfg.stageFx に phase2 の しかけが あるときだけ）。
  */
@@ -66,6 +67,7 @@ export function bossHalfHp(state: SimState): boolean {
       continue;
     }
     if (e.type !== 'BUILDING' || e.subType === BuildingType.WALL || e.subType === BuildingType.HIDDEN_TESLA) continue;
+    if (e.subType === BuildingType.TOWN_HALL && e.maxHp > 0 && e.hp / e.maxHp <= PHASE2_RATIO) return true;
     hp += Math.max(0, e.hp); max += e.maxHp;
   }
   return max > 0 && hp / max <= PHASE2_RATIO;

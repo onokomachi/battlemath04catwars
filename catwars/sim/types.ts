@@ -93,6 +93,8 @@ export interface PlayerSimState {
 
 export interface ActiveSpell {
   id: string;
+  /** 唱えた がわ（じゅもんは この がわの 兵だけに 効く。2026-12-22） */
+  owner: PlayerId;
   x: number;
   y: number;
   type: 'HEAL' | 'RAGE';

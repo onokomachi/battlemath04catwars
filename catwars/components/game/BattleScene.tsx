@@ -12,7 +12,7 @@ import type { FxDef } from '../../data/gimmicks';
 // ── 決定論シミュレーション（catwars/sim/）──
 // ゲーム状態はすべてこちらが持つ。このコンポーネントは描画と入力だけを担当する。
 import { SimRunner, LocalCommandProvider } from '../../sim/runner';
-import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, playerOf, SimInit } from '../../sim/simulate';
+import { canDeployAt, deployAnchors, inDeployReach, isBlockedCell, playerOf, rankUpCost, SimInit } from '../../sim/simulate';
 import { buildSimConfig } from '../../sim/setup';
 import { stateChecksum } from '../../sim/checksum';
 import { SimCommand, SimEvent, SimConfig, PlayerId, TICK_MS, TEAM_OF } from '../../sim/types';
@@ -1768,7 +1768,7 @@ export const BattleScene: React.FC<Props> = ({
                {/* 一時ランクアップ（えらんだ ネコを ⚡で 強化）。ネコを えらぶまでは 押せない（場所は いつも 同じ） */}
                {(() => {
                  const fam = selectedTroopId ? CHARACTER_BY_ID[selectedTroopId] : undefined;
-                 const rankCost = fam && selectedTroopId ? Math.round((runner.cfg.unitStats[localPlayer][selectedTroopId]?.cost ?? fam.cost.gold) * 3) : 0;
+                 const rankCost = fam && selectedTroopId ? rankUpCost(runner.cfg.unitStats[localPlayer][selectedTroopId]?.cost ?? fam.cost.gold, tempRank[selectedTroopId] ?? 0) : 0;
                  const can = !!fam && Math.floor(gold) >= rankCost;
                  return (
                    <button type="button" disabled={!can} data-testid="rank-up"
@@ -1941,7 +1941,7 @@ export const BattleScene: React.FC<Props> = ({
             {selectedTroopId && (() => {
               const fam = CHARACTER_BY_ID[selectedTroopId];
               if (!fam) return null;
-              const rankCost = Math.round((runner.cfg.unitStats[localPlayer][selectedTroopId]?.cost ?? fam.cost.gold) * 3);
+              const rankCost = rankUpCost(runner.cfg.unitStats[localPlayer][selectedTroopId]?.cost ?? fam.cost.gold, tempRank[selectedTroopId] ?? 0);
               const can = Math.floor(gold) >= rankCost;
               return (
                 <button

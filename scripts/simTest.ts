@@ -747,9 +747,9 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
       const r = arena({ archer: sk }); cat(r, 'archer', 10, 7); const e = enemy(r, 'grunt', 14.2, 7, true, { hp: 9999, maxHp: 9999 }); return hitOf(r, e, 60); } },
     ranged_first: { fam: 'archer', note: 'さいしょの 1発', expect: (a, b) => Math.abs(a - b * 3) < 0.01, metric: (sk) => {
       const r = arena({ archer: sk }); cat(r, 'archer', 10, 7); const e = enemy(r, 'brute', 12, 7, true, { hp: 9999, maxHp: 9999 }); return hitOf(r, e); } },
-    tank_cover: { fam: 'giant', note: '砲台から 近接系が うける 1発', expect: (a, b) => a < b && a > 0, metric: (sk) => {
-      const r = arena({ giant: sk }, [{ type: BuildingType.CANNON, x: 12, y: 7 }]);
-      const c = cat(r, 'barbarian', 12, 11, { hp: 9999, maxHp: 9999 }); cat(r, 'giant', 12, 12.6); return hitOf(r, c); } },
+    tank_cover: { fam: 'giant', note: '敵の 兵から 近接系が うける 1発', expect: (a, b) => a < b && a > 0, metric: (sk) => {
+      const r = arena({ giant: sk }); const c = cat(r, 'barbarian', 10, 7, { hp: 9999, maxHp: 9999, damage: 0 }); cat(r, 'giant', 10, 9, { damage: 0 });
+      enemy(r, 'brute', 11, 7, false); return hitOf(r, c); } },
     tank_last: { fam: 'giant', note: 'タンクが たおれたあとの なかまの HP', expect: (a, b) => a > b, metric: (sk) => {
       const r = arena({ giant: sk }); const g = cat(r, 'giant', 10, 7); const c = cat(r, 'barbarian', 11, 7, { hp: 20 }); g.hp = 0; run(r, 2); return c.hp; } },
     tank_smash: { fam: 'giant', note: '施設への倍率', expect: (a, b) => Math.abs(a - b - 0.75) < 1e-9, metric: (sk) => arena({ giant: sk }).cfg.unitStats.P1.giant.buildingDamageMult },
@@ -764,9 +764,9 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
     speed_stop: { fam: 'speed', note: '自爆ロボを さきに うつ（1＝自爆ロボ）', expect: (a, b) => a === 1 && b === 0, metric: (sk) => {
       const r = arena({ speed: sk }); cat(r, 'speed', 10, 7); enemy(r, 'grunt', 10.8, 7, true, { hp: 9999, maxHp: 9999 });
       const k = enemy(r, 'kamikaze', 10, 8.1, true, { hp: 9999, maxHp: 9999 }); run(r, 20); return k.hp < 9999 ? 1 : 0; } },
-    speed_dash: { fam: 'speed', note: '出て 2秒で うけたダメージ', expect: (a, b) => a === 0 && b > 0, metric: (sk) => {
-      const r = arena({ speed: sk }); const c = cat(r, 'speed', 10, 7, { hp: 9999, maxHp: 9999, bornTick: r.state.tick }); enemy(r, 'brute', 11, 7, false); run(r, 40); return 9999 - c.hp; } },
-    speed_raid: { fam: 'speed', note: '発電所への 1発', expect: (a, b) => Math.abs(a - b * 2) < 0.01, metric: (sk) => {
+    speed_dash: { fam: 'speed', note: 'うたれはじめの 2秒で うけたダメージ', expect: (a, b) => a === 0 && b > 0, metric: (sk) => {
+      const r = arena({ speed: sk }); const c = cat(r, 'speed', 10, 7, { hp: 9999, maxHp: 9999 }); enemy(r, 'brute', 11, 7, false); run(r, 40); return 9999 - c.hp; } },
+    speed_raid: { fam: 'speed', note: '発電所への 1発', expect: (a, b) => Math.abs(a - b * 3) < 0.01, metric: (sk) => {
       const r = arena({ speed: sk }, [{ type: BuildingType.GOLD_MINE, x: 11, y: 7 }]); cat(r, 'speed', 10, 7); const g = bld(r, BuildingType.GOLD_MINE); g.hp = g.maxHp = 99999; return hitOf(r, g); } },
     fly_dodge: { fam: 'flying', note: '砲台に はじめて うたれるまでの tick', expect: (a, b) => a >= b + 10, metric: (sk) => {
       const r = arena({ flying: sk }, [{ type: BuildingType.CANNON, x: 12, y: 7 }]); const c = cat(r, 'flying', 12, 10, { hp: 9999, maxHp: 9999, damage: 0 });
@@ -779,9 +779,9 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
       const r = arena({ healer: sk }); cat(r, 'healer', 10, 7); const c = cat(r, 'barbarian', 11, 7, { hp: 10 }); run(r, 60); return c.hp; } },
     heal_wide: { fam: 'healer', pre: ['heal_aura'], note: '3マス はなれた なかまの HP', expect: (a, b) => a > b, metric: (sk) => {
       const r = arena({ healer: sk }); cat(r, 'healer', 10, 7); const c = cat(r, 'barbarian', 13, 7, { hp: 10 }); run(r, 60); return c.hp; } },
-    heal_calm: { fam: 'healer', note: 'シールドの ボスの 1発', expect: (a, b) => Math.abs(a - b * 0.7) < 0.01, metric: (sk) => {
-      const r = arena({ healer: sk }); const c = cat(r, 'barbarian', 10, 7, { hp: 99999, maxHp: 99999, damage: 0 }); cat(r, 'healer', 10, 9, { damage: 0 });
-      enemy(r, 'boss', 11.2, 7, false, { shield: 3 }); return hitOf(r, c); } },
+    heal_calm: { fam: 'healer', note: 'ボスの 1発（シールドが なくても）', expect: (a, b) => Math.abs(a - b * 0.6) < 0.01, metric: (sk) => {
+      const r = arena({ healer: sk }); const c = cat(r, 'barbarian', 10, 7, { hp: 99999, maxHp: 99999, damage: 0 }); cat(r, 'healer', 10, 10.5, { damage: 0 });
+      enemy(r, 'boss', 11.2, 7, false); return hitOf(r, c); } },
     bomb_blast: { fam: 'bomber', note: 'となりの敵が うけたダメージ', expect: (a, b) => a > 0 && b === 0, metric: (sk) => {
       const r = arena({ bomber: sk }); cat(r, 'bomber', 10, 7, { targetPreference: 'ANY' }); const t = enemy(r, 'grunt', 11, 7, true, { hp: 9999, maxHp: 9999 });
       const o = enemy(r, 'grunt', 11.6, 7, true, { hp: 9999, maxHp: 9999 }); hitOf(r, t); return 9999 - o.hp; } },

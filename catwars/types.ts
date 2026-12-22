@@ -91,8 +91,8 @@ export interface BattleEntity {
   kind?: string;
   /** ボスのシールドの残り枚数。1枚でもあると、うけるダメージは1割。復習の問題を解くと1枚われる */
   shield?: number;
-  /** 出てきた tick（スキル「ダッシュ」の むてきの時間に使う。sim の中だけ） */
-  bornTick?: number;
+  /** さいしょに こうげきされた tick（スキル「ダッシュ」の むてきの時間に使う。sim の中だけ） */
+  guardTick?: number;
   /** さいしょの1発を うったか（スキル「せんせいの いちげき」） */
   firstHitDone?: boolean;
   /** 「べつの もんだい」のペナルティで出た兵：たおしても ⚡ が入らない（2026-12-09） */

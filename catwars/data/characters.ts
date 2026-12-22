@@ -4,6 +4,8 @@
 // 取りこみは scripts/import-pop-sprites.mjs）。むかしの png（/assets/sprites/chars/）は 端末の 覚えのため 消さない。
 // 後でSupabase/Firebase StorageのURLに差し替え可能。getCharacterSprite() の SPRITE_BASE を変えるだけ。
 
+import type { SkillEffects } from './skills';
+
 export type TargetPref = 'ANY' | 'DEFENSE' | 'RESOURCE';
 
 export interface EvolutionForm {
@@ -63,6 +65,8 @@ export interface CharacterFamily {
    * HPを上げるのではなく「大砲に強い」という形にすることで、役割の個性がはっきり出る。
    */
   defenseResist: number;
+  /** はじめから もっている 力（スキルが 開くと 同じ 項目は スキルの 数に おきかわる。sim/setup.ts で 焼きこむ） */
+  innate?: SkillEffects;
 }
 
 /** 大型ユニット（1マスをはみ出す）かどうか */
@@ -248,6 +252,8 @@ export const CHARACTERS: CharacterFamily[] = [
     cooldownMs: 7000,
     buildingDamageMult: 1.0,
     bodySize: 30, bodyType: '小柄で丸みのあるやさしい体型', defenseResist: 0.0,
+    // かけら0でも すこしだけ 回復する（2026-12-22。スキル「いやしの ひかり」で 8% に なる）
+    innate: { healPct: 0.03, healRadius: 2.5, healIntervalMs: 2000 },
   },
   {
     id: 'bomber', spriteFamily: 'bomber', displayName: '爆発系', role: 'たてものに 大ダメージ',

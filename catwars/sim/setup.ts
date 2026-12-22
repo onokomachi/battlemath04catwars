@@ -75,7 +75,9 @@ export function resolveUnitStats(
     const cooldownMs = Math.max(400, Math.round(c.cooldownMs * (fd > 0 ? 1 - fd / 100 : 1)));
 
     const skillIds = skills?.[c.id] ?? [];
-    const sk = mergeSkillEffects(skillIds);
+    // はじめから もっている 力（回復系）に、開いた スキルを 重ねる
+    const opened = mergeSkillEffects(skillIds);
+    const sk = c.innate || opened ? { ...c.innate, ...opened } : undefined;
     if (sk?.rangeBonus) range += sk.rangeBonus;
 
     out[c.id] = {

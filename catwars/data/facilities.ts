@@ -100,10 +100,10 @@ export function activeFacilityLimit(todayPerfect: number): number {
   return 2 + Math.floor(Math.max(0, todayPerfect) / PERFECT_PER_ACTIVE);
 }
 
-/** 発電所：勝ったときの 💠 の上乗せ（1つにつき +5%・レベルごとに +1%）。放置の収入は無い */
+/** 発電所：勝ったときの 💠 の上乗せ（1つにつき +5%・レベルごとに +3%。2026-12-22 に 1%→3%）。放置の収入は無い */
 export function powerPlantBonus(count: number, level: number): number {
   if (count <= 0) return 0;
-  return count * (0.05 + 0.01 * (Math.max(1, level) - 1));
+  return count * (0.05 + 0.03 * (Math.max(1, level) - 1));
 }
 
 /**
