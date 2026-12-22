@@ -58,6 +58,11 @@ const IN_BATTLE_BUILD_COSTS: Partial<Record<BuildingType, number>> = {
  * （`**` は 使わない＝決定性。16回で 頭打ち）
  */
 export const RANK_UP_BASE_MULT = 3;
+/**
+ * 強化 1回で ふえる HP・こうげきの 割合（2026-12-22 に 25%→7%）。値段を 倍に しても 2回で 270⚡ しか かからず、
+ * +25% だと「遠距離だけ＋2回強化」が 第5〜8章で 95〜100% 勝った（scripts/botSim.ts の BRUTE_RANK_SKILL で はかる）。
+ */
+export const RANK_UP_STEP = 0.07;
 export function rankUpCost(unitCost: number, rank: number): number {
   return Math.round(unitCost * RANK_UP_BASE_MULT) * (1 << Math.min(16, Math.max(0, rank)));
 }
@@ -120,17 +125,26 @@ function applyHit(
     if (ak.vsGuardMult && target.kind === 'guard') a *= ak.vsGuardMult;
     if (ak.vsBossMult && target.kind === 'boss') a *= ak.vsBossMult;
     if (ak.vsPreferMult && ak.preferKind && target.kind === ak.preferKind) a *= ak.vsPreferMult;
+    if (ak.vsRunnerMult && target.kind === 'runner') a *= ak.vsRunnerMult;
     if (target.type === 'BUILDING') {
       if (ak.vsSupportMult && SUPPORT_BUILDINGS.includes(target.subType)) a *= ak.vsSupportMult;
       if (ak.vsWallMult && target.subType === BuildingType.WALL) a *= ak.vsWallMult;
     }
     if (ak.firstHitMult && splashBase > 0 && !attacker.firstHitDone) { a *= ak.firstHitMult; attacker.firstHitDone = true; }
   }
-  // ボスの こうげきは、ちかくの「しずめの うた」で よわまる（1体ぶんだけ）
-  if (attacker && attacker.kind === 'boss') {
+  // 敵の こうげきは、ちかくの「しずめの うた」で よわまる（1体ぶんだけ。ボスは もっと）
+  if (attacker && attacker.kind) {
     for (const h of state.entities) {
       const hk = h.hp > 0 ? skillsOf(cfg, h) : undefined;
-      if (hk?.bossWeakenPct && isHostile(h, attacker) && within(h, attacker, hk.bossWeakenRadius ?? 3)) { a *= 1 - hk.bossWeakenPct; break; }
+      const pct = attacker.kind === 'boss' ? hk?.bossWeakenPct : hk?.enemyWeakenPct;
+      if (pct && isHostile(h, attacker) && within(h, attacker, hk!.bossWeakenRadius ?? 3)) { a *= 1 - pct; break; }
+    }
+    // 「ばくだん とめ」が チーム（5枠）に あれば じばくロボの ばくはつが 小さくなる
+    if (attacker.kind === 'kamikaze') {
+      for (const id of Object.keys(cfg.unitStats.P1).sort()) {
+        const d = cfg.unitStats.P1[id].skills?.kamikazeDampen;
+        if (d !== undefined) { a *= d; break; }
+      }
     }
   }
   const tk = skillsOf(cfg, target);
@@ -390,8 +404,8 @@ function makeTroop(
   const line = cfg.unitStats[player][troopId];
   if (!line) return null;
   const rank = state.players[player].tempRank[troopId] ?? 0;
-  const hpMult = 1 + 0.25 * rank;
-  const dmgMult = 1 + 0.25 * rank;
+  const hpMult = 1 + RANK_UP_STEP * rank;
+  const dmgMult = 1 + RANK_UP_STEP * rank;
   const hp = Math.round(line.hp * hpMult);
   return {
     id: `t${state.entityCounter++}`,
@@ -1113,15 +1127,6 @@ function updateTroop(
   let best: BattleEntity | null = focused;
   // スキル（かいふくやを ねらえ・ばくだん とめ）：その種類の敵が ちかくにいれば 先にねらう
   const mySkills = skillsOf(cfg, entity);
-  // スキル「うらまわり」：ちかくに こうげきしない 施設（発電所・キャンプ・兵舎）が あれば 先に ねらう
-  if (!best && mySkills?.preferSupportRadius) {
-    let minD = mySkills.preferSupportRadius * mySkills.preferSupportRadius;
-    for (const t of potential) {
-      if (t.type !== 'BUILDING' || !SUPPORT_BUILDINGS.includes(t.subType)) continue;
-      const d = dist2(t.x, t.y, entity.x, entity.y);
-      if (d < minD || (d === minD && best && t.id < best.id)) { minD = d; best = t; }
-    }
-  }
   if (!best && mySkills?.preferKind) {
     const pr = mySkills.preferRadius ?? 5;
     let minD = pr * pr;

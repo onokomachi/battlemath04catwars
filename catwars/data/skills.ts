@@ -49,8 +49,12 @@ export interface SkillEffects {
   firstGuardMs?: number;
   /** 発電所・キャンプ・兵舎（こうげきしない施設）への ダメージ倍率 */
   vsSupportMult?: number;
-  /** この 半径いないに こうげきしない施設が あれば 先に ねらう */
-  preferSupportRadius?: number;
+  /** この ネコが 出撃の 5枠に いれば、じばくロボの ばくはつに 掛ける（出していなくても 効く） */
+  kamikazeDampen?: number;
+  /** はやい敵（runner）への ダメージ倍率 */
+  vsRunnerMult?: number;
+  /** ボスでない 敵も、この ネコの まわり（bossWeakenRadius）では こうげきに (1 − この割合) を掛ける */
+  enemyWeakenPct?: number;
   // 飛行
   /** 砲台が この ネコを ねらうまでの時間に 足す（ms） */
   aimDelayMs?: number;
@@ -109,19 +113,19 @@ export const SKILLS: SkillDef[] = [
   // ── 魔法：とくべつな てきに つよい ──
   { id: 'magic_pierce', family: 'magic', slot: 1, name: 'たてやぶり', desc: 'たてもちに もっと つよくなる', effect: { vsGuardMult: 1.5 } },
   { id: 'magic_burst', family: 'magic', slot: 2, name: 'ひろがる まほう', desc: 'あたった まわりの てきにも すこし あたる', effect: { splashPct: 0.5, splashRadius: 1.2 } },
-  { id: 'magic_seek', family: 'magic', slot: 3, name: 'かいふくやを ねらえ', desc: 'かいふく役を さきに ねらって 3ばいの ダメージ', effect: { preferKind: 'medic', preferRadius: 8, vsPreferMult: 3 } },
+  { id: 'magic_seek', family: 'magic', slot: 3, name: 'かいふくやを ねらえ', desc: 'かいふく役を さきに ねらって 3ばいの ダメージ', effect: { preferKind: 'medic', preferRadius: 3.5, vsPreferMult: 3 } },
   // ── 高速：すばやく うごく ──
-  { id: 'speed_stop', family: 'speed', slot: 1, name: 'ばくだん とめ', desc: 'じばくロボを さきに ねらって 3ばいの ダメージ', effect: { preferKind: 'kamikaze', preferRadius: 9, vsPreferMult: 3 } },
-  { id: 'speed_dash', family: 'speed', slot: 2, name: 'ダッシュ', desc: 'うたれはじめの 2.5びょうは ダメージなし', effect: { firstGuardMs: 2500 } },
-  { id: 'speed_raid', family: 'speed', slot: 3, name: 'うらまわり', desc: 'はつでんしょや キャンプを ねらって 3ばい', effect: { preferSupportRadius: 7, vsSupportMult: 3 } },
+  { id: 'speed_stop', family: 'speed', slot: 1, name: 'ばくだん とめ', desc: 'すばやい敵・じばくロボに つよい。ばくはつも 小さく', effect: { preferKind: 'kamikaze', preferRadius: 2, vsPreferMult: 3, vsRunnerMult: 2.5, kamikazeDampen: 0.25 } },
+  { id: 'speed_dash', family: 'speed', slot: 2, name: 'ダッシュ', desc: 'うたれはじめの 2びょうは ダメージなし', effect: { firstGuardMs: 2000 } },
+  { id: 'speed_raid', family: 'speed', slot: 3, name: 'うらまわり', desc: 'たてものに つよい。キャンプには もっと', effect: { buildingDamageBonus: 0.5, vsSupportMult: 2 } },
   // ── 飛行：そらから せめる ──
   { id: 'fly_dodge', family: 'flying', slot: 1, name: 'ジグザグ ひこう', desc: 'ほうだいの こうげきを よけて ダメージが へる', effect: { aimDelayMs: 1200, buildingTakenMult: 0.6 } },
   { id: 'fly_ace', family: 'flying', slot: 2, name: 'くうちゅうせん', desc: 'そらの てきに 1.5ばいの ダメージ', effect: { vsFlyerMult: 1.5 } },
   { id: 'fly_perch', family: 'flying', slot: 3, name: 'はねやすめ', desc: 'かべの ちかくで やすむと かいふく', effect: { wallRestHealPct: 0.05 } },
   // ── 回復：なかまを ささえる ──
   { id: 'heal_aura', family: 'healer', slot: 1, name: 'いやしの ひかり', desc: 'かいふくが もっと つよくなる', effect: { healPct: 0.08, healRadius: 2.5, healIntervalMs: 2000 } },
-  { id: 'heal_wide', family: 'healer', slot: 2, name: 'ひろい ひかり', desc: 'かいふくが ひろく とどいて 量も ふえる', effect: { healRadiusBonus: 1.5, healPctBonus: 0.04 } },
-  { id: 'heal_calm', family: 'healer', slot: 3, name: 'しずめの うた', desc: 'ちかくの ボスの こうげきを よわめる', effect: { bossWeakenPct: 0.4, bossWeakenRadius: 4 } },
+  { id: 'heal_wide', family: 'healer', slot: 2, name: 'ひろい ひかり', desc: 'かいふくの はんいが ひろがる', effect: { healRadiusBonus: 1.5 } },
+  { id: 'heal_calm', family: 'healer', slot: 3, name: 'しずめの うた', desc: 'ちかくの 敵の こうげきを よわめる（ボスは もっと）', effect: { bossWeakenPct: 0.5, enemyWeakenPct: 0.2, bossWeakenRadius: 4 } },
   // ── 爆発：まとめて こわす ──
   { id: 'bomb_blast', family: 'bomber', slot: 1, name: 'ひろがる ばくはつ', desc: 'ばくはつが まわりの てきにも あたる', effect: { splashPct: 0.5, splashRadius: 1.3 } },
   { id: 'bomb_wall', family: 'bomber', slot: 2, name: 'かべくずし', desc: 'かべに 3ばいの ダメージ', effect: { vsWallMult: 3 } },

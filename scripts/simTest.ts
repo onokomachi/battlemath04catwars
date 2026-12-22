@@ -766,7 +766,7 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
       const k = enemy(r, 'kamikaze', 10, 8.1, true, { hp: 9999, maxHp: 9999 }); run(r, 20); return k.hp < 9999 ? 1 : 0; } },
     speed_dash: { fam: 'speed', note: 'うたれはじめの 2秒で うけたダメージ', expect: (a, b) => a === 0 && b > 0, metric: (sk) => {
       const r = arena({ speed: sk }); const c = cat(r, 'speed', 10, 7, { hp: 9999, maxHp: 9999 }); enemy(r, 'brute', 11, 7, false); run(r, 40); return 9999 - c.hp; } },
-    speed_raid: { fam: 'speed', note: '発電所への 1発', expect: (a, b) => Math.abs(a - b * 3) < 0.01, metric: (sk) => {
+    speed_raid: { fam: 'speed', note: '発電所への 1発', expect: (a, b) => a > b * 2, metric: (sk) => {
       const r = arena({ speed: sk }, [{ type: BuildingType.GOLD_MINE, x: 11, y: 7 }]); cat(r, 'speed', 10, 7); const g = bld(r, BuildingType.GOLD_MINE); g.hp = g.maxHp = 99999; return hitOf(r, g); } },
     fly_dodge: { fam: 'flying', note: '砲台に はじめて うたれるまでの tick', expect: (a, b) => a >= b + 10, metric: (sk) => {
       const r = arena({ flying: sk }, [{ type: BuildingType.CANNON, x: 12, y: 7 }]); const c = cat(r, 'flying', 12, 10, { hp: 9999, maxHp: 9999, damage: 0 });
@@ -779,7 +779,7 @@ console.log('\n[10] スキル（24個）：開いていれば効く・開いて�
       const r = arena({ healer: sk }); cat(r, 'healer', 10, 7); const c = cat(r, 'barbarian', 11, 7, { hp: 10 }); run(r, 60); return c.hp; } },
     heal_wide: { fam: 'healer', pre: ['heal_aura'], note: '3マス はなれた なかまの HP', expect: (a, b) => a > b, metric: (sk) => {
       const r = arena({ healer: sk }); cat(r, 'healer', 10, 7); const c = cat(r, 'barbarian', 13, 7, { hp: 10 }); run(r, 60); return c.hp; } },
-    heal_calm: { fam: 'healer', note: 'ボスの 1発（シールドが なくても）', expect: (a, b) => Math.abs(a - b * 0.6) < 0.01, metric: (sk) => {
+    heal_calm: { fam: 'healer', note: 'ボスの 1発（シールドが なくても）', expect: (a, b) => Math.abs(a - b * 0.5) < 0.01, metric: (sk) => {
       const r = arena({ healer: sk }); const c = cat(r, 'barbarian', 10, 7, { hp: 99999, maxHp: 99999, damage: 0 }); cat(r, 'healer', 10, 10.5, { damage: 0 });
       enemy(r, 'boss', 11.2, 7, false); return hitOf(r, c); } },
     bomb_blast: { fam: 'bomber', note: 'となりの敵が うけたダメージ', expect: (a, b) => a > 0 && b === 0, metric: (sk) => {

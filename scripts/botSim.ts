@@ -6,7 +6,7 @@
  * ここに1つだけ置いて両方から使う。
  */
 import { SimRunner, CommandProvider } from '../catwars/sim/runner';
-import { deployAnchors, inDeployReach, isBlockedCell } from '../catwars/sim/simulate';
+import { deployAnchors, inDeployReach, isBlockedCell, rankUpCost } from '../catwars/sim/simulate';
 import { buildSimConfig, ResolvedBuffs } from '../catwars/sim/setup';
 import { SimCommand, TICK_MS, TICKS_PER_SEC } from '../catwars/sim/types';
 import {
@@ -64,7 +64,13 @@ export interface Skill {
   reactSpreadSec?: number;
   /** smart：相性を わすれて いつもの えらびかたに なる 割合（子どもは いつも 完ぺきでは ない） */
   sloppy?: number;
+  /** 強化（BUY_RANK）：はじめに family を この 回数 つづけて 買う（足りなければ 問題を 解いて ためる。2026-12-22） */
+  rankFirst?: number;
+  /** 強化：⚡が あまった とき（つぎの 値段＋RANK_RESERVE いじょう、または どれも 出せない とき）に いちばん 出している 系統を 買う */
+  rankSpare?: boolean;
 }
+/** rankSpare：強化の あとも これだけは のこす（つぎの ネコの ぶん） */
+export const RANK_RESERVE = 100;
 
 /**
  * 3段階で挟んで評価する。設計の目標勝率（章1〜2で85%など）は実在の子ども向けの数字なので、
@@ -82,6 +88,11 @@ export const NO_SOLVE_SKILL: Skill = { label: 'とかない', accuracy: 0, maxPr
 export const BRUTE_SKILL: Skill = { label: 'ゴリ押し', accuracy: 0.78, maxProblems: 30, tankRatio: 0, actionIntervalSec: 3.5, style: 'brute', family: 'barbarian' };
 /** 相性：ふつうと 同じ 正答率・速さで、相手と しかけに 合わせる */
 export const SMART_SKILL: Skill = { label: '相性', accuracy: 0.78, maxProblems: 30, tankRatio: 0.25, actionIntervalSec: 3.5, style: 'smart', reactRate: 0.85, reactMinSec: 0.9, reactSpreadSec: 1.3, sloppy: 0.25 };
+
+/** 強化を 使う 想定（2026-12-22）：遠距離だけを 出して、はじめに 2回 強化する（いちばん 安い ネコを 強くする ゴリ押し） */
+export const BRUTE_RANK_SKILL: Skill = { ...BRUTE_SKILL, label: '遠距離＋強化2', family: 'archer', rankFirst: 2 };
+/** 強化を 使う 想定：相性を 見る子が 余った ⚡ で 強化する */
+export const SMART_RANK_SKILL: Skill = { ...SMART_SKILL, label: '相性＋強化', rankSpare: true };
 
 export const NORMAL_SKILL: Skill = SKILL_LEVELS[1];
 export const WEAK_SKILL: Skill = SKILL_LEVELS[2];
@@ -235,6 +246,9 @@ export class BotPlayer implements CommandProvider {
   /** 1戦で引ける カードの まいすう（げきむず は cardLimit、ほかは 根気＝maxProblems） */
   private cardCap: number;
 
+  /** 強化を 買った 回数・系統ごとの 出した 数（rankFirst・rankSpare） */
+  ranksBought = 0;
+  private deployCount: Record<string, number> = {};
   /** 相性：もう 見て 動いた 予告（「しかけの id#回」） */
   private reacted = new Set<string>();
   private reactAt = new Map<string, number>();
@@ -284,6 +298,14 @@ export class BotPlayer implements CommandProvider {
     // このティックに 解いて入るぶん（命令は次のティックで効くので、見こみを足して考える）
     let pending = 0;
     let acted = false;
+    // 強化：はじめに 決めた 回数だけ（値段ぶんを 解いて ためてから 買う）
+    const fam = this.skill.family;
+    if (this.skill.rankFirst && fam && this.ranksBought < this.skill.rankFirst && cfg.unitStats.P1[fam]) {
+      const cost = rankUpCost(cfg.unitStats.P1[fam].cost, p.tempRank[fam] ?? 0);
+      pending = this.solveUntil(cost, p.energy, pending);
+      if (Math.floor(p.energy + pending) >= cost) { this.buyRank(fam); return; }
+    }
+    if (this.skill.rankSpare && this.trySpareRank()) return;
     for (const id of order) {
       const line = cfg.unitStats.P1[id];
       if (!line) continue;
@@ -292,22 +314,7 @@ export class BotPlayer implements CommandProvider {
       const cdTicks = Math.max(1, Math.round(line.cooldownMs / TICK_MS));
       if (last !== undefined && st.tick - last < cdTicks) continue;
       // 足りないときは、足りるまで問題を解く（解いている間は戦闘が止まるので、時間は進まない）
-      while (p.energy + pending < cost && this.cards < this.cardCap && this.problems < this.skill.maxProblems) {
-        this.problems++;
-        this.cards++;
-        if (this.rng.next() < this.skill.accuracy) {
-          this.streak++;
-          this.corrects++;
-          // むずかしさは 1〜5 が同じ割合で出るとみる。連続正解で ×1.0〜2.0（InBattleQuiz と同じ式）
-          const weight = 0.75 + 0.175 * this.rng.int(5);
-          const combo = Math.min(2.0, 1 + (this.streak - 1) * 0.2);
-          const amount = Math.round(QUIZ_BASE_REWARD * weight * combo);
-          pending += amount;
-          this.queued.push({ type: 'GRANT_ENERGY', player: 'P1', amount });
-        } else {
-          this.streak = 0;
-        }
-      }
+      pending = this.solveUntil(cost, p.energy, pending);
       if (p.energy + pending < cost) continue;
       // 出せる場所は コア・キャンプの まわり（2026-12-09）。その中で いちばん前（右）の 2列から えらぶ
       const spot = this.skill.style === 'smart' ? this.smartSpot() : this.frontSpot();
@@ -315,15 +322,56 @@ export class BotPlayer implements CommandProvider {
       pending -= cost;
       this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
       this.queued.push({ type: 'DEPLOY', player: 'P1', troopId: id, x: spot.x, y: spot.y });
+      this.deployCount[id] = (this.deployCount[id] ?? 0) + 1;
       acted = true;
       break;
     }
+    // どれも 出せない（待ち時間）とき、あまった ⚡ で 強化
+    if (!acted && this.skill.rankSpare && this.trySpareRank(0)) return;
     // ⚡ が たりなくて 解けない子は「べつの もんだい」を おしつづける（効かないことの 確かめ）
     if (!acted && this.skill.swapSpam) {
       this.swaps++;
       this.queued.push({ type: 'PENALTY_SPAWN', player: 'P1', count: this.swaps === 1 ? 1 : 2 });
       this.nextActionTick = st.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
     }
+  }
+
+  /** ⚡ が need に とどくまで 問題を 解く（まちがえた カードは ⚡ なし）。返り値＝このティックで 入る 見こみ */
+  private solveUntil(need: number, energy: number, pending: number): number {
+    while (energy + pending < need && this.cards < this.cardCap && this.problems < this.skill.maxProblems) {
+      this.problems++;
+      this.cards++;
+      if (this.rng.next() < this.skill.accuracy) {
+        this.streak++;
+        this.corrects++;
+        // むずかしさは 1〜5 が同じ割合で出るとみる。連続正解で ×1.0〜2.0（InBattleQuiz と同じ式）
+        const weight = 0.75 + 0.175 * this.rng.int(5);
+        const combo = Math.min(2.0, 1 + (this.streak - 1) * 0.2);
+        const amount = Math.round(QUIZ_BASE_REWARD * weight * combo);
+        pending += amount;
+        this.queued.push({ type: 'GRANT_ENERGY', player: 'P1', amount });
+      } else {
+        this.streak = 0;
+      }
+    }
+    return pending;
+  }
+
+  private buyRank(troopId: string): void {
+    this.queued.push({ type: 'BUY_RANK', player: 'P1', troopId });
+    this.ranksBought++;
+    this.nextActionTick = this.runner.state.tick + Math.round(this.skill.actionIntervalSec * TICKS_PER_SEC);
+  }
+
+  /** いちばん よく 出している 系統の 強化が、reserve を のこして 買えるなら 買う */
+  private trySpareRank(reserve = RANK_RESERVE): boolean {
+    const p = this.runner.state.players.P1;
+    let id: string | null = null;
+    for (const k of Object.keys(this.deployCount).sort()) if (!id || this.deployCount[k] > this.deployCount[id]) id = k;
+    if (!id || this.deployCount[id] < 3) return false;
+    if (Math.floor(p.energy) - rankUpCost(this.runner.cfg.unitStats.P1[id].cost, p.tempRank[id] ?? 0) < reserve) return false;
+    this.buyRank(id);
+    return true;
   }
 
   /**
@@ -517,9 +565,16 @@ export interface PlayResult {
   /** 解いた問題の数・うち まちがえずに解けた数 */
   problems: number;
   corrects: number;
+  /** 章ボスの 2だんめの しかけの 予告が 出た 回数（章の 戦いだけ）・強化を 買った 回数 */
+  phase2Warns?: number;
+  /** 章ボスが 2だんめ（変身）に なった 秒（ならなければ undefined） */
+  phase2At?: number;
+  ranks?: number;
 }
 
 export interface PlayOptions {
+  /** 章の 戦い：毎 tick の 前に 呼ぶ（量を はかる 道具用） */
+  onTick?: (runner: SimRunner) => void;
   /** 章の難易度を差し替える（レート探索で使う） */
   difficulty?: ChapterDifficulty;
   loadout?: Loadout;
@@ -578,13 +633,24 @@ export function playOnce(chapterIndex: number, seed: number, opts: PlayOptions =
 
   const maxTicks = (opts.maxSeconds ?? 300) * TICKS_PER_SEC;
   let peak = 0;
+  const p2ids = new Set(stageFx.filter(d => d.phase2).map(d => d.id));
+  let phase2Warns = 0;
+  let phase2At: number | undefined;
   for (let i = 0; i < maxTicks; i++) {
+    opts.onTick?.(runner);
     bot.think();
-    runner.advance(TICK_MS, bot);
+    const adv = runner.advance(TICK_MS, bot);
+    if (p2ids.size > 0) for (const ev of adv.events) {
+      if (ev.type === 'FX_WARN' && p2ids.has(ev.defId)) phase2Warns++;
+      else if (ev.type === 'FX_PHASE') phase2At = runner.tick / TICKS_PER_SEC;
+    }
     if (i % 20 === 0 && runner.state.entities.length > peak) peak = runner.state.entities.length;
     if (runner.state.result) break;
   }
   return {
+    phase2Warns,
+    phase2At,
+    ranks: bot.ranksBought,
     win: runner.state.result === 'P1',
     seconds: runner.tick / TICKS_PER_SEC,
     enemySpawned: runner.state.ai.spawnCount,
