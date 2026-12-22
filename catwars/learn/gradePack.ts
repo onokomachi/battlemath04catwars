@@ -31,8 +31,10 @@ export interface PackRound {
   /** apps/registry の鍵（app → round） */
   regKey: string;
   round: string;
-  /** 出すレベル（単元アプリの skill_id。記録の名前もこれ） */
+  /** 記録の名前（単元アプリの skill_id＝カタログの項目）。熟達・わすれかけ・章の条件は すべて これで 数える */
   skillId: string;
+  /** 解答画面に わたす レベル名。ふつうは skillId と 同じ（ちがうのは LEVEL_SKILL_IDS の ぶんだけ） */
+  level: string;
   label: string;
   moduleTitle: string;
   /** むずかしさ 1〜5（カタログの並びから。あとで学級の正答率に置きかえる） */
@@ -41,6 +43,16 @@ export interface PackRound {
 
 /** 1つの単元アプリの問題が、registry の複数の鍵に分かれているもの */
 const REG_KEYS: Record<string, string[]> = { syousu: ['syousu', 'decimal'] };
+
+/**
+ * 解答画面の レベル名と カタログの 項目名が ちがうもの（appId → レベル名 → 項目名）。小数の たし算・ひき算の 写し
+ * （apps/syousu の DECIMAL_ROUNDS）は `add-basic`、カタログと 単元アプリの 記録は `addsub-add-basic`。
+ * apps/ は 直さず ここで 対応させる（**記録は 必ず 項目名で 送る**）。
+ */
+export const LEVEL_SKILL_IDS: Record<string, Record<string, string>> = {
+  syousu: Object.fromEntries(['add-basic', 'add-diff', 'sub-basic', 'sub-diff', 'sub-whole'].map((l) => [l, `addsub-${l}`])),
+};
+const skillIdOfLevel = (appId: string, level: string): string => LEVEL_SKILL_IDS[appId]?.[level] ?? level;
 
 /** わり算の筆算は2つの単元に分かれる：筆算そのもの（hissan-?-1＝÷1けた／?-2・?-3＝÷2けた）。ほかの項目は共有 */
 const unitAccepts = (unitKey: string, skillId: string): boolean => {
@@ -96,13 +108,14 @@ export function buildPackRounds(registry: RoundRegistry): PackRound[] {
     for (const regKey of REG_KEYS[u.appId] ?? [u.appId]) {
       for (const [round, def] of Object.entries(registry[regKey] ?? {})) {
         // 1つのラウンドに複数のレベルがあるときは、レベルごとに1件にする（記録の名前を項目にそろえるため）
-        for (const skillId of def.levels) {
+        for (const level of def.levels) {
+          const skillId = skillIdOfLevel(u.appId, level);
           const s = lookupSkill(u.appId, skillId);
           if (!s || s.is_extra) continue;
           if (u.modules && !u.modules.includes(s.module_id)) continue;
           if (!unitAccepts(u.key, skillId)) continue;
           out.push({
-            unitKey: u.key, appId: u.appId, regKey, round, skillId,
+            unitKey: u.key, appId: u.appId, regKey, round, skillId, level,
             label: s.label, moduleTitle: s.module_title, difficulty: 3,
           });
         }
@@ -121,11 +134,6 @@ export function buildPackRounds(registry: RoundRegistry): PackRound[] {
   return out;
 }
 
-/**
- * 単元アプリの 解答画面が 無い項目（カタログには あるが 出せない）。小数の たし算・ひき算の 写し（apps/syousu の DECIMAL_ROUNDS）の
- * レベル名が カタログの 項目名と ちがうため。buildPackRounds と 同じ一覧に なることを scripts/loadTest.ts が 見くらべる。
- */
-const NO_ROUND_SKILLS = new Set(['addsub-add-basic', 'addsub-add-diff', 'addsub-sub-basic', 'addsub-sub-diff', 'addsub-sub-whole']);
 const skillIdCache = new Map<string, string[]>();
 
 /**
@@ -139,7 +147,7 @@ export function unitSkillIds(unitKey: string): string[] {
     ids = !u ? [] : [...new Set((CATALOGS[u.appId]?.modules ?? [])
       .filter((m) => !u.modules || u.modules.includes(m.module_id))
       .flatMap((m) => m.skills.map((x) => x.skill_id))
-      .filter((id) => unitAccepts(unitKey, id) && !NO_ROUND_SKILLS.has(id)))];
+      .filter((id) => unitAccepts(unitKey, id)))];
     skillIdCache.set(unitKey, ids);
   }
   return [...ids];
