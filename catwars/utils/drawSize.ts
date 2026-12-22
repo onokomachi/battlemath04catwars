@@ -26,7 +26,7 @@ export const ENEMY_SIZE: Record<EnemyUnitKind, number> = {
 export const REGION_BOSS_SIZE = 130;
 /** kind の 無い 兵（墓の スケルトンガード） */
 export const SKELETON_SIZE = 56;
-export const TITAN_SIZE = 130;
+export const TITAN_SIZE = 110;
 export const ALIEN_SIZE = 58;
 /** げきむず・2だんめ（章ボスの 変身）の ときの 倍率 */
 export const EXTREME_MULT = 1.1;
@@ -86,7 +86,8 @@ export function unitDrawSize(u: UnitLook, c: DrawContext = {}): number {
 /** 章の ボス（敵の 大将）の 立ち姿の 大きさ：第1章 120 → 第8章 170 */
 export function commanderDrawSize(chapterNo: number, c: Pick<DrawContext, 'tier' | 'phase2' | 'compact'> = {}): number {
   const no = Math.max(1, Math.min(8, chapterNo));
-  let s = 120 + ((no - 1) * 50) / 7;
+  // スマホ縦は 章ごとの 差を 小さく（2だんめで 大きくなる 余地を 残す）
+  let s = c.compact ? 120 + (no - 1) * 2 : 120 + ((no - 1) * 50) / 7;
   if (c.tier === 'extreme') s *= EXTREME_MULT;
   if (c.phase2) s *= PHASE2_MULT;
   s = Math.round(s);

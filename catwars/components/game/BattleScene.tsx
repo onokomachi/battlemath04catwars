@@ -30,6 +30,7 @@ import { useCampaignStore } from '../../store/useCampaignStore';
 import { refreshCollection } from '../../collection/record';
 import { unitDexKey, bossDexKey } from '../../collection/dex';
 import { bossSprite, enemyUnitSprite, enemySubtypeArt, ENEMY_FALLBACK_SPRITE } from '../../data/enemySprites';
+import { unitDrawSize, commanderDrawSize, UNIT_FOOT } from '../../utils/drawSize';
 import { GainsSummary, type Gains } from '../collection/CollectionParts';
 import { sfx } from '../../utils/audioEngine';
 import { useProgressStore, BUFF_LEVEL_INFO } from '../../store/useProgressStore';
@@ -253,6 +254,7 @@ export const BattleScene: React.FC<Props> = ({
   // SimConfig に焼き込む**。シミュレーションの途中でストアを参照してはいけない
   // （相手の端末には無い情報なので、参照した瞬間にデシンクする）。
   const runnerRef = useRef<SimRunner | null>(null);
+  const legendFamRef = useRef<string | null>(null);
   const providerRef = useRef(new LocalCommandProvider());
   if (runnerRef.current === null && pvp) {
     // PvP: 設定と初期配置はマッチ開始時にサーバー経由で確定ずみのものを使う。
@@ -286,6 +288,7 @@ export const BattleScene: React.FC<Props> = ({
     const tuned = tuneConfig ? tuneConfig(built) : built;
     // 仲間に なった 伝説（段階4）：出撃の 枠に その系統が あり 伝説を えらんでいれば、その系統の 個体の かわりに 固定の 2つの クセ（+20％）を かける
     const legend = deployedLegend(useLegendStore.getState(), formation);
+    legendFamRef.current = legend?.fam ?? null;
     const cfg = applyResearchToConfig(applyLegendToConfig(applyIndividualsToConfig(tuned, picksWithoutLegendFamily(quirkPicksFor(useIndividualStore.getState(), formation), legend)), legend));
     runnerRef.current = new SimRunner(cfg, {
       defenderBuildings: defenderBuildings.map(b => ({ type: b.type, x: b.x, y: b.y })),
@@ -1297,9 +1300,29 @@ export const BattleScene: React.FC<Props> = ({
             {/* ステージの しかけ・ボスの スキル：予告の 印と 続いている ぬま・どく・通行止め・あらし（FxParts.tsx） */}
             {!isPvp && runner.cfg.stageFx && <FxLayer defs={runner.cfg.stageFx} fx={simState.fx} tick={simState.tick} />}
 
+            {/* 章の ボス（敵の 大将）：コアの うしろに 大きく 立つ。見た目だけ（当たりも タップも ない）。2だんめで 大きく なる */}
+            {!isPvp && !expedition && bossSprite(chapter.id) && (() => {
+              const core = entities.find(e => e.team === 'DEFENDER' && e.type === 'BUILDING' && e.subType === BuildingType.TOWN_HALL && e.hp > 0);
+              if (!core) return null;
+              const phase2 = (simState.fx?.p2T0 ?? -1) >= 0;
+              const size = commanderDrawSize(chapter.no, { tier, phase2, compact });
+              return (
+                <img src={bossSprite(chapter.id)} alt="" aria-hidden draggable={false}
+                  data-testid="commander-art" data-draw-size={size} data-phase2={phase2 ? '1' : undefined}
+                  className="absolute pointer-events-none select-none"
+                  style={{
+                    left: core.x * 40 + 40 - size / 2, top: core.y * 40 - 18 - size, width: size, height: size,
+                    maxWidth: 'none', objectFit: 'contain', zIndex: 2, transition: 'width .4s, height .4s, left .4s, top .4s',
+                    filter: phase2
+                      ? 'drop-shadow(0 0 10px var(--cw-danger)) drop-shadow(0 0 4px var(--cw-danger))'
+                      : 'drop-shadow(0 4px 6px rgba(10,5,32,0.8))',
+                  }} />
+              );
+            })()}
+
             {/* Entities Render sorted correctly */}
             {entities
-                .sort((a, b) => (a.x + a.y) - (b.x + b.y)) // pseudo depth sort
+                .sort((a, b) => (a.y - b.y) || (a.x - b.x)) // 手前（下）ほど あとに 描く
                 .map(e => {
                 if (e.isHidden) {
                   // かくれた トラップは 見せない。じぶんの くりかえす トラップ だけは「地面に もぐった」見た目で 出す
@@ -1340,14 +1363,28 @@ export const BattleScene: React.FC<Props> = ({
                 }
 
                 const isDamaged = damagedEntities.has(e.id);
-                // 絵の表示だけ 大きくする（sim の座標・当たり・箱の大きさは そのまま）。小さい子ほど 大きく（さいだい ×1.9。体が 68px 以上の子は そのまま）。
-                // 2026-12-14：新しい絵は 背が高く 細いので、まるい むかしの絵と 同じ くらいに 見えるよう 58→68・×1.6→×1.9 に 少し 大きくした（強さ・当たりは かえない）
-                const spriteScale = e.type === 'TROOP' ? Math.max(1, Math.min(1.9, 68 / width)) : 1;
-                const lift = Math.round((spriteScale - 1) * height * 0.62);
+                // 絵の 大きさは 表示だけ（utils/drawSize.ts）。sim の座標・当たり・箱の大きさは そのまま。足もとの 高さを そろえる
+                const isTroop = e.type === 'TROOP';
+                const draw = !isTroop ? 0 : unitDrawSize(e, {
+                  stage: e.team === 'ATTACKER' ? getStage(e.subType) : 1,
+                  legendFamily: legendFamRef.current,
+                  regionBoss: !!expedition?.bossUnitArt,
+                  tier, compact,
+                  phase2: !isPvp && (simState.fx?.p2T0 ?? -1) >= 0,
+                });
+                // タップできる 広さは 絵より せまく（大きい絵が となりの マスを ふさがない）。絵そのものは pointer-events なし
+                const hitW = Math.min(draw, Math.max(64, width));
+                const hitH = Math.min(draw, Math.max(72, height));
+                const footInBox = height / 2 + UNIT_FOOT;
+                // HPバー・しるし：絵の 上に そろえ、ほかの 絵に かくれない 別の 層に 置く（盤面の 上はしでは はみ出さない）
+                const barW = isTroop ? Math.max(Math.min(width, 80), Math.min(80, Math.round(draw * 0.6))) : width;
+                const barLeft = isTroop ? e.x * 40 + 20 - barW / 2 : e.x * 40;
+                const barTop = isTroop ? Math.max(18, e.y * 40 + 20 + UNIT_FOOT - draw) : e.y * 40;
+                const depth = isTroop ? 32 + Math.floor(e.y) : Math.floor(e.x + e.y);
 
                 return (
+                  <React.Fragment key={e.id}>
                     <div
-                        key={e.id}
                         className={`absolute flex items-center justify-center transition-transform iso-item
                             ${e.type === 'BUILDING' ? `building-3d rounded-md border border-white/5 ${bgStyle}` : 'bg-transparent'}
                             ${isDamaged ? 'animate-shake hit-flash scale-105' : ''}
@@ -1360,8 +1397,8 @@ export const BattleScene: React.FC<Props> = ({
                             top:  e.type === 'BUILDING' ? e.y * 40 : e.y * 40 + 20 - height / 2,
                             width: width,
                             height: height,
-                            // 大型ほど手前に描く（小さいキャラが巨体の裏に完全に隠れないよう TROOP に加算）
-                            zIndex: Math.floor(e.x + e.y) + (e.type === 'TROOP' ? 3 : 0), // Z depth
+                            // 手前（下）の キャラを 前に（手前奥の順）。施設は 今までどおり
+                            zIndex: depth,
                             ...(e.type === 'BUILDING' ? {
                               background: buildingAccentColor[e.subType as string] ?? 'rgba(255,255,255,0.05)',
                               boxShadow: e.team === 'ATTACKER_BUILDING'
@@ -1407,8 +1444,12 @@ export const BattleScene: React.FC<Props> = ({
                             )}
                           </div>
                         ) : (
-                          <div className="relative w-full h-full flex items-center justify-center"
-                            style={spriteScale > 1 ? { transform: `scale(${spriteScale})`, transformOrigin: '50% 72%' } : undefined}>
+                          <>
+                          <div aria-hidden className="absolute" data-testid="unit-hit"
+                            style={{ left: (width - hitW) / 2, top: footInBox - hitH, width: hitW, height: hitH }} />
+                          <div className="absolute flex items-end justify-center pointer-events-none"
+                            data-testid="unit-art" data-draw-size={draw} data-sub={e.subType} data-team={e.team}
+                            style={{ left: (width - draw) / 2, top: footInBox - draw, width: draw, height: draw }}>
                             {e.subType === 'skeleton' && (
                               <div className="absolute w-4 h-1.5 bg-blue-900/40 rounded-full bottom-0 left-1/2 -translate-x-1/2 blur-[1px]" />
                             )}
@@ -1498,52 +1539,54 @@ export const BattleScene: React.FC<Props> = ({
                             })()}
 
                           </div>
+                          </>
                         )}
 
-                        {/* HPバー・しるし：拡大した絵の 上にそろえる（箱は 動かさない） */}
-                        <div className="absolute left-0 w-full pointer-events-none" style={{ top: -lift, height: 0 }}>
-                          <div className="absolute -top-4 left-0 w-full h-1.5 rounded-full overflow-hidden"
-                            style={{ background: 'rgba(10,5,32,0.85)', boxShadow: '0 0 0 1px rgba(10,5,32,0.9)' }}>
-                            <div
-                              className="h-full transition-all duration-150"
-                              style={{
-                                width: `${(e.hp / e.maxHp) * 100}%`,
-                                background: e.team === 'DEFENDER' ? 'var(--cw-danger)' : 'var(--cw-growth)',
-                                boxShadow: e.team === 'DEFENDER' ? '0 0 4px var(--cw-danger)' : '0 0 4px var(--cw-growth)',
-                              }}
-                            ></div>
-                          </div>
-                          {/* 特別な敵のしるし（空中・盾持ち・回復役・自爆）。たおし方は ステージえらびの画面に出している */}
-                          {e.team === 'DEFENDER' && e.kind && ENEMY_TRAIT_NOTE[e.kind as EnemyUnitKind] && (
-                            <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[16px] leading-none select-none"
-                              style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.9))' }}>
-                              {ENEMY_TRAIT_NOTE[e.kind as EnemyUnitKind]!.icon}
-                            </div>
-                          )}
-                          {/* ボスのシールド（ふくしゅうカードを といて わる） */}
-                          {e.team === 'DEFENDER' && (e.shield ?? 0) > 0 && (
-                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 text-cw-12 font-black px-2 py-0.5 rounded-cw-pill whitespace-nowrap"
-                              style={{ background: 'var(--cw-surface-strong)', boxShadow: '0 0 0 1px var(--cw-action)', color: 'var(--cw-action)' }}>
-                              シールド×{e.shield}
-                            </div>
-                          )}
-                          {e.team === 'ATTACKER' && (tempRank[e.subType] ?? 0) > 0 && (
-                            <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-cw-12 font-black px-2 py-0.5 rounded-cw-pill whitespace-nowrap font-cw-num"
-                              style={{ background: 'var(--cw-surface-strong)', boxShadow: '0 0 0 1px var(--cw-reward)', color: 'var(--cw-reward)' }}>
-                              強化+{tempRank[e.subType]}
-                            </div>
-                          )}
-                        </div>
-                        {/* ボスのシールドの輪（ふくしゅうカードを といて わる） */}
+                        {/* ボスのシールドの輪（ふくしゅうカードを といて わる）。絵を かこむ */}
                         {e.team === 'DEFENDER' && (e.shield ?? 0) > 0 && (
                           <div className="absolute rounded-full pointer-events-none"
                             style={{
-                              inset: -8, border: '3px solid rgba(103,232,249,0.9)',
+                              left: (width - draw) / 2 - 4, top: footInBox - draw - 4, width: draw + 8, height: draw + 8,
+                              border: '3px solid rgba(103,232,249,0.9)',
                               boxShadow: '0 0 14px rgba(103,232,249,0.85), inset 0 0 10px rgba(103,232,249,0.5)',
                               animation: 'cw-shield-ring 1.4s ease-in-out infinite',
                             }} />
                         )}
                     </div>
+                    <div className="absolute pointer-events-none" data-testid="unit-bar" style={{ left: barLeft, top: barTop, width: barW, height: 0, zIndex: isTroop ? 55 : depth }}>
+                      <div className="absolute -top-4 left-0 w-full h-1.5 rounded-full overflow-hidden"
+                        style={{ background: 'rgba(10,5,32,0.85)', boxShadow: '0 0 0 1px rgba(10,5,32,0.9)' }}>
+                        <div
+                          className="h-full transition-all duration-150"
+                          style={{
+                            width: `${(e.hp / e.maxHp) * 100}%`,
+                            background: e.team === 'DEFENDER' ? 'var(--cw-danger)' : 'var(--cw-growth)',
+                            boxShadow: e.team === 'DEFENDER' ? '0 0 4px var(--cw-danger)' : '0 0 4px var(--cw-growth)',
+                          }}
+                        ></div>
+                      </div>
+                      {/* 特別な敵のしるし（空中・盾持ち・回復役・自爆）。たおし方は ステージえらびの画面に出している */}
+                      {e.team === 'DEFENDER' && e.kind && ENEMY_TRAIT_NOTE[e.kind as EnemyUnitKind] && (
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[16px] leading-none select-none"
+                          style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.9))' }}>
+                          {ENEMY_TRAIT_NOTE[e.kind as EnemyUnitKind]!.icon}
+                        </div>
+                      )}
+                      {/* ボスのシールド（ふくしゅうカードを といて わる） */}
+                      {e.team === 'DEFENDER' && (e.shield ?? 0) > 0 && (
+                        <div className="absolute -top-10 left-1/2 -translate-x-1/2 text-cw-12 font-black px-2 py-0.5 rounded-cw-pill whitespace-nowrap"
+                          style={{ background: 'var(--cw-surface-strong)', boxShadow: '0 0 0 1px var(--cw-action)', color: 'var(--cw-action)' }}>
+                          シールド×{e.shield}
+                        </div>
+                      )}
+                      {e.team === 'ATTACKER' && (tempRank[e.subType] ?? 0) > 0 && (
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-cw-12 font-black px-2 py-0.5 rounded-cw-pill whitespace-nowrap font-cw-num"
+                          style={{ background: 'var(--cw-surface-strong)', boxShadow: '0 0 0 1px var(--cw-reward)', color: 'var(--cw-reward)' }}>
+                          強化+{tempRank[e.subType]}
+                        </div>
+                      )}
+                    </div>
+                  </React.Fragment>
                 );
             })}
             

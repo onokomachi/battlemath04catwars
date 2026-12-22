@@ -25,6 +25,7 @@ check([1, 2, 3, 4, 5, 6, 7].every((n) => commanderDrawSize(n + 1) > commanderDra
 check(commanderDrawSize(8, { phase2: true }) > commanderDrawSize(8) && commanderDrawSize(3, { tier: 'extreme' }) > commanderDrawSize(3), '2だんめ・げきむずは 少し 大きい');
 check(commanderDrawSize(8, { phase2: true, tier: 'extreme', compact: true }) <= PHONE_COMMANDER_CAP
   && unitDrawSize({ team: 'ATTACKER', subType: 'boss_titan' }, { stage: 3, compact: true }) <= PHONE_UNIT_CAP, 'スマホ縦は 上限');
+check(commanderDrawSize(8, { compact: true, phase2: true }) > commanderDrawSize(8, { compact: true }), 'スマホ縦でも 2だんめは 大きく なる');
 check(menuArtSize('boss_titan', 60) > 60 && menuArtSize('magic', 60) === 60, '画面の 絵：ボスだけ 少し 大きい');
 
 console.log(fails ? `\n✗ ${fails}件 失敗` : '\n✓ ぜんぶ 合格');
