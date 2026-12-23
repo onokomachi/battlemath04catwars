@@ -31,6 +31,9 @@ interface Props {
   onTraining?: () => void;
   /** 月の ちずへ（区画を ひらく 場所。無ければ 出さない） */
   onTerritory?: () => void;
+  /** くんれんじょう・月の ちずが 閉じているときの文（先生の開け閉め。ボタンに 🔒 と文を 出す） */
+  trainingLock?: string | null;
+  territoryLock?: string | null;
 }
 
 const TIER_PLUS: Record<ChapterTier, number> = { normal: 0, hard: 1, extreme: 2 };
@@ -58,7 +61,7 @@ const TIER_LOCK_NOTE: Record<ChapterTier, string> = {
  * ステージによって自陣ゾーンの広さが変わるため、ここで章を決めてから
  * 次の「陣地づくり」でその広さに合わせて陣地を組む。
  */
-export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart, onTraining, onTerritory }) => {
+export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, onStart, onTraining, onTerritory, trainingLock, territoryLock }) => {
   const campaign = useCampaignStore();
   const { clearedChapters, isUnlocked, assistLevelFor, nextChapterId, isTierUnlocked, starsFor } = campaign;
   const baseStore = useBaseStore();
@@ -196,10 +199,10 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
           {/* 右：しらべる（はじめは「出てくる敵」だけ ひらく） */}
           <div className="flex flex-col gap-3">
             {/* 出題の 単元（えらべない。月の ちずで ひらいた 区画から 自動） */}
-            <ChapterUnitsNote keys={regionsNow.keys} known={regionsNow.known} available={regionsNow.available} onTerritory={onTerritory} />
+            <ChapterUnitsNote keys={regionsNow.keys} known={regionsNow.known} available={regionsNow.available} onTerritory={onTerritory} territoryLock={territoryLock} />
             {/* 章が 学習の条件で 閉じているとき：理由・進み具合・どこで れんしゅうするか */}
             {!chapterOpen && (
-              <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} onTerritory={onTerritory} />
+              <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} onTerritory={onTerritory} trainingLock={trainingLock} territoryLock={territoryLock} />
             )}
             {/* カードの まいすう（げきむず・ふつうの 第5〜8章）（正確に解くほど 多く出撃できる） */}
             {cardLimitFor(selected, tier, assist) != null && (
@@ -287,7 +290,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
 };
 
 /** 出題の 単元（章の 問題は えらべない。月の ちずで ひらいた 区画の 単元から 自動で 出る。にがてな 項目を 多めに） */
-const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; available: number; onTerritory?: () => void }> = ({ keys, known, available, onTerritory }) => {
+const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; available: number; onTerritory?: () => void; territoryLock?: string | null }> = ({ keys, known, available, onTerritory, territoryLock }) => {
   const names = REGIONS.filter((r) => keys.includes(r.key)).map((r) => r.name);
   return (
     <div className="cw-panel cw-tone-action p-3 flex flex-col gap-2" data-testid="chapter-units" style={{ boxShadow: 'var(--tone-lit)' }}>
@@ -309,13 +312,15 @@ const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; avai
           {names.map((n) => <Chip key={n} tone="action">{n}</Chip>)}
         </div>
       )}
-      {onTerritory && <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTerritory(); }} data-testid="chapter-units-territory">月の ちずで 区画を ひらく</Button>}
+      {onTerritory && <Button variant="secondary" size="sm" lockReason={territoryLock ?? undefined} onClick={() => { sfx.select(); onTerritory(); }} data-testid="chapter-units-territory">月の ちずで 区画を ひらく</Button>}
     </div>
   );
 };
 
 /** 章が まだ ひらかない わけ（学習の条件の 進み具合。責めない・どこで れんしゅうするかを 出す） */
-const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: ChapterMastery; onTraining?: () => void; onTerritory?: () => void }> = ({ chapterNo, prevCleared, m, onTraining, onTerritory }) => {
+const MasteryNotice: React.FC<{
+  chapterNo: number; prevCleared: boolean; m: ChapterMastery; onTraining?: () => void; onTerritory?: () => void; trainingLock?: string | null; territoryLock?: string | null;
+}> = ({ chapterNo, prevCleared, m, onTraining, onTerritory, trainingLock, territoryLock }) => {
   const pct = m.total > 0 ? Math.round((m.need / m.total) * 100) : 0;
   const unknown = m.status === 'unknown' || m.regionStatus === 'unknown';
   // 条件が 2つ いじょう 出るときだけ ①②③ を つける
@@ -357,10 +362,10 @@ const MasteryNotice: React.FC<{ chapterNo: number; prevCleared: boolean; m: Chap
       )}
       <div className="flex flex-wrap gap-2">
         {onTraining && !unknown && (
-          <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTraining(); }} data-testid="mastery-training">くんれんじょうへ</Button>
+          <Button variant="secondary" size="sm" lockReason={trainingLock ?? undefined} onClick={() => { sfx.select(); onTraining(); }} data-testid="mastery-training">くんれんじょうへ</Button>
         )}
         {onTerritory && !unknown && m.regionNeed > 0 && !m.regionMet && (
-          <Button variant="secondary" size="sm" onClick={() => { sfx.select(); onTerritory(); }} data-testid="region-territory">月の ちずへ</Button>
+          <Button variant="secondary" size="sm" lockReason={territoryLock ?? undefined} onClick={() => { sfx.select(); onTerritory(); }} data-testid="region-territory">月の ちずへ</Button>
         )}
       </div>
     </div>

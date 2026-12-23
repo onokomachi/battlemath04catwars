@@ -25,8 +25,11 @@ import type { LegendId } from '../../legends/core';
 import { Button, Chip, Icon, Notice, Panel, ProgressBar, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
-  /** 出撃が 閉じているときの 文（名乗っている子の モード）。閉じていても 画面は 開く（戦うボタンだけ 押せない） */
+  /** 区画の 戦いが 閉じているときの 文（名乗っている子の モード cw_territory・全体）。戦うボタンが 押せない */
   locked?: string | null;
+  /** くんれんじょう（cw_training）・伝説の 戦い（cw_legend）が 閉じているときの 文（その ボタンに 🔒） */
+  dojoLock?: string | null;
+  legendLock?: string | null;
   onBack: () => void;
   /** 区画の 戦い／主の 戦いを はじめる */
   onFight: (key: string, boss: boolean) => void;
@@ -58,8 +61,8 @@ const Parts: React.FC<{ lock: RegionLock }> = ({ lock }) => (
 
 const RegionCard: React.FC<{
   r: RegionDef; lock: RegionLock; wins: number; flag: boolean; ready: boolean; fightLocked: boolean; fightReason?: string;
-  onFight: (boss: boolean) => void; onDojo: () => void;
-}> = ({ r, lock, wins, flag, ready, fightLocked, fightReason, onFight, onDojo }) => {
+  onFight: (boss: boolean) => void; onDojo: () => void; dojoLock?: string | null;
+}> = ({ r, lock, wins, flag, ready, fightLocked, fightReason, onFight, onDojo, dojoLock }) => {
   const closed = !!lock;
   return (
     <Panel className="flex flex-col gap-2" data-testid={`region-${r.key}`} data-lock={lock ? lock.kind : 'open'}>
@@ -82,7 +85,7 @@ const RegionCard: React.FC<{
             {lock!.kind === 'town' ? 'SANMON の 町と おなじ 4つが そろうと ひらくよ' : lock!.kind === 'unavailable' ? LOCK_UNAVAILABLE : lockShort(lock)}
           </p>
           {lock!.kind === 'town' && (
-            <Button variant="reward" size="sm" onClick={onDojo} data-testid={`region-dojo-${r.key}`} className="self-start">
+            <Button variant="reward" size="sm" onClick={onDojo} data-testid={`region-dojo-${r.key}`} className="self-start" lockReason={dojoLock ?? undefined}>
               <Icon name="energy" size={22} />くんれんじょうで ひらく
             </Button>
           )}
@@ -108,7 +111,7 @@ const RegionCard: React.FC<{
   );
 };
 
-export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDojo, onFightLegend }) => {
+export const TerritoryScreen: React.FC<Props> = ({ locked, dojoLock, legendLock, onBack, onFight, onDojo, onFightLegend }) => {
   const save = useTerritoryStore();
   const { view: scope, pending } = useScopeView();
   const status = usePortal((s) => s.status);
@@ -145,14 +148,14 @@ export const TerritoryScreen: React.FC<Props> = ({ locked, onBack, onFight, onDo
             ひらいた 区画では その 単元の もんだいだけで 戦える。3回 勝つと 区画の 主に ちょうせん できるよ。ひらいた 区画の 単元は 章（ストーリー）の もんだいにも なって、ひらいた 数が ふえると 章も ひらいていくよ。
           </Notice>
           <RescueChanceNote />
-          <LegendSection locked={locked} onFight={onFightLegend} />
+          <LegendSection locked={legendLock} onFight={onFightLegend} />
           {pending && <p className="text-cw-14 text-center py-2" style={{ color: 'var(--cw-fg-2)' }} data-testid="territory-loading">区画を しらべているよ…</p>}
           {locked && <p className="flex items-center justify-center gap-1.5 text-cw-14 font-bold text-center" style={{ color: 'var(--cw-danger)' }}><Icon name="lock" size={18} />{locked}</p>}
           <div className="grid grid-cols-1 min-[760px]:grid-cols-2 gap-3 pb-4">
             {REGIONS.map((r) => (
               <RegionCard key={r.key} r={r} lock={locks[r.key]} wins={winsOf(save, r.key)} flag={hasFlag(save, r.key)} ready={bossReady(save, r.key)}
                 fightLocked={!!locked} fightReason={locked ?? undefined}
-                onFight={(boss) => onFight(r.key, boss)} onDojo={() => onDojo(r.key)} />
+                onFight={(boss) => onFight(r.key, boss)} onDojo={() => onDojo(r.key)} dojoLock={dojoLock} />
             ))}
           </div>
         </div>

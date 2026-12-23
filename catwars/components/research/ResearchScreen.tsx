@@ -28,14 +28,16 @@ interface Props {
   onFight: (key: string) => void;
   /** 月の ちずへ（制圧して 研究を ひらく） */
   onTerritory: () => void;
-  /** 出撃が 閉じているときの 文（戦う・くんれんじょうが 押せない） */
+  /** 区画の 戦いが 閉じているときの 文（戦うボタンが 押せない） */
   locked?: string | null;
+  /** くんれんじょう（cw_training）が 閉じているときの 文 */
+  dojoLock?: string | null;
 }
 
 const ResearchCard: React.FC<{
-  d: ResearchDef; open: boolean; days: number; today: number; countedNow: boolean; forgetting: number; locked?: string | null; dojoOk: boolean;
+  d: ResearchDef; open: boolean; days: number; today: number; countedNow: boolean; forgetting: number; locked?: string | null; dojoLock?: string | null; dojoOk: boolean;
   onDojo: () => void; onFight: () => void; onTerritory: () => void;
-}> = ({ d, open, days, today, countedNow, forgetting, locked, dojoOk, onDojo, onFight, onTerritory }) => {
+}> = ({ d, open, days, today, countedNow, forgetting, locked, dojoLock, dojoOk, onDojo, onFight, onTerritory }) => {
   const r = REGION_BY_KEY[d.key];
   const done = days >= DAYS_TO_COMPLETE;
   return (
@@ -79,7 +81,7 @@ const ResearchCard: React.FC<{
             {forgetting > 0 && <Chip tone="cat"><span data-testid={`research-due-${d.key}`}>{FORGETTING_LABEL} {forgetting}</span></Chip>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="reward" size="sm" onClick={onDojo} data-testid={`research-dojo-${d.key}`} disabled={!dojoOk} locked={!dojoOk || !!locked} lockReason={locked ?? undefined}>
+            <Button variant="reward" size="sm" onClick={onDojo} data-testid={`research-dojo-${d.key}`} disabled={!dojoOk} locked={!dojoOk || !!dojoLock} lockReason={dojoLock ?? undefined}>
               <Icon name="energy" size={22} />くんれんじょうで すすめる
             </Button>
             <Button variant="primary" size="sm" onClick={onFight} data-testid={`research-fight-${d.key}`} locked={!!locked} lockReason={locked ?? undefined}>
@@ -92,7 +94,7 @@ const ResearchCard: React.FC<{
   );
 };
 
-export const ResearchScreen: React.FC<Props> = ({ onBack, onDojo, onFight, onTerritory, locked }) => {
+export const ResearchScreen: React.FC<Props> = ({ onBack, onDojo, onFight, onTerritory, locked, dojoLock }) => {
   const rows = useResearchStore((s) => s.r);
   const flagList = useTerritoryStore((s) => s.flags);
   const dueItems = useDue((s) => s.items);
@@ -128,7 +130,7 @@ export const ResearchScreen: React.FC<Props> = ({ onBack, onDojo, onFight, onTer
             <div className="grid grid-cols-1 min-[760px]:grid-cols-2 gap-3 pb-4">
               {RESEARCH.map((d) => (
                 <ResearchCard key={d.key} d={d} open={researchOpen(flagList, d.key)} days={daysOf(save, d.key)} today={todayCount(save, d.key, today)}
-                  countedNow={countedToday(save, d.key, today)} forgetting={forgettingOf(d.key)} locked={locked} dojoOk={dojoOk}
+                  countedNow={countedToday(save, d.key, today)} forgetting={forgettingOf(d.key)} locked={locked} dojoLock={dojoLock} dojoOk={dojoOk}
                   onDojo={() => onDojo(d.key)} onFight={() => onFight(d.key)} onTerritory={onTerritory} />
               ))}
             </div>

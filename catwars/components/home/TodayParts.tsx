@@ -27,9 +27,11 @@ interface TodayThreeProps {
   nextChapterNo: number;
   nextChapterTitle: string;
   onGo: (go: Today3Go) => void;
+  /** その行き先が 閉じているときの文（先生の開け閉め。開いていれば null） */
+  lockOf?: (go: Today3Go) => string | null;
 }
 
-export const TodayThree: React.FC<TodayThreeProps> = ({ clearedChapters, totalChapters, nextChapterNo, nextChapterTitle, onGo }) => {
+export const TodayThree: React.FC<TodayThreeProps> = ({ clearedChapters, totalChapters, nextChapterNo, nextChapterTitle, onGo, lockOf }) => {
   const student = usePortal((s) => s.student);
   const scope = usePortal((s) => s.scope);
   const scopeDown = usePortal((s) => s.scopeUnavailable);
@@ -62,18 +64,27 @@ export const TodayThree: React.FC<TodayThreeProps> = ({ clearedChapters, totalCh
     <section className="mt-3" aria-label="きょうの 3つ" data-testid="today3">
       <SectionTitle tone="action" right={<span data-testid="today3-count">{doneCount}/3 できた</span>}>きょうの 3つ</SectionTitle>
       <div className="grid grid-cols-3 gap-2 mt-2">
-        {cards.map((c) => (
-          <button key={c.id} type="button" onClick={() => onGo(c.go)} data-testid={`today3-${c.id}`} data-kind={c.kind} data-done={c.done ? '1' : '0'}
-            aria-label={`${c.title}。${c.sub}${c.done ? '。できた' : ''}`}
-            className={`cw-card cw-press cw-tone-${c.done ? 'neutral' : TONE[c.id]} flex flex-col items-start gap-0.5 p-2 min-h-[72px] min-w-0 text-left`}>
-            <span className="flex items-center justify-between w-full">
-              <Icon name={c.icon} size={24} />
-              {c.done && <span className="cw-chip cw-tone-growth" aria-hidden><Icon name="check" size={16} />できた</span>}
-            </span>
-            <span className="block w-full text-cw-14 font-extrabold leading-tight" style={{ color: 'var(--cw-fg)' }}>{c.title}</span>
-            <span className="block w-full text-cw-12 leading-tight" style={{ color: c.done ? 'var(--cw-growth)' : 'var(--cw-fg-2)' }}>{c.sub}</span>
-          </button>
-        ))}
+        {cards.map((c) => {
+          const lock = lockOf?.(c.go) ?? null;
+          return (
+            <button key={c.id} type="button" onClick={() => onGo(c.go)} data-testid={`today3-${c.id}`} data-kind={c.kind} data-done={c.done ? '1' : '0'}
+              aria-disabled={!!lock || undefined} aria-label={`${c.title}。${lock ?? c.sub}${c.done ? '。できた' : ''}`}
+              className={`cw-card cw-press cw-tone-${c.done || lock ? 'neutral' : TONE[c.id]} flex flex-col items-start gap-0.5 p-2 min-h-[72px] min-w-0 text-left`}>
+              <span className="flex items-center justify-between w-full">
+                <Icon name={c.icon} size={24} />
+                {c.done && <span className="cw-chip cw-tone-growth" aria-hidden><Icon name="check" size={16} />できた</span>}
+              </span>
+              <span className="block w-full text-cw-14 font-extrabold leading-tight" style={{ color: lock ? 'var(--cw-fg-2)' : 'var(--cw-fg)' }}>{c.title}</span>
+              {lock ? (
+                <span className="block w-full text-cw-12 leading-tight line-clamp-3" style={{ color: 'var(--cw-fg-3)' }} data-testid={`today3-${c.id}-lock`}>
+                  <Icon name="lock" size={14} className="inline-block align-[-2px] mr-1" />{lock}
+                </span>
+              ) : (
+                <span className="block w-full text-cw-12 leading-tight" style={{ color: c.done ? 'var(--cw-growth)' : 'var(--cw-fg-2)' }}>{c.sub}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
     </section>
   );
