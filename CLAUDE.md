@@ -79,7 +79,7 @@ npm run test:versus:balance  # 同時対戦：コンピュータ4段の総あた
 - **収集（バッジ・シールコイン）は学習の量と質だけで手に入る。** 速さ・勝ち負けの数・ログイン時間・放置・💠・お金 を条件や通貨にしない。カプセルは 確率を出す・10回で天井・そろえても ごほうびなし。数を変えたら `npm run test:collection` と `npm run test:progress`（エンジョイ勢が毎日1つ・28日で シール4〜6割、トップ層が28日で8割未満）。
 - **戦闘は かならず 出撃の関門（`portal/usePortal.ts` の `startSortie`＝`portal/gate.ts`）を通して始める。** 関門を通らずに 戦闘の画面を出す道を作らない（`CatWars.tsx` の `battleTicket`）。
 - **スタミナの数・かけら・モードの開け閉めは サーバと kit が決める。** CAT-WARS で 数を決めない（送った数は サーバが決めなおす。1回の数は kit の `sanmonBattleCost`）。おためし・体験版・デモは 記録もセーブも 送らない（名乗らない）。デモの中身（全章・かけら8・💠・Lv）は デモのセーブにだけ入れる。
-- **モードの鍵は `catwars`（はじめ閉じている）。遊んでいる とちゅうで閉じたら すぐホームにもどす**（`CatWars.tsx` の `playingLock`。SANMON と同じ）。
+- **モードの鍵は 全体の `catwars`（はじめ閉じている）＋1つずつの `cw_*`。きまりは `portal/modes.ts` の 1か所**（新しい入口は 🔒 と `startSortie` の `mode` を 通す・名乗っていない子は 閉じない・遊んでいる とちゅうで その鍵が閉じたら ホームへ。`docs/PORTAL.md`・`scripts/e2e/modes.mjs`）。
 - **【戦闘の問題の】記録は app_id `catwars`・skill_id は 単元アプリのまま・カタログ `catwars`（kit）に無い項目は送らない・detail を付けない**（単元アプリの app_id で送ると スタミナが たまって「戦闘→スタミナ→戦闘」の輪になる。detail は 本番テストに まちがわれる）。1問ごとに 通信しない（`answerSync.ts`）。
 - **くんれんじょう（訓練場。ホームの「くんれんじょう」）の記録は 逆に 単元アプリの app_id で送る**（SANMON のスタミナ道場と同じ。`portal/training.ts`・kit の `createSyncedStorage`。町・共通スタミナが たまる）。**戦闘の問題の道（`catwars`・`answerSync.ts`）と まぜない**：訓練場の記録を `catwars` で送らない・戦闘の記録を 単元アプリの app_id で送らない。名乗っていない（おためし・体験版）は 端末だけ（通信 0件）・デモは 使えない。スタミナの数・1日の上限は サーバが決める。`docs/REBUILD_SPEC.md` §8・`docs/PORTAL.md`。
 - **月の ちずの 区画を ひらく 条件は kit の `sanmonUnits` を `territory/core.ts` で 読むだけ。CAT-WARS で 数を 決めない・いちど ひらいた 区画は 閉じなおさない（先生が 閉じたときだけ 閉じる）・読めないときは 閉じる。** 区画の 戦いは 出撃の 関門（`startSortie`）を 通し、問題は その区画の 単元だけ。sim は さわらず 入力（`territory/setup.ts`）だけ 作る。数を 変えたら `npm run test:territory:balance`（区画 75〜90%・主 55〜75%・とかない 0%）と `test:progress`。

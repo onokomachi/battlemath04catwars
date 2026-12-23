@@ -196,14 +196,19 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
   sessionRef.current = session;
   /** この へやで もう スタミナを つかったか（やりなおしで 二重に ひかない） */
   const spentRef = useRef(false);
+  /** 同時対戦が 閉じている（先生の開け閉め cw_versus・全体）。閉じているあいだは へやの 通信を 1本も 出さない（CatWars.tsx が ホームに もどす） */
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
 
   // ── 後始末：画面を 出るとき へやを 出る・合図を とじる ───────────────
   const teardown = useCallback(() => {
     const s = sessionRef.current;
     if (!s) return;
-    try { s.match.leave(); } catch { /* noop */ }
+    // 閉じて もどされるときは 合図の「やめた」も へやの「でる」も 送らない（あいては 聞こえなくなったら わかる・へやは サーバで じかんぎれ）
+    const shut = !!lockedRef.current;
+    if (!shut) { try { s.match.leave(); } catch { /* noop */ } }
     s.link?.close();
-    if (s.kind === 'room' && s.room) void leaveRoom(s.room.code);
+    if (s.kind === 'room' && s.room && !shut) void leaveRoom(s.room.code);
     sessionRef.current = null;
   }, []);
   useEffect(() => () => teardown(), [teardown]);
@@ -278,7 +283,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
       if (!p || p === 'load') { setMsg(p ? PACK_FAILED_MESSAGE : 'その はんいの もんだいが たりないよ'); setStep('menu'); return; }
       // 出撃と同じ（スタミナ 1回ぶん。名乗っている子は サーバが 数を きめる。おためし・体験版は くんれんじょうで ためた スタミナを つかう）
       // 出題の範囲（先生が閉じた単元・体験版に出していない単元は 出さない）は 関門が 読む。開いている単元が 1つも無ければ はじめない
-      const r = await startSortie(form);
+      const r = await startSortie(form, { mode: 'cw_versus' });
       if (r.ok === false) { setMsg(r.message); setStep('menu'); return; }
       const pr = createPractice({
         seed, cards: p.cards, level, formation: form, botFormation: normalizeFormation(usable), now: () => Date.now(),
@@ -298,7 +303,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     setBusy(true); setMsg(null);
     try {
       if (!spentRef.current) {
-        const r = await startSortie(form);
+        const r = await startSortie(form, { mode: 'cw_versus' });
         if (r.ok === false) { setMsg(r.message); return; }
         spentRef.current = true;
       }
@@ -334,6 +339,7 @@ export const VersusScreen: React.FC<Props> = ({ formation: savedFormation, unloc
     let fails = 0;
     let t: ReturnType<typeof setTimeout>;
     const loop = async () => {
+      if (lockedRef.current) return;
       const r = await roomState(session.room!.code);
       if (!on) return;
       if (r.ok && r.data.status === 'closed') { setMsg('へやが とじられたよ'); toMenu(); return; }

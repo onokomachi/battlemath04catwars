@@ -127,6 +127,11 @@ export const LegendSection: React.FC<{ locked?: string | null; onFight: (id: Leg
   return (
     <section className="flex flex-col gap-2" data-testid="legend-section" aria-label="伝説の 宇宙ネコ">
       <SectionTitle tone="rare" right={`出会った ${metCount(legends)}/${LEGENDS.length}・仲間 ${joinedCount(legends)}/${LEGENDS.length}`}>伝説の 宇宙ネコ</SectionTitle>
+      {locked && (
+        <p className="flex items-center gap-1.5 text-cw-14 font-bold" style={{ color: 'var(--cw-danger)' }} data-testid="legend-lock">
+          <Icon name="lock" size={18} />{locked}
+        </p>
+      )}
       <div className="grid grid-cols-1 min-[760px]:grid-cols-2 gap-3">
         {shown.map(({ def, i, phase }) => (phase === 'rumor'
           ? <RumorCard key={`r${i}`} def={def} index={i} />

@@ -455,7 +455,7 @@ console.log('[12] とちゅうで閉じる');
   check(![m1, m2].some((x) => /だめ|ダメ|なまけ|ざんねん/.test(x)), '責める ことばが ない');
   // CatWars.tsx が とちゅうの画面で これを見て ホームに もどすこと（コードの形を見る）
   const src = readFileSync(join(process.cwd(), 'catwars/components/CatWars.tsx'), 'utf8');
-  check(/playingLock\(portalModes\)/.test(src) && /'battle'\]\.includes\(view\)/.test(src) && /setView\('home'\)/.test(src), 'CatWars.tsx：戦闘・出撃の準備の とちゅうで閉じたら ホームへ');
+  check(/playingLock\(portalModes, playKey\)/.test(src) && /'battle'\]\.includes\(view\)/.test(src) && /setView\('home'\)/.test(src), 'CatWars.tsx：戦闘・出撃の準備の とちゅうで閉じたら ホームへ');
 }
 
 // ── [13] ──

@@ -15,11 +15,12 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { getStudent, subscribeStudent, fetchClosedAppsDetail, fetchTrialApps, type StudentIdentity } from 'learning-app-kit/sync';
 import {
-  fetchSanmonStatus, fetchSanmonModes, spendStamina, sanmonShards, isModeOpen, isSchoolHoursLocked, reportLockHit,
-  type SanmonStatus, type SanmonModes,
+  fetchSanmonStatus, fetchSanmonModes, spendStamina, sanmonShards, isModeOpen, reportLockHit,
+  type SanmonStatus, type SanmonModes, type SanmonModeKey, type CatwarsModeKey,
 } from 'learning-app-kit/sanmon';
 import { PORTAL, isPortalConfigured, CATWARS_MODE_KEY } from './config';
-import { createSortieGate, lockMessage, closedWhilePlayingMessage, type GateDeps, type GateResult } from './gate';
+import { createSortieGate, type GateDeps, type GateResult } from './gate';
+import { modeLock, closedWhilePlayingMessage, lockHitKey } from './modes';
 import { syncAnswersNow, syncAnswersSoon, resetAnswerSync } from './answerSync';
 import { saveSync } from './saveSync';
 import { readOpened, markOpened, realOpenedDeps, type OpenedDeps } from './openedTowns';
@@ -42,7 +43,7 @@ export interface PortalService {
   fetchModes: (studentId: string, opts?: { force?: boolean }) => ReturnType<GateDeps['fetchModes']>;
   spend: GateDeps['spend'];
   /** 平日モードで閉じた出撃を押した（先生の PRISM に「押した回数」。サーバは3分に1回だけ残す） */
-  reportLockHit: (studentId: string) => Promise<void>;
+  reportLockHit: (studentId: string, key: SanmonModeKey) => Promise<void>;
   /** 出題の範囲を読むための つなぎ（portal/scope.ts） */
   scopeDeps: () => ScopeDeps;
   /** いちど ひらいた 区画の 一覧（portal/openedTowns.ts。無ければ kit の 本物）。開発の差しかえでは 通信しない形を 入れる */
@@ -55,7 +56,7 @@ const realService: PortalService = {
   fetchStatus: (id) => fetchSanmonStatus(PORTAL, id),
   fetchModes: (id, opts) => fetchSanmonModes(PORTAL, id, opts),
   spend: (id, ev, amount, reason) => spendStamina(PORTAL, id, ev, amount, reason),
-  reportLockHit: (id) => reportLockHit(PORTAL, id, CATWARS_MODE_KEY),
+  reportLockHit: (id, key) => reportLockHit(PORTAL, id, key),
   scopeDeps: () => ({
     configured: () => isPortalConfigured,
     isDemo: () => isDemo(),
@@ -269,9 +270,9 @@ const gate = createSortieGate({
 });
 
 /** 出撃の関門を通す。通ったら スタミナを読みなおす（スタミナだけ）。ことわられて モードが分かったら 覚えておく */
-export async function startSortie(formation: readonly string[], opts?: { units?: readonly string[] }): Promise<GateResult> {
+export async function startSortie(formation: readonly string[], opts?: { units?: readonly string[]; mode?: CatwarsModeKey }): Promise<GateResult> {
   const { status, modes } = usePortalStore.getState();
-  const r = await gate.startBattle({ formation, units: opts?.units, status, modes });
+  const r = await gate.startBattle({ formation, units: opts?.units, mode: opts?.mode, status, modes });
   if (r.ok && r.spent) {
     usePortalStore.setState((st) => ({ status: st.status ? { ...st.status, stamina: r.stamina } : st.status }));
     void refreshAfterSpend();
@@ -281,20 +282,21 @@ export async function startSortie(formation: readonly string[], opts?: { units?:
   return r;
 }
 
-/** 名乗っている子の 出撃が いま閉じているか（閉じていれば その文） */
-export function sortieLock(modes: SanmonModes | null): string | null {
-  return lockMessage(modes);
+/** 名乗っている子の 出撃が いま閉じているか（閉じていれば その文）。mode＝1つずつの鍵 cw_*（なければ 全体だけ。portal/modes.ts） */
+export function sortieLock(modes: SanmonModes | null, mode?: CatwarsModeKey | null): string | null {
+  return modeLock(modes, mode);
 }
 export const sortieOpen = (modes: SanmonModes | null): boolean => isModeOpen(modes, CATWARS_MODE_KEY);
-/** 遊んでいる とちゅうで閉じたときの文（名乗っている子だけ。開いていれば null） */
-export function playingLock(modes: SanmonModes | null): string | null {
-  return usePortalStore.getState().student ? closedWhilePlayingMessage(modes) : null;
+/** 遊んでいる とちゅうで閉じたときの文（名乗っている子だけ。開いていれば null）。mode＝いま 遊んでいる画面の鍵 */
+export function playingLock(modes: SanmonModes | null, mode?: CatwarsModeKey | null): string | null {
+  return usePortalStore.getState().student ? closedWhilePlayingMessage(modes, mode) : null;
 }
 
-/** 閉じた出撃ボタンを押した：平日モード（授業の時間）で閉じているときだけ サーバに残す（SANMON の reportLock と同じ） */
-export function reportSortieLock(): void {
+/** 閉じた入口を押した：平日モード（授業の時間）で閉じているときだけ その鍵を サーバに残す（SANMON の reportLock と同じ。間引きは サーバが 3分に1回） */
+export function reportSortieLock(mode?: CatwarsModeKey | null): void {
   const { student, modes } = usePortalStore.getState();
-  if (student && isSchoolHoursLocked(modes, CATWARS_MODE_KEY)) void service.reportLockHit(student.studentId).catch(() => { /* noop */ });
+  const key = student ? lockHitKey(modes, mode) : null;
+  if (student && key) void service.reportLockHit(student.studentId, key).catch(() => { /* noop */ });
 }
 
 /** 戦闘が おわった（勝ち・負け・とちゅうで もどった）：記録を まとめて送る・セーブを しまう（セーブは 前に 送ってから 30秒あけて。あいていなければ 60秒ごとの ときに） */
@@ -411,7 +413,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') {
         status = { ...status, stamina: Math.max(0, status.stamina - amount) };
         return { ok: true, stamina: status.stamina };
       },
-      reportLockHit: async () => { console.info('[mock] reportLockHit catwars'); },
+      reportLockHit: async (_id, key) => { console.info(`[mock] reportLockHit ${key}`); },
       opened: { load: async () => null, mark: async () => false, onDevice: () => [] },
       // 出題の範囲（開発の確かめ用）：closed に アプリの id を 渡すと その単元が 閉じる。trial に 渡すと 体験版の 一覧
       scopeDeps: () => ({

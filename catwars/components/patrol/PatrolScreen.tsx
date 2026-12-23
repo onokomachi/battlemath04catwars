@@ -19,8 +19,10 @@ import { LOCK_UNAVAILABLE } from '../../territory/core';
 import { Button, Chip, Icon, Notice, Panel, ScreenBackdrop, TitleBar } from '../ui';
 
 interface Props {
-  /** 出撃が 閉じているときの 文（名乗っている子の モード）。閉じていても 画面は 開く（出るボタンだけ 押せない） */
+  /** パトロールが 閉じているときの 文（名乗っている子の モード cw_patrol・全体）。出るボタンが 押せない */
   locked?: string | null;
+  /** くんれんじょう（cw_training）が 閉じているときの 文 */
+  dojoLock?: string | null;
   onBack: () => void;
   /** パトロールに 出る（出撃メンバーの 画面へ） */
   onStart: (plan: PatrolPlan) => void;
@@ -46,7 +48,7 @@ const kindChip = (it: PatrolItem): React.ReactNode => (
   <Chip tone="cat">{it.kind === 'forgetting' ? FORGETTING_LABEL : it.kind === 'weak' ? WEAK_LABEL : '✏️ まちがえた'}</Chip>
 );
 
-export const PatrolScreen: React.FC<Props> = ({ locked, onBack, onStart, onDojo }) => {
+export const PatrolScreen: React.FC<Props> = ({ locked, dojoLock, onBack, onStart, onDojo }) => {
   const mode = training.mode();
   const due = useDue((s) => s.items);
   const known = useDue((s) => s.known);
@@ -84,7 +86,7 @@ export const PatrolScreen: React.FC<Props> = ({ locked, onBack, onStart, onDojo 
               {res.reason === 'none' && (
                 <>
                   <p className="text-cw-14" style={{ color: 'var(--cw-fg-2)' }}>わすれかけの 項目が ないよ。くんれんじょうで れんしゅうして みよう。</p>
-                  <Button variant="reward" size="md" onClick={onDojo} disabled={!dojoOk} locked={!dojoOk || !!locked} lockReason={locked ?? undefined} data-testid="patrol-to-dojo">
+                  <Button variant="reward" size="md" onClick={onDojo} disabled={!dojoOk} locked={!dojoOk || !!dojoLock} lockReason={dojoLock ?? undefined} data-testid="patrol-to-dojo">
                     <Icon name="energy" size={22} />くんれんじょうへ
                   </Button>
                 </>

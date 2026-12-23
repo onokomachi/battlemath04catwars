@@ -129,7 +129,9 @@ export const SortieStamina: React.FC<{
   short?: boolean;
   /** 「くんれんじょうへ」（スタミナが たりないとき 出す。無ければ 出さない）。使える町が 1つなら その単元を わたす */
   onTraining?: (unit?: string) => void;
-}> = ({ units, message, short, onTraining }) => {
+  /** 名乗っている子で くんれんじょうが 閉じているときの文（🔒 と文を 出す。おためし・体験版は null） */
+  trainingLock?: string | null;
+}> = ({ units, message, short, onTraining, trainingLock }) => {
   const student = usePortal((s) => s.student);
   const status = usePortal((s) => s.status);
   const loaded = usePortal((s) => s.loaded);
@@ -163,7 +165,7 @@ export const SortieStamina: React.FC<{
       </div>
       {message && <p className="text-cw-14 font-bold mt-1.5 leading-relaxed" style={{ color: 'var(--cw-reward)' }} role="status" data-testid="sortie-message">{message}</p>}
       {onTraining && st.count > 0 && (short || (loaded && !st.enough)) && (
-        <Button variant="reward" size="sm" fullWidth className="mt-2" onClick={() => onTraining(st.count === 1 ? towns[0] : undefined)} data-testid="sortie-to-training">
+        <Button variant="reward" size="sm" fullWidth className="mt-2" lockReason={trainingLock ?? undefined} onClick={() => onTraining(st.count === 1 ? towns[0] : undefined)} data-testid="sortie-to-training">
           <Icon name="energy" size={20} />くんれんじょうで スタミナを ためる
         </Button>
       )}
