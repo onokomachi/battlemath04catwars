@@ -2,6 +2,8 @@
  * 出題の範囲を SOL・体験版の公開範囲と同じにする（2026-12-09 先生と決めた）。純粋な関数と、読みこみ（deps で差しかえ）だけ。
  *
  * - 名乗っている子：その学級で 先生が SOL で 閉じている 単元アプリ（サーバの `my_closed_apps`・kit の `fetchClosedApps`）の 単元は 出さない。
+ *   **ただし kit の alwaysOpen の 3単元（大きい数・折れ線グラフ・角）は 閉じない**（2026-12-23。閉じると 区画を まだ ひらいていない子が
+ *   どの章にも 出撃できず「せんせいが たんげんを ひらくまで まってね」に なった。SANMON・ムシカードバトルと 同じ きまり）。
  * - 体験版（#trial）・おためし（学級コードなし）：サーバの `trial_apps`（kit の `fetchTrialApps`＝体験に出す設定の アプリ）の 単元だけ。
  * - デモモード・ポータルにつないでいないビルド：いまのまま 全部の単元。
  * - **読めなかったとき（2026-12-10 先生と決めた「読めないときは閉じる」。kit 0.38〜の openCache）**：
@@ -12,9 +14,15 @@
  * - 開いている単元が 1つも 無いときは 出撃の関門（portal/gate.ts）で 止める（NO_UNITS_MESSAGE）。
  * - 範囲は 出撃の はじめに 1回だけ 読む（portal/usePortal.ts の beginScope）。問題ごとには 通信しない。
  */
+import { SANMON_UNITS } from 'learning-app-kit/sanmon';
 import { PACK_UNITS } from '../learn/gradePack';
 
+/** はじめから ひらいている 単元（kit の alwaysOpen＝大きい数・折れ線グラフ・角）。SOL で アプリが 閉じて いても ゲームの 中では 出す（SANMON・ムシカードバトル・くんれんじょうと 同じ） */
+const ALWAYS_OPEN: ReadonlySet<string> = new Set(SANMON_UNITS.filter((u) => u.alwaysOpen).map((u) => u.key));
+
 export const NO_UNITS_MESSAGE = 'せんせいが たんげんを ひらくまで まってね';
+/** 単元は 先生が ひらいているが、月の ちずの 区画を まだ 1つも ひらいていない（先生の せいに しない） */
+export const NO_REGIONS_MESSAGE = '月の ちずで 区画を 1つ ひらくと 出撃できるよ。「くんれんじょう」で れんしゅうしよう';
 /** 読めなくて 単元の 開け閉めが 分からない（きょうの覚えも 無い）とき。kit の UNAVAILABLE_MESSAGE と おなじ文 */
 export const SCOPE_UNAVAILABLE_MESSAGE = 'つうしんが うまく いかないよ。すこし まってね';
 
@@ -32,7 +40,7 @@ export const SCOPE_ALL: UnitScope = { open: null, unavailable: false, retryInMs:
  * どちらも null（読めない・つないでいない）なら null＝制限しない。
  */
 export function openUnitKeys(o: { closedApps?: ReadonlySet<string> | null; trialApps?: readonly string[] | null }): string[] | null {
-  if (o.closedApps) return PACK_UNITS.filter((u) => !o.closedApps!.has(u.appId)).map((u) => u.key);
+  if (o.closedApps) return PACK_UNITS.filter((u) => ALWAYS_OPEN.has(u.key) || !o.closedApps!.has(u.appId)).map((u) => u.key);
   if (o.trialApps) return PACK_UNITS.filter((u) => o.trialApps!.includes(u.appId)).map((u) => u.key);
   return null;
 }

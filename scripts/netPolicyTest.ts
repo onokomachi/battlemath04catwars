@@ -179,10 +179,11 @@ console.log('[4] usePortal：読めないときは閉じる・間かく');
   await sleep(1300);
   check(calls.closed === callsAfter, 'つながったら やりなおしは とまる');
   // 閉じた単元が ある
-  closedState = { closed: new Set([PACK_UNITS[0].appId]), retryInMs: 0 };
+  const CLOSABLE = PACK_UNITS.find((u) => u.key === 'fraction')!;   // 大きい数・折れ線グラフ・角は 閉じない（kit の alwaysOpen）
+  closedState = { closed: new Set([CLOSABLE.appId]), retryInMs: 0 };
   _resetScopeForTest();
   const r2 = await beginScope();
-  check(!r2.unavailable && r2.open !== null && !r2.open.includes(PACK_UNITS[0].key), '読めたら 閉じた単元だけ ぬく');
+  check(!r2.unavailable && r2.open !== null && !r2.open.includes(CLOSABLE.key), '読めたら 閉じた単元だけ ぬく');
 
   // 出撃のあとは スタミナだけ 読む（モードは 読まない）
   await refreshPortal();

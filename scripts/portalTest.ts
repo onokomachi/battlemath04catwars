@@ -25,7 +25,7 @@
 import { memLocal, MemStorage } from './lib/memStorage';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { modeLockMessage, isModeOpen, sanmonBattleCost, unavailableModes, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
+import { SANMON_UNITS, modeLockMessage, isModeOpen, sanmonBattleCost, unavailableModes, MODES_UNAVAILABLE_MESSAGE, type SanmonModes, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { createSortieGate, closedWhilePlayingMessage, lockMessage, OFFLINE_MESSAGE, STUDENT_LOCK_MESSAGE, type GateDeps } from '../catwars/portal/gate';
 import { candidateTowns, pickSortieTown, sortieStamina } from '../catwars/portal/stamina';
 const sortieCost = sanmonBattleCost;
@@ -42,7 +42,7 @@ import { usePatrolStore } from '../catwars/store/usePatrolStore';
 import { useFriendStore } from '../catwars/store/useFriendStore';
 import { useReviewStore } from '../catwars/store/useReviewStore';
 import { REGIONS } from '../catwars/territory/regions';
-import { bossFlag } from '../catwars/territory/core';
+import { bossFlag, chapterRegionView, gateFromStatus } from '../catwars/territory/core';
 import { FAMILY_CODES } from '../catwars/individuals/core';
 import { setServerShards, unitShards, localShards, familyShards, MAX_SHARDS } from '../catwars/learn/shards';
 import { buildPortalLog, sendAnswerToPortal, catalogTownOf, CATWARS_APP_ID, CATWARS_LABEL_PREFIX, PORTAL_SEND_ENABLED, grantStudyReward } from '../catwars/bridge';
@@ -843,12 +843,23 @@ console.log('[18] デモモード（0000・0）');
 console.log('[19] 出題の範囲');
 {
   const allKeys = PACK_UNITS.map((u) => u.key);
-  const u0 = PACK_UNITS[0], u1 = PACK_UNITS[1];
+  const [u0, u1] = PACK_UNITS.filter((u) => !SANMON_UNITS.find((s) => s.key === u.key)?.alwaysOpen);
   // 純粋な関数
   check(openUnitKeys({}) === null && openUnitKeys({ closedApps: null, trialApps: null }) === null, '読めない・つないでいない → 制限しない（null）');
   const closed1 = openUnitKeys({ closedApps: new Set([u0.appId]) })!;
   check(!closed1.includes(u0.key) && closed1.length === allKeys.length - PACK_UNITS.filter((u) => u.appId === u0.appId).length, `閉じている単元アプリの 単元は 出さない（${u0.name}）`);
   check(openUnitKeys({ closedApps: new Set() })!.length === allKeys.length, '何も閉じていなければ 全部');
+  // 2026-12-23 学級で 起きた：大きい数・折れ線グラフ・角の アプリが SOL で 閉じていて、区画を まだ ひらいていない子が どの章にも 出撃できなかった
+  {
+    const always = SANMON_UNITS.filter((u) => u.alwaysOpen).map((u) => u.key);
+    const real = openUnitKeys({ closedApps: new Set(['teamcard', 'ookiikazu', 'oresen', 'kakudo', 'timss4']) })!;
+    check(always.length === 3 && always.every((k) => real.includes(k)) && real.length === allKeys.length, 'alwaysOpen の 3単元は SOL で 閉じていても 出る');
+    const none = openUnitKeys({ closedApps: new Set(PACK_UNITS.map((u) => u.appId)) })!;
+    check(none.slice().sort().join() === always.slice().sort().join(), 'ぜんぶ 閉じても 3単元は のこる（ほかは 閉じる）');
+    const fresh = gateFromStatus({ stamina: 0, earnedToday: 0, apps: {} } as unknown as SanmonStatus);
+    const view = chapterRegionView({ open: real, down: false }, fresh, { open: [] }, []);
+    check(view.open.slice().sort().join() === always.slice().sort().join(), 'はじめての子（ひらいた区画 0）でも 第1章に 出せる 単元が ある');
+  }
   const t1 = openUnitKeys({ trialApps: [u1.appId] })!;
   check(t1.length >= 1 && t1.every((k) => PACK_UNITS.find((u) => u.key === k)!.appId === u1.appId), `体験版：体験に出している アプリの 単元だけ（${u1.name}）`);
   check(openUnitKeys({ trialApps: [] })!.length === 0, '体験に出している アプリが 無ければ 0');
