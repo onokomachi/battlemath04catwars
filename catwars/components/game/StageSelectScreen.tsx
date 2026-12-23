@@ -12,6 +12,7 @@ import { useBaseStore } from '../../store/useBaseStore';
 import { useStudyStore } from '../../store/useStudyStore';
 import { useMasterySource, masteryLockNote, masteryMeaning, type ChapterMastery } from '../../learn/chapterMastery';
 import { ensureScope, refreshStatusSoft } from '../../portal/usePortal';
+import { NO_REGIONS_MESSAGE, NO_UNITS_MESSAGE } from '../../portal/scope';
 import { useChapterRegions, persistOpenRegionsNow } from '../../territory/chapterRegions';
 import { REGIONS } from '../../territory/regions';
 import { DailyBuffsPanel } from '../learn/DailyBuffsPanel';
@@ -195,7 +196,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
           {/* 右：しらべる（はじめは「出てくる敵」だけ ひらく） */}
           <div className="flex flex-col gap-3">
             {/* 出題の 単元（えらべない。月の ちずで ひらいた 区画から 自動） */}
-            <ChapterUnitsNote keys={regionsNow.keys} known={regionsNow.known} onTerritory={onTerritory} />
+            <ChapterUnitsNote keys={regionsNow.keys} known={regionsNow.known} available={regionsNow.available} onTerritory={onTerritory} />
             {/* 章が 学習の条件で 閉じているとき：理由・進み具合・どこで れんしゅうするか */}
             {!chapterOpen && (
               <MasteryNotice chapterNo={selected.no} prevCleared={prevCleared} m={mastery} onTraining={onTraining} onTerritory={onTerritory} />
@@ -286,7 +287,7 @@ export const StageSelectScreen: React.FC<Props> = ({ loadout, avgLevel, onBack, 
 };
 
 /** 出題の 単元（章の 問題は えらべない。月の ちずで ひらいた 区画の 単元から 自動で 出る。にがてな 項目を 多めに） */
-const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; onTerritory?: () => void }> = ({ keys, known, onTerritory }) => {
+const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; available: number; onTerritory?: () => void }> = ({ keys, known, available, onTerritory }) => {
   const names = REGIONS.filter((r) => keys.includes(r.key)).map((r) => r.name);
   return (
     <div className="cw-panel cw-tone-action p-3 flex flex-col gap-2" data-testid="chapter-units" style={{ boxShadow: 'var(--tone-lit)' }}>
@@ -302,7 +303,7 @@ const ChapterUnitsNote: React.FC<{ keys: readonly string[]; known: boolean; onTe
       {!known ? (
         <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }} data-testid="chapter-units-unknown">つうしんが うまく いかないよ。すこし まってね</p>
       ) : names.length === 0 ? (
-        <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }} data-testid="chapter-units-none">せんせいが たんげんを ひらくまで まってね</p>
+        <p className="text-cw-12" style={{ color: 'var(--cw-fg-2)' }} data-testid="chapter-units-none">{available > 0 ? NO_REGIONS_MESSAGE : NO_UNITS_MESSAGE}</p>
       ) : (
         <div className="flex flex-wrap gap-1.5" data-testid="chapter-units-list">
           {names.map((n) => <Chip key={n} tone="action">{n}</Chip>)}

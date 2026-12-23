@@ -28,7 +28,7 @@ import { CAPSULE_RULES } from '../collection/stickers';
 import { sfx } from '../utils/audioEngine';
 import { loadUnits } from '../learn/gradePack';
 import { usePortalLifecycle, startSortie, usePortal, sortieLock, playingLock, reportSortieLock, afterBattle, beginScope, ensureScope } from '../portal/usePortal';
-import { narrowToScope, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../portal/scope';
+import { narrowToScope, NO_REGIONS_MESSAGE, NO_UNITS_MESSAGE, SCOPE_UNAVAILABLE_MESSAGE } from '../portal/scope';
 import { PortalCard, SortieStamina } from '../portal/PortalCard';
 import { training } from '../portal/training';
 import { settleBattle, newBattleId } from '../utils/settleBattle';
@@ -311,7 +311,7 @@ export const CatWars: React.FC<Props> = ({ onExit, playerName }) => {
       if (isChapterRun) {
         persistOpenRegionsNow();
         const cr = currentOpenRegions();
-        if (cr.keys.length === 0) { setSortieMsg(cr.down || !cr.known ? SCOPE_UNAVAILABLE_MESSAGE : NO_UNITS_MESSAGE); return; }
+        if (cr.keys.length === 0) { setSortieMsg(cr.down || !cr.known ? SCOPE_UNAVAILABLE_MESSAGE : cr.available > 0 ? NO_REGIONS_MESSAGE : NO_UNITS_MESSAGE); return; }
         chapterUnits = cr.keys;
       }
       const r = await startSortie(formation, { units: chapterUnits ?? sortieUnits });
