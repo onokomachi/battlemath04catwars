@@ -3,6 +3,9 @@
  *   npm run test:pack
  * （解答画面は React の部品なので、ここでは問題を作る関数 make だけを呼ぶ。SANMON の verify-app-rounds と同じ考え方）
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { APP_ROUNDS } from '../apps/registry';
 import { buildPackRounds, unitSkillIds, PACK_UNITS, LEVEL_SKILL_IDS } from '../catwars/learn/gradePack';
 import { catalogTownOf, buildPortalLog } from '../catwars/bridge';
@@ -46,4 +49,22 @@ for (const r of rounds) {
 const keys = new Set(rounds.map((r) => `${r.unitKey}/${r.skillId}`));
 if (keys.size !== rounds.length) { console.log(`✗ 同じ単元に同じ項目が重なっている（${rounds.length - keys.size}件）`); bad++; }
 console.log(`合計 ${rounds.length} 項目・うち ${made} 項目で問題を各20回作れた`);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// アプリが使う CSS 変数が、紙（.app-paper）に ぜんぶ ある（足りないと 図形が 黒く ぬりつぶされる）
+{
+  const used = new Set<string>();
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|css)$/.test(e.name)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/var\((--[a-zA-Z0-9-]+)/g)) used.add(m[1]);
+    }
+  };
+  walk(path.join(root, 'apps'));
+  const block = fs.readFileSync(path.join(root, 'index.css'), 'utf8').match(/\.app-paper\s*\{([^}]*)\}/)?.[1] ?? '';
+  const defined = new Set([...block.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[1]));
+  const missing = [...used].filter((v) => !defined.has(v));
+  if (missing.length || !used.size) { console.log(`✗ 紙（.app-paper）に定義の無い CSS 変数: ${missing.join(' ')}（index.css に足す）`); bad++; }
+  else console.log(`✓ アプリの CSS 変数 ${used.size} 個は、紙にぜんぶ定義してある`);
+}
 process.exit(bad ? 1 : 0);
