@@ -18,7 +18,7 @@
  *
  * サーバとのやりとりは deps で差しかえられる（scripts/trainingTest.ts）。
  */
-import { createSyncedStorage, fetchMyProgress, getStudent, isTrial, type MySkillRow, type StateStorage } from 'learning-app-kit/sync';
+import { createSyncedStorage, fetchMyProgress, flushPendingSync, getStudent, isTrial, type MySkillRow, type StateStorage } from 'learning-app-kit/sync';
 import { PORTAL, isPortalConfigured } from './config';
 import { isDemo } from './demoMode';
 import { TRAINING_KEY_PREFIX, TRAINING_LEARNED_KEY } from './saveKeys';
@@ -56,6 +56,7 @@ const ls = (): KV | null => { try { return typeof localStorage === 'undefined' ?
 
 async function realFetchToday(studentId: string): Promise<TrainingToday | null> {
   if (!PORTAL.supabaseUrl || !PORTAL.supabaseKey) return null;
+  await flushPendingSync();   // 記録は 約30秒で まとめて送る。いま解いた分も 数えてもらってから 読む（無ければ 通信 0件）
   try {
     const res = await fetch(`${PORTAL.supabaseUrl}/rest/v1/rpc/sanmon_dojo_today`, {
       method: 'POST',

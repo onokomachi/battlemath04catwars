@@ -23,7 +23,7 @@ import { useResearchStore } from '../../store/useResearchStore';
 import { useTerritoryStore } from '../../store/useTerritoryStore';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staminaForTown, SANMON_RULES } from 'learning-app-kit/sanmon';
-import { forceSolo, type MySkillRow, type DueKind } from 'learning-app-kit/sync';
+import { flushPendingSync, forceSolo, type MySkillRow, type DueKind } from 'learning-app-kit/sync';
 import type { AppTestDef } from '../../../apps/types';
 import type { TrialModuleProps } from '../../../apps/trialLoaders';
 import { loadAppTests, loadAppTrial, testsOfUnit } from '../../learn/appModules';
@@ -356,7 +356,13 @@ export const TrainingScreen: React.FC<Props> = ({ onBack, initialUnit, initialMa
       getTodaySkillCount: (sk) => { const a = testRunRef.current?.app ?? (playingRef.current ?? lastPlayingRef.current)?.item.app; return a ? training.todayCount(a, sk) : 0; },
     };
     setDojoSink(mine);
-    return () => { setTimeout(() => clearDojoSink(mine), 50); };
+    return () => {
+      setTimeout(() => {
+        clearDojoSink(mine);
+        // とじたら たまった記録を すぐ送り、スタミナを 読みなおす（すぐ 出撃しても いま ためた分が 使えるように。送るものが 無ければ 通信 0件）
+        if (classMode) void flushPendingSync().then((sent) => { if (sent) void refreshStatus(); });
+      }, 50);
+    };
   }, [classMode]);
 
   /* ---------- 区画・スタミナの ヒント（読むだけ。新しい 数・通信は 無い。training/hints.ts） ---------- */
