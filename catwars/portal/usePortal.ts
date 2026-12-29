@@ -38,7 +38,8 @@ import { NET, jitter, backoffDelay, createBackoff, makeGate } from './netPolicy'
 export interface PortalService {
   configured: () => boolean;
   student: () => StudentIdentity | null;
-  fetchStatus: (studentId: string) => Promise<{ ok: true; status: SanmonStatus } | { ok: false; message?: string }>;
+  /** opts.lite＝スタミナと 町だけの 軽い 読み（apps は prev の まま。kit 0.51.0〜。関数が 無い サーバでは kit が 全部の 読みに 落とす） */
+  fetchStatus: (studentId: string, opts?: { prev?: SanmonStatus | null; lite?: boolean }) => Promise<{ ok: true; status: SanmonStatus } | { ok: false; message?: string }>;
   /** opts.force＝kit の 覚えを 無視して 読む（サーバが モードを 理由に ことわったあと だけ） */
   fetchModes: (studentId: string, opts?: { force?: boolean }) => ReturnType<GateDeps['fetchModes']>;
   spend: GateDeps['spend'];
@@ -53,7 +54,7 @@ export interface PortalService {
 const realService: PortalService = {
   configured: () => isPortalConfigured,
   student: () => getStudent(),
-  fetchStatus: (id) => fetchSanmonStatus(PORTAL, id),
+  fetchStatus: (id, opts) => fetchSanmonStatus(PORTAL, id, opts),
   fetchModes: (id, opts) => fetchSanmonModes(PORTAL, id, opts),
   spend: (id, ev, amount, reason) => spendStamina(PORTAL, id, ev, amount, reason),
   reportLockHit: (id, key) => reportLockHit(PORTAL, id, key),
@@ -165,10 +166,12 @@ async function readModes(): Promise<void> {
   usePortalStore.setState({ modes: m.modes });
 }
 
-async function readStatus(studentId: string): Promise<boolean> {
-  statusAt = Date.now();
+/** lite＝スタミナと 町だけ（出撃の あと）。全部の 読みでは ないので statusAt は 進めない（地図を 開いたときに 4つの 条件を ちゃんと 読む） */
+async function readStatus(studentId: string, lite = false): Promise<boolean> {
+  const prev = lite ? usePortalStore.getState().status : null;
+  if (!prev) statusAt = Date.now();
   statusRetry.tried();
-  const r = await service.fetchStatus(studentId);
+  const r = prev ? await service.fetchStatus(studentId, { prev, lite: true }) : await service.fetchStatus(studentId);
   if (!r.ok) { statusRetry.fail(); return false; }
   statusRetry.ok();
   usePortalStore.setState({ status: r.status, loaded: true });
@@ -177,7 +180,7 @@ async function readStatus(studentId: string): Promise<boolean> {
   return true;
 }
 
-async function refreshInner(force: boolean, withModes: boolean): Promise<void> {
+async function refreshInner(force: boolean, withModes: boolean, lite = false): Promise<void> {
   const s = service.configured() ? service.student() : null;
   usePortalStore.setState({ student: s });
   setMasterySource({ named: !!s });
@@ -193,13 +196,13 @@ async function refreshInner(force: boolean, withModes: boolean): Promise<void> {
   const needStatus = force ? statusRetry.waitMs(true) === 0 : t - statusAt >= NET.statusMinGap && statusRetry.waitMs() === 0;
   // モード：30秒いないに 読んでいれば 読まない（kit の覚えも 30秒は 通信しない）
   const needModes = withModes && (force || t - modesAt >= NET.modesMinGap);
-  await Promise.all([needStatus ? readStatus(s.studentId) : null, needModes ? readModes() : null]);
+  await Promise.all([needStatus ? readStatus(s.studentId, lite) : null, needModes ? readModes() : null]);
 }
 
 /** 同じ読みなおしが 重なったら 1本に まとめる（force は 読んでいる最中の が おわってから もう1回） */
-function refreshWith(force: boolean, withModes: boolean): Promise<void> {
-  if (refreshInflight) return force ? refreshInflight.then(() => refreshInner(true, withModes)) : refreshInflight;
-  const p: Promise<void> = refreshInner(force, withModes).finally(() => { if (refreshInflight === p) refreshInflight = null; });
+function refreshWith(force: boolean, withModes: boolean, lite = false): Promise<void> {
+  if (refreshInflight) return force ? refreshInflight.then(() => refreshInner(true, withModes, lite)) : refreshInflight;
+  const p: Promise<void> = refreshInner(force, withModes, lite).finally(() => { if (refreshInflight === p) refreshInflight = null; });
   refreshInflight = p;
   return p;
 }
@@ -208,8 +211,8 @@ function refreshWith(force: boolean, withModes: boolean): Promise<void> {
 export function refreshPortal(): Promise<void> { return refreshWith(true, true); }
 /** タブに もどった とき など：間かくを まもって 読みなおす（スタミナ 8秒・モード 30秒） */
 function refreshSoft(): Promise<void> { return refreshWith(false, true); }
-/** 出撃で スタミナを 使った あと：スタミナだけ（モードは 読まない。スタミナを 使っても モードは かわらない） */
-function refreshAfterSpend(): Promise<void> { return refreshWith(true, false); }
+/** 出撃で スタミナを 使った あと：スタミナと 町だけの 軽い 読み（使っても 熟達・テスト・モードは かわらない） */
+function refreshAfterSpend(): Promise<void> { return refreshWith(true, false, true); }
 
 /**
  * スタミナ（と かけら）だけ 読みなおす。モードは 読まない（くんれんじょうが 解いたあとに 使う。呼ぶ側が 間をあける＝portal/netPolicy.ts）。
