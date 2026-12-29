@@ -280,6 +280,34 @@ console.log('[6] なかまの基地');
   __setFriendRpc(null); __setFriendClock(null); resetShareState();
 }
 
+// ── [6b] 出撃の あと：スタミナと 町だけの 軽い 読み ──
+console.log('[6b] 出撃の あとの 軽い 読み');
+{
+  const { usePortalStore, startSortie, refreshStatus, __setPortalServiceForTest, _resetScopeForTest } = await import('../catwars/portal/usePortal');
+  const apps = { hissan: { mastered: ['a'], tests: {}, trial: 0, solo_days: 0 } };
+  const full = { stamina: 50, towns: {}, earnedToday: 0, apps, opened: ['x'] } as unknown as import('learning-app-kit/sanmon').SanmonStatus;
+  const reads: { lite: boolean; prev: boolean }[] = [];
+  __setPortalServiceForTest({
+    configured: () => true,
+    student: () => ({ studentId: 'stu-lite', number: 1 }) as never,
+    fetchStatus: async (_id, opts) => { reads.push({ lite: !!opts?.lite, prev: !!opts?.prev }); return { ok: true, status: opts?.lite ? { ...opts.prev!, stamina: 40 } : full }; },
+    fetchModes: async () => ({ ok: true, modes: { catwars: true } }) as never,
+    spend: async () => ({ ok: true, stamina: 40 }) as never,
+    reportLockHit: async () => {},
+    scopeDeps: () => ({ configured: () => true, isDemo: () => false, studentId: () => 'stu-lite', fetchClosed: async () => ({ closed: new Set<string>(), retryInMs: 0 }), fetchTrial: async () => null }) as never,
+  });
+  _resetScopeForTest();
+  await refreshStatus();
+  check(reads.length === 1 && !reads[0].lite, 'はじめ・くんれんじょうの あとは 全部の 読み（熟達が かわるので）');
+  usePortalStore.setState({ modes: { catwars: true } as never });
+  const r = await startSortie([]);
+  await new Promise((f) => setTimeout(f, 20));
+  check(r.ok === true && reads.length === 2 && reads[1].lite && reads[1].prev, `出撃の あとは 軽い 読み（前の apps を わたす）（ok=${r.ok}・${JSON.stringify(reads)}）`);
+  const st = usePortalStore.getState().status;
+  check(st?.stamina === 40 && st?.apps === apps && st?.opened?.[0] === 'x', '軽い 読みの あとも 熟達・ひらいた 区画は 前の まま のこる');
+  __setPortalServiceForTest(null); usePortalStore.setState({ status: null, modes: null, loaded: false, student: null });
+}
+
 // ── [7][8] ソース ──
 console.log('[7] 対戦・ソースの つなぎ');
 {

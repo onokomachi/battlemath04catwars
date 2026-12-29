@@ -53,6 +53,7 @@ CAT-WARS は 学級ポータル（Supabase `gakkyu-portal`）につないだ。
 
 ## スタミナ（SANMON と共通）
 - 数えるのは サーバ（`sanmon_status`／`sanmon_spend`）。CAT-WARS は 数を決めない。
+- **出撃の あとの 読みなおしは スタミナと 町だけの 軽い 読み**（2026-12-29。kit 0.51〜の `fetchSanmonStatus(…, { prev, lite: true })`＝サーバの `sanmon_status_lite`。熟達・テスト・日数は 使っても かわらないので 前の まま）。くんれんじょうの あと・名乗り・月の ちずは 熟達を 見るので 全部の 読みの まま。軽い 読みは `statusAt` を 進めない（ちずを 開けば ちゃんと 読む）。`npm run test:net` の [6b]。
 - **出撃1回 ＝ SANMON の ぼうけんのバトル1回**。サーバの `sanmon_spend` は reason に「@町」があると、その町の達成度で 数を決めなおす（100％→2・75％→3・50％→4・それより下→5。**送った数は使わない**）。
   画面の「1回 n」は kit の `sanmonBattleCost`（達成度は `sanmonTownMastery`。SANMON と同じもの。CW-5b で CAT-WARS の写しを消した）。
 - reason は `catwars@<町の key>`。町は **その戦いで 出る 単元 ∩ 出題の範囲のうち、町のスタミナが いちばん多い町**（同じなら 1回の数が少ない町、それも同じなら 学習の順で先）。サーバが 町 → 共通 の順に使う。名乗っている子も 体験版（端末）も 同じ関数（`portal/stamina.ts` の `candidateTowns`・`sortieStamina`）。

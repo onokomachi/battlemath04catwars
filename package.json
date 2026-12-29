@@ -51,7 +51,7 @@
   "dependencies": {
     "@supabase/realtime-js": "2.116.0",
     "canvas-confetti": "^1.9.4",
-    "learning-app-kit": "https://github.com/onokomachi/learning-app-kit/archive/cf9939c7f01a660a7079bdbe990117b31422ec62.tar.gz",
+    "learning-app-kit": "https://github.com/onokomachi/learning-app-kit/archive/017d25de33861ca84215d864627272cbe63334d1.tar.gz",
     "lucide-react": "^1.73.0",
     "motion": "^14.14.0",
     "react": "^19.1.1",
