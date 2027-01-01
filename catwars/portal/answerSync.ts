@@ -16,9 +16,10 @@
  *   「すぐ送る」（タブを かくしたとき）も 失敗中は 5秒に 1回まで。送れたところまでは kit が 覚えている（高水位）ので、同じ分は 送りなおさない。
  * サーバとのやりとりは deps で差しかえられる（scripts/portalTest.ts）。
  */
-import { flushEvents, getStudent, type LogLike } from 'learning-app-kit/sync';
+import { flushEvents, type LogLike } from 'learning-app-kit/sync';
 import { PORTAL, isPortalConfigured } from './config';
 import { addToOutbox, outboxFor } from './outbox';
+import { syncStudentId } from './saveProfile';
 import type { KV } from './saveProfile';
 import { NET, jitter, createBackoff } from './netPolicy';
 
@@ -113,7 +114,7 @@ export function createAnswerSync(deps: AnswerSyncDeps) {
 
 export const answerSync = createAnswerSync({
   configured: () => isPortalConfigured,
-  studentId: () => getStudent()?.studentId ?? null,
+  studentId: syncStudentId,
   flush: (logs) => flushEvents({ appId: CATWARS_APP_ID, ...PORTAL }, logs),
 });
 

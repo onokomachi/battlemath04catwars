@@ -20,11 +20,10 @@
  * `{ v:2, game, ver, at }`。CompressionStream が 無い端末は 今までの 形）。**取りこみは 古い形（v1）・新しい形（v2）どちらも**。めやす 圧縮のあとで 7KB（サーバは 128KB まで）。
  * サーバとのやりとりは deps で差しかえられる（scripts/portalTest.ts）。
  */
-import { getStudent } from 'learning-app-kit/sync';
 import { loadCatwarsSave, saveCatwarsSave } from 'learning-app-kit/sanmon';
 import { PORTAL, isPortalConfigured } from './config';
 import { exportBundle, importBundle, SAVE_BUNDLE_VERSION, type SaveBundle } from './saveBundle';
-import { SAVED_AT_KEY, type KV } from './saveProfile';
+import { SAVED_AT_KEY, syncStudentId, type KV } from './saveProfile';
 import { SAVE_KEYS } from './saveKeys';
 import { NET, jitter, createBackoff } from './netPolicy';
 import { packBundle, unpackBundle } from './saveCodec';
@@ -111,7 +110,7 @@ export function createSaveSync(deps: SaveSyncDeps) {
       const r = await deps.load(s).catch(() => ({ ok: false as const }));
       if (!r.ok) { pullRetry.fail(); return false; }
       pullRetry.ok();
-      if (!r.data) return false;
+      if (!r.data || sid() !== s) return false;   // 読んでいる あいだに 名乗りが かわった
       const remote = await (deps.unpack ?? unpackBundle)(r.data).catch(() => null);
       if (!remote || remote.v !== SAVE_BUNDLE_VERSION || typeof remote.savedAt !== 'number' || remote.savedAt <= localAt()) return false;
       if (!deps.importBundle(remote)) return false;
@@ -132,7 +131,7 @@ export function createSaveSync(deps: SaveSyncDeps) {
 
 export const saveSync = createSaveSync({
   configured: () => isPortalConfigured,
-  studentId: () => getStudent()?.studentId ?? null,
+  studentId: syncStudentId,
   load: (id) => loadCatwarsSave(PORTAL, id),
   save: (id, data) => saveCatwarsSave(PORTAL, id, data),
   exportBundle,
