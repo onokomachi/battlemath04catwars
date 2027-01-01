@@ -255,6 +255,13 @@ console.log('[6] セーブの入れかえ');
   ensureProfile('class', kv);
   check(trialOnClassDeviceFor(true, kv) === true, '体験のタブ：学級コードの入った端末では あそばせない（SANMON と同じ）');
   check(trialOnClassDeviceFor(false, kv) === false, 'ふつうのタブは そのまま');
+  // 1台を 何人かで（2027-01-01）：2人目からは 'class__u1'…。はじめの子のセーブは しまうだけで 消さない
+  check(profileFor(true, false, '') === 'class' && profileFor(true, false, '1') === 'class__u1', '学級のセーブは 子どもごと');
+  check(ensureProfile('class__u1', kv) === true && kv.getItem(SAVE_KEYS.player) === null, '別の子：まっさら（前の子のセーブが 見えない）');
+  check(activeProfile(kv) === 'class' && trialOnClassDeviceFor(true, kv) === true, '2人目も「学級の端末」');
+  kv.setItem(SAVE_KEYS.player, 'B-PLAYER');
+  ensureProfile('class', kv);
+  check(kv.getItem(SAVE_KEYS.player) === 'CLASS-PLAYER' && (kv.getItem(stashKey('class__u1')) ?? '').includes('B-PLAYER'), 'はじめの子に もどると もとのまま・2人目の分は しまってある');
 }
 
 // ── [7] ──

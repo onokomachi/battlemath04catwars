@@ -16,6 +16,7 @@ import { memLocal, MemStorage } from './lib/memStorage';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createSyncedStorage } from 'learning-app-kit/sync';
+import { _resetOwnerForTest } from '../node_modules/learning-app-kit/dist/sync/owner.js';
 import { CATALOGS, lookupSkill } from 'learning-app-kit/catalog';
 import { SANMON_UNITS, SANMON_RULES, SANMON_TRIAL_RULES, type SanmonStatus } from 'learning-app-kit/sanmon';
 import { APP_ROUNDS } from '../apps/registry';
@@ -178,7 +179,7 @@ console.log('[4] 記録の送り先（単元アプリの app_id）');
   const deps = (over: Partial<TrainingDeps> = {}): TrainingDeps => ({
     configured: () => true, studentId: () => studentId, isDemo: () => false, isTrial: () => false,
     store: () => memLocal as never,
-    makeStorage: (app) => { storageMade++; return createSyncedStorage({ appId: app, supabaseUrl: 'https://x.example', supabaseKey: 'k', debounceMs: 5 }); },
+    makeStorage: (app) => { storageMade++; return createSyncedStorage({ appId: app, keysByApp: true, supabaseUrl: 'https://x.example', supabaseKey: 'k', debounceMs: 5 }); },
     fetchToday: async () => ({ earned: { 'bai|eh-judge': 1 }, mastered: new Set(), cap: 5 }),
     fetchRows: async () => [],
     uuid: (() => { let n = 0; return () => `u${++n}`; })(),
@@ -201,6 +202,7 @@ console.log('[4] 記録の送り先（単元アプリの app_id）');
   check(memLocal.getItem(`${TRAINING_KEY_PREFIX}stu-1_bunsuu4`) !== null, `端末の鍵は 名乗りごと・単元アプリごと（${TRAINING_KEY_PREFIX}stu-1_bunsuu4）`);
   // 名乗りが かわれば 別の記録（ほかの子の熟達を その子の記録として 送らない）
   studentId = 'stu-2';
+  _resetOwnerForTest();   // 番号を変えると 画面を読みなおす（kit の sync/owner.ts）
   memLocal.setItem('lak_student_v1', JSON.stringify({ studentId: 'stu-2', joinCode: '4-2', number: 4 }));
   check(Object.keys(tr.stateOf('bunsuu4').mastery).length === 0, '別の子は まっさらから（ほかの子の記録を 読まない）');
   tr.record('bunsuu4', 'bunsuu4/cmp-same', { ...rec, correct: false, mistakes: 1 });
@@ -208,6 +210,7 @@ console.log('[4] 記録の送り先（単元アプリの app_id）');
   const last = calls.filter((c) => c.fn === 'sync_events').at(-1)!;
   check(last.body.p_student_id === 'stu-2' && ((last.body.p_events as unknown[]).length) === 1, '別の子の記録は その子の id で 送る（1問だけ）');
   studentId = 'stu-1';
+  _resetOwnerForTest();
   check(tr.stateOf('bunsuu4').mastery['cmp-same'].attempts === 1, 'もどると 元の子の記録');
   check(tr.learned()['bunsuu4/cmp-same']?.includes('cmp-same'), '実際に付いた記録の名前を おぼえる');
   // きょうの分・じぶんの記録

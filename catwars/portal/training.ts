@@ -77,7 +77,7 @@ const realDeps: TrainingDeps = {
   isDemo: () => isDemo(),
   isTrial: () => isTrial(),
   store: ls,
-  makeStorage: (app) => createSyncedStorage({ appId: app, supabaseUrl: PORTAL.supabaseUrl, supabaseKey: PORTAL.supabaseKey }),
+  makeStorage: (app) => createSyncedStorage({ appId: app, keysByApp: true, supabaseUrl: PORTAL.supabaseUrl, supabaseKey: PORTAL.supabaseKey }),
   fetchToday: realFetchToday,
   fetchRows: async (id) => { const r = await fetchMyProgress(PORTAL, id); return r.ok ? r.rows : null; },
   uuid: () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`),

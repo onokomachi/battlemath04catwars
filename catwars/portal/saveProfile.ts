@@ -13,14 +13,19 @@
  * デモモード（CW-5c・2026-11-16。SANMON と同じ：学級コード 0000・番号 0 ＋先生のパスワード＝サーバの verify_demo）は 3つ目のセーブ 'demo'。
  * アプリの紹介用で、名乗らない・記録もセーブも送らない・スタミナを使わない・モードの鍵を見ない。学級・おためしのセーブとは まざらない
  * （しまう先は catwars_profile_demo）。はじめて入ったときの中身（💠・ネコのレベル）は portal/demo.ts。
+ *
+ * 1台を 何人かで 使うとき（2027-01-01）：学級のセーブは 子どもごとに 分ける（2人目からは 'class__u1'…。番号は kit の currentStudentSlot）。
+ * 前は 番号を A → B に 変えても A のセーブが 残り、B のセーブとして サーバへ 送られるおそれがあった。A のセーブは しまうだけで 消さない。
  */
-import { clearStudent, getStudent, subscribeStudent, isTrial as isTrialTab } from 'learning-app-kit/sync';
+import { clearStudent, currentStudentSlot, getStudent, subscribeStudent, isTrial as isTrialTab } from 'learning-app-kit/sync';
 import { SAVE_KEY_LIST, TRAINING_KEY_PREFIX } from './saveKeys';
 import { DEMO_KEY, demoFlag, isDemo } from './demoMode';
 
 export { DEMO_KEY, demoFlag, isDemo };
 
 export type SaveProfile = 'class' | 'trial' | 'demo';
+/** しまい場所の名前。学級は 子どもごと（はじめの子は 今までどおり 'class'） */
+export type ProfileSlot = SaveProfile | `class__u${string}`;
 
 /** localStorage と同じ形（試験で差しかえる） */
 export interface KV {
@@ -32,7 +37,7 @@ export interface KV {
 }
 
 export const ACTIVE_KEY = 'catwars_active_profile';
-export const stashKey = (p: SaveProfile) => `catwars_profile_${p}`;
+export const stashKey = (p: ProfileSlot) => `catwars_profile_${p}`;
 /** 入れかえる中身：CAT-WARS の セーブの鍵 ぜんぶ（portal/saveKeys.ts）＋ サーバに送った時刻（CW-5b で使う）＋ くんれんじょうの 端末の記録（鍵が cw_train_ ではじまるもの。2026-12-10） */
 export const SAVED_AT_KEY = 'catwars_portal_saved_at';
 export const isProfileKey = (k: string) => SAVE_KEY_LIST.includes(k) || k === SAVED_AT_KEY || k.startsWith(TRAINING_KEY_PREFIX);
@@ -41,8 +46,8 @@ const ls = (): KV | null => { try { return typeof localStorage === 'undefined' ?
 
 
 /** いまの名乗り・デモから、使う側を決める（名乗っていれば 学級。デモは 名乗っていないときだけ） */
-export const profileFor = (hasStudent: boolean, demo: boolean = isDemo()): SaveProfile =>
-  (hasStudent ? 'class' : demo ? 'demo' : 'trial');
+export const profileFor = (hasStudent: boolean, demo: boolean = isDemo(), slot: string | null = hasStudent ? currentStudentSlot() : null): ProfileSlot =>
+  (hasStudent ? (slot ? `class__u${slot}` : 'class') : demo ? 'demo' : 'trial');
 
 export function activeProfile(store: KV | null = ls()): SaveProfile {
   try {
@@ -56,7 +61,7 @@ export function activeProfile(store: KV | null = ls()): SaveProfile {
  * はじめて動くとき（ACTIVE_KEY が無い）は、いま端末にある中身を want のものとみなして、何も動かさない。
  * しまう途中で書けなかったら（容量いっぱい など）、何も消さずに やめる（記録を なくさないため）。
  */
-export function ensureProfile(want: SaveProfile, store: KV | null = ls()): boolean {
+export function ensureProfile(want: ProfileSlot, store: KV | null = ls()): boolean {
   if (!store) return false;
   try {
     const cur = store.getItem(ACTIVE_KEY);
@@ -69,7 +74,7 @@ export function ensureProfile(want: SaveProfile, store: KV | null = ls()): boole
     }
     const mine: Record<string, string> = {};
     for (const k of keys) mine[k] = store.getItem(k) ?? '';
-    store.setItem(stashKey(cur as SaveProfile), JSON.stringify(mine));
+    store.setItem(stashKey(cur as ProfileSlot), JSON.stringify(mine));
     for (const k of keys) store.removeItem(k);
     const raw = store.getItem(stashKey(want));
     if (raw) {
@@ -145,4 +150,22 @@ if (typeof window !== 'undefined') {
     if (s && demoFlag()) { try { localStorage.removeItem(DEMO_KEY); } catch { /* noop */ } }
     if (ensureProfile(profileFor(!!s))) window.location.reload();
   });
+}
+
+/** このページが 読みこんだ セーブ。ストアは この中身を メモリに 持っている */
+const rawActive = (): string => { try { return ls()?.getItem(ACTIVE_KEY) ?? ''; } catch { return ''; } };
+const loadedProfile = rawActive();
+/**
+ * 端末のセーブが ほかの子（おためし・デモ）のものに 入れかわった・いまの名乗りと 合っていないか（読みなおし待ち・別のタブで 番号を変えた）。
+ * このあいだは サーバへ 何も 送らない・取りこまない（前の子の中身を 新しい子の名前で 送らないため。saveSync.ts・answerSync.ts）
+ */
+export function profileStale(): boolean {
+  const now = rawActive();
+  return now !== loadedProfile || (!!getStudent() && now !== profileFor(true));
+}
+/** サーバとの やりとりに 使う 名乗り（セーブが 入れかわる とちゅうは null） */
+export const syncStudentId = (): string | null => (profileStale() ? null : getStudent()?.studentId ?? null);
+// 別のタブで 入れかわったら、このタブも 読みなおす
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', (e) => { if (e.key === ACTIVE_KEY && rawActive() !== loadedProfile) window.location.reload(); });
 }
