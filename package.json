@@ -46,7 +46,9 @@
     "test:phone": "tsx scripts/phoneLayoutTest.ts",
     "test:28day": "tsx scripts/catwars28day.ts",
     "test:chapters": "tsx scripts/chapterMasteryTest.ts",
-    "test:chapters:balance": "BALANCE=1 tsx scripts/chapterMasteryTest.ts"
+    "test:chapters:balance": "BALANCE=1 tsx scripts/chapterMasteryTest.ts",
+    "platform": "learning-app-kit-platform check",
+    "prebuild": "npm run platform"
   },
   "dependencies": {
     "@supabase/realtime-js": "2.116.0",
@@ -71,5 +73,8 @@
     "tsx": "^4.23.1",
     "typescript": "~5.8.2",
     "vite": "^6.3.5"
+  },
+  "learningApp": {
+    "family": "standalone"
   }
 }
